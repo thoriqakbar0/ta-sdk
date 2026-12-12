@@ -58,7 +58,7 @@ Use `ta VERB [TARGET]` for operations across the app. Use `ta GROUP:VERB [TARGET
 | Measure | `ta bench NAME`, `ta bench:compare RUN_A RUN_B` | Produce a [Markdown throughput report](benchmarks.md#report-format) for a run or comparison |
 | Release | `ta preview --stage NAME`, `ta deploy --stage NAME` | Delegate to Alchemy with a named stage and reviewable resource changes |
 
-Always generate kebab-case file and directory names across generators.
+Always generate kebab-case file and directory names across generators. Default to `~/` for app-root imports, for example `import * as SalesLead from '~/models/sales-lead'`. In standalone starters, map `"~/*": ["./*"]` in TypeScript paths and resolve the same alias in the build and test runners. Keep package names intact.
 
 ### Model name resolution
 

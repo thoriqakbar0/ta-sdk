@@ -130,7 +130,7 @@ On downgrade, preserve existing data and block new over-limit writes. Decide exp
 
 ```tsx
 // app/contacts/page.tsx
-import * as Contact from '@/models/contact'
+import * as Contact from '~/models/contact'
 import { useAction, useLive } from '@ta-sdk/react'
 import { Form, Input, Button, Table } from '@ta-sdk/ui'
 
@@ -149,7 +149,7 @@ export default function ContactsPage() {
 }
 ```
 
-The direct import is a design question. It requires a build boundary that emits only typed public references. Compare it with importing an explicit generated client from `@/api`. Reject a design if server code, provider credentials or internal commands reach the browser. Selecting a new workspace must invalidate old subscription state.
+The direct import is a design question. It requires a build boundary that emits only typed public references. Compare it with importing an explicit generated client from `~/api`. Reject a design if server code, provider credentials or internal commands reach the browser. Selecting a new workspace must invalidate old subscription state.
 
 Use `useQuery` for a snapshot and `useLive` for a defined live source. Add editable shadcn components for authentication, user menu, workspace switcher, invitation, plan picker, billing portal and usage meter. Expose loading, empty, denied and retry states. Hiding a button is only a UI convenience.
 

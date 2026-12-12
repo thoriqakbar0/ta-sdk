@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adopted `~/` as the default app-root import convention in the standalone app spec and CRM examples.
+
 - Specified [case-insensitive CLI model names](docs/planning/cli.md#model-name-resolution), camelCase keys, kebab-case files and duplicate detection.
 
 - Documented the proposed [CLI contract](docs/planning/cli.md) and [throughput benchmarks](docs/planning/benchmarks.md) with a [Markdown report template](docs/planning/benchmark-report.md).

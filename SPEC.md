@@ -24,7 +24,9 @@ The proposed `@ta-sdk/core` vocabulary is `table`, `query`, `action`, `job` and 
 
 ## Model convention
 
-A **model** groups application data and business behavior. Use `models/` with singular filenames such as `models/contact.ts`, `models/deal.ts` and `models/subscription.ts`. Export operations by name so callers can write `import * as Contact from '@/models/contact'` and reference `Contact.create`.
+A **model** groups application data and business behavior. Use `models/` with singular filenames such as `models/contact.ts`, `models/deal.ts` and `models/subscription.ts`. Export operations by name so callers can write `import * as Contact from '~/models/contact'` and reference `Contact.create`.
+
+Use `~/` for app-root imports by default, including nested paths such as `~/rules/workspace`. Keep scoped package imports such as `@ta-sdk/react` unchanged.
 
 When a model grows, split it into `models/contact/` and preserve its public exports through `index.ts`. Keep `Domain` for native Alchemy Domain concepts and imports such as `@alchemy.run/domain`. The planned generator is `ta make:model Contact`.
 
