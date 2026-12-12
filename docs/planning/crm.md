@@ -22,6 +22,8 @@ models/
   workspace.ts
   membership.ts
 rules/workspace.ts
+rules/contact.ts
+factories/contact.ts
 migrations/
 admin.ts
 jobs/import-contacts.ts
@@ -37,17 +39,34 @@ tests/tenancy.test.ts
 
 Keep data declarations and server operations together. Split a growing model into schema, commands, queries, events and tests behind the same exports. Keep application code editable. A generator should create ordinary files and show the diff before overwriting anything.
 
+## Contact policy
+
+```ts
+// rules/contact.ts
+import { policy } from '@ta-sdk/core'
+
+export const ContactPolicy = policy({
+  list: 'contacts.read',
+  create: 'contacts.create',
+  remove: 'contacts.delete',
+})
+```
+
+This optional map connects operations to grants. Keep role assignments in [one workspace rule](batteries.md#tenancy-is-the-reference-battery). Bind the policy once on the server. Without a policy, use an explicit grant such as `Contact.list({ allow: 'contacts.read' })`. A shared operation with neither a mapping nor a grant fails checks and denies access. Reject conflicting declarations. Custom handlers use the same authorization path.
+
 ## One contact model
 
 ```ts
 // models/contact.ts
 import { model, text, email } from '@ta-sdk/db'
 import { workspace } from '@ta-sdk/tenancy'
+import { ContactPolicy } from '~/rules/contact'
 
 const Contact = model('contact', {
   scope: workspace,
+  policy: ContactPolicy,
   fields: {
-    name: text(),
+    name: text().min(2).max(100),
     email: email().unique(),
     company: text().optional(),
   },
@@ -55,12 +74,12 @@ const Contact = model('contact', {
   visible: ['id', 'name', 'email', 'company'],
 })
 
-export const list = Contact.list({ allow: 'contacts.read' })
-export const create = Contact.create({ allow: 'contacts.create', limit: 'contacts' })
-export const remove = Contact.remove({ allow: 'contacts.delete' })
+export const list = Contact.list()
+export const create = Contact.create({ limit: 'contacts' })
+export const remove = Contact.remove()
 ```
 
-The [record adapter](database.md) supplies validation, tenant predicates and scoped uniqueness. The generator writes the stable key and structure. The app selects the grants, fields and quota. Register the chosen operations in `api.ts` once. A removal accepts an ID and returns a receipt without returning the deleted row.
+The [record adapter](database.md) supplies validation, tenant predicates and scoped uniqueness. The generator writes the stable key and structure. The page imports the public operation references directly. No controller or route handler file is needed. The app selects the grants, fields and quota. Register the chosen operations in `api.ts` once. A removal accepts an ID and returns a receipt without returning the deleted row.
 
 For custom behavior keep the export and replace its implementation. The same operation contract must enforce the grant, input, output and capacity checks even with a custom handler.
 

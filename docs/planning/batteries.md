@@ -13,6 +13,7 @@
 | `@ta-sdk/auth`, `@ta-sdk/tenancy` | Better Auth integration, identity resolution, membership checks and scope enforcement |
 | `@ta-sdk/billing`, `@ta-sdk/flags` | Subscription and entitlement mechanisms, independent release decisions |
 | `@ta-sdk/mail`, `@ta-sdk/storage` | Delivery and storage adapters over provider bindings |
+| `@ta-sdk/notifications` | [Notification channels](runtime.md#notifications), recipient preferences, receipts and retry coordination |
 | `@ta-sdk/admin`, `@ta-sdk/analytics` | Shared console and event infrastructure |
 | `@ta-sdk/react`, `@ta-sdk/ui` | Typed React clients and editable UI components |
 | `@ta-sdk/testing`, `@ta-sdk/dst`, `@ta-sdk/cli` | Fixtures, deterministic simulation and the [ta CLI](cli.md) |

@@ -66,6 +66,56 @@ Use two independent browser sessions, two workspaces, an editor and a viewer. Ke
 
 Run invariants and stories in memory, real adapter tests against local providers, browser and direct HTTP checks against the Worker, and offline Alchemy graph inspection. Report sandbox or live-provider checks separately. Validate the tests themselves by introducing known defects in disposable copies, such as an omitted tenant predicate or a misbound queue consumer.
 
+## Factories and fakes
+
+The proposed `@ta-sdk/testing` fixture supplies factories, assertions, a clock and isolated provider replacements per test. Keep factory methods out of production model exports. Derive required fields from the schema and let the app define meaningful states. Generate deterministic IDs and values from a seed and a per-test sequence.
+
+```ts
+test('a viewer can see a contact but cannot delete it', async ({
+  Workspace, User, Contact, actingAs, assertExists, Queue,
+}) => {
+  const team = await Workspace.factory().create()
+  const viewer = await User.factory().for(team).viewer().create()
+  const contact = await Contact.factory().for(team).create()
+  const client = actingAs(viewer).in(team)
+
+  Queue.fake()
+  await client.call(Contact.list).assertContains({ id: contact.id })
+  await client.call(Contact.remove, { id: contact.id }).assertForbidden()
+  await assertExists(Contact, { workspaceId: team.id, id: contact.id })
+  Queue.assertNothingPushed()
+})
+```
+
+Run the authorized owner control against the same operation on a separate fixture. Verify a missing mapping fails closed. Exercise the deployed request shape through a direct HTTP test too. Factory setup may insert fixtures directly, but `actingAs` must invoke the same authorization and validation as the application.
+
+```ts
+test('welcome work is queued and delivered once', async ({
+  Mail, Queue, registerCustomer, SyncCustomer, WelcomeEmail,
+}) => {
+  Mail.fake()
+  Queue.fake()
+  const customer = await registerCustomer()
+  Queue.assertPushed(SyncCustomer, { userId: customer.id })
+  await Queue.drain()
+  Mail.assertSent(WelcomeEmail, { to: customer.email, times: 1 })
+})
+```
+
+The example app's `SyncCustomer` job sends the welcome email. A queue fake records accepted deliveries until drained. A mail fake records the resolved recipient and template without contacting a provider. Bound draining by time and attempt count. Report pending work on failure. Inject fakes via per-test services and release them after the test. Run two fixtures concurrently to prove their recordings cannot leak. Check duplicate delivery and partial notification failure separately with adapter tests.
+
+### Seed scenarios
+
+```sh
+ta seed
+ta seed --scenario enterprise --seed 42
+ta seed --scenario expired-subscription --seed 42
+```
+
+The default seeder provides a personal user and adds workspace fixtures only with tenancy. Named scenarios are editable app registrations. For example, the enterprise fixture can call `await Contact.factory().for(team).count(100).create()`. The expired subscription fixture supplies a past entitlement boundary and a recorded provider event. Fail on missing dependencies or unknown scenarios.
+
+Use synthetic data in disposable local targets. Record the scenario, seed, fixture version and clock for replay. An identical rerun reconciles only seed-owned rows without duplicates. Stop on conflicts with unrelated rows. Run outbound integrations against fakes. Never infer production access from a fixture role.
+
 ## Convention acceptance checks
 
 Run each [audit case](conventions.md#iterations-to-test) with the default and one local override. Check actual behavior through the public entry point. Count author decisions, duplicated declarations, changed files and edits to generated wiring separately. A smaller handwritten diff that moves hidden work into a generator still needs an inspectable plan.

@@ -14,6 +14,14 @@ The reference product is a [multi-tenant CRM](docs/planning/crm.md). It exercise
 
 Start with one model file and a page. No controller, global store or UI framework is mandatory. A generator can prepare imports, tests and registration. Only explicitly selected operations enter the public API. Never infer an operator grant, price, analytics consent, external side effect or production target from a filename. The [convention audit](docs/planning/conventions.md) lists defaults, overrides and rejection criteria across the stack.
 
+### Laravel-style conveniences
+
+A page calls `useQuery(Contact.list)` or `useAction(Contact.create)` directly. No controller is required or generated, even with `--all`. A custom operation is a named TypeScript export. The app can extract shared functions without registering another layer.
+
+- Start with [validation, relationships and scoped reads](docs/planning/database.md#validation-and-relationships). Bind a [policy](docs/planning/crm.md#contact-policy) once when operations share a permission map.
+- Generate [editable files](docs/planning/cli.md#generators-and-tinker), seed a scenario and inspect it with local Tinker. Use [factories, assertions and isolated fakes](docs/planning/verification.md#factories-and-fakes) to reproduce a failure.
+- [Dispatch a job, declare a schedule or notify a user](docs/planning/runtime.md#dispatch-and-schedules) through explicit Alchemy bindings. No model hook silently sends a message.
+
 ## Architecture
 
 | Area | Product contract |

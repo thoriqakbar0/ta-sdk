@@ -24,7 +24,7 @@
 
 ## Smallest changes to try first
 
-- **Add a page.** The starter supplies the session and client binding once. A page imports a public model reference and calls `useQuery(Contact.list)`. An action reports pending and failure state. The page owns rendering and local state. Generate no mandatory view model, cache file or controller.
+- **Add a page.** The starter supplies the session and client binding once. A page imports a public model reference directly, without a controller, and calls `useQuery(Contact.list)`. An action reports pending and failure state. The page owns rendering and local state. No view model or cache file is required.
 - **Add a battery.** Run `ta add flags` followed by `ta make:flag new-inbox --scope workspace` in a shared app. The generated declaration supplies the CLI, Admin and test references. The flag stays off until enabled. No extra panel setup, tracking consent or store selection is needed for a local file.
 - **Add a job.** Choose an event, queue or schedule once. Generate only the matching local trigger, typed input fixture and replay check. Leave a job with no trigger unregistered and report it in `ta check`. A schedule inherits [documented timing defaults](runtime.md#delivery-contract).
 - **Change a permission.** Edit one grant in `rules/workspace.ts`. Rerun the denial cases for direct HTTP, Admin, CLI and queued work. Never synchronize duplicate role lists by hand.
@@ -35,6 +35,12 @@
 2. At runtime, the registered source is authoritative. A missing required binding fails with its owner and a suggested fix. No hidden manifest repairs a deleted import. CLI target flags select an app or stage without changing its policies.
 3. `ta inspect --model Contact` shows the resolved scope, rule, fields, public operations, query freshness, storage adapter, consumers and checks with source locations. Mark generated defaults, overrides and unresolved dependencies. Redact secrets and customer records.
 4. Replace one dependency or operation at a time. Reuse the same inferred client contract and behavioral tests. A breaking change needs a visible diff and migration plan. A generator update cannot restore a default over a local edit.
+
+## Priority for implementation trials
+
+1. Start with [generators](cli.md#generators-and-tinker), [policies](crm.md#contact-policy), field validation, [factories, seed scenarios, assertions and fakes](verification.md#factories-and-fakes). Prove the same-tenant viewer denial and owner success through direct operations.
+2. Add [relationships](database.md#validation-and-relationships), dispatch, scheduling, notifications and local Tinker. Test cross-tenant references, interrupted delivery and isolated exploration.
+3. Compare [fluent scopes](database.md#experimental-fluent-queries) against native Drizzle. Keep this optional until the comparison shows a benefit.
 
 ## Iterations to test
 

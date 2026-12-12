@@ -45,7 +45,7 @@ export const monthlyReport = job({
 })
 ```
 
-Use separate handlers for notifications, search and analytics so one failure can be retried independently. Bind the queue and consumer explicitly in the Alchemy stack. Validate that exactly one trigger was selected. Explore `send`, `batch` and `sendAt` only when the chosen backend supports their semantics.
+Use separate handlers for notifications, search and analytics so one failure can be retried independently. Bind the queue and consumer explicitly in the Alchemy stack. Validate that exactly one trigger was selected. Use the queue helpers below only when the backend can meet their delivery guarantees.
 
 The generator writes handler registration, a local queue fixture, tracing and a retry test together. The author chooses one trigger and the business key that identifies duplicate work. For an effect with unknown retry safety, block automatic retries and reconcile uncertain outcomes before redelivery. Enable bounded retries only with deduplication or a reconciliation strategy. The import example uses the tenant, import and row key below. The indexing example assumes a declared committed event named `contactCreated` and an idempotent upsert keyed by tenant and contact. A table declaration alone emits none.
 
@@ -59,6 +59,45 @@ The generator writes handler registration, a local queue fixture, tracing and a 
 6. Retain the same delivery identity after a lost acknowledgement. For external effects, pass a provider idempotency key or reconcile the provider's receipt. If neither is available, expose an uncertain outcome and define human recovery.
 
 For new scheduled jobs, default to UTC, skip overlapping starts and record missed runs without replay. Show these choices in `ta inspect`. Require a deliberate override for catch-up or local business time. Give each scheduled occurrence a stable identity. Decide how manual retries interact with the next occurrence.
+
+## Dispatch and schedules
+
+```ts
+const enqueue = Effect.gen(function* () {
+  yield* importChunk.dispatch(firstChunk)
+  yield* importChunk.delay('5m', secondChunk)
+})
+```
+
+Both return typed Effects. Dispatch records an intent and returns a delivery reference after durable acceptance. Completion is tracked separately. A delayed job cannot run before its due time. Reject unsupported delays during planning. Neither helper starts a fire-and-forget promise inside a transaction.
+
+```ts
+// schedule.ts
+export const schedules = [
+  schedule(GenerateReport).daily(),
+  schedule(SyncInvoices).hourly(),
+  schedule(CleanupSessions).weekly(),
+]
+```
+
+The stack imports this list. A schedule supplies the job's single trigger. Reject a second trigger on that handler. Use midnight UTC for daily, the start of the hour for hourly and Monday midnight UTC for weekly. Preview the next occurrences, timezone and overlap policy with `ta inspect`. Keep explicit cron for custom times. Test a clock jump and a duplicate occurrence with the same logical run ID.
+
+## Notifications
+
+```ts
+// notifications/invoice-paid.ts
+export const InvoicePaid = notification({
+  mail: InvoicePaidEmail,
+  channels: ['mail', 'database', 'push'],
+})
+
+// Inside the authorized billing event handler
+const delivery = user.notify(InvoicePaid, { invoiceId: invoice.id })
+```
+
+The handler returns or yields the delivery Effect. The recipient is an authorized server reference. Resolve current tenant access, consent and channel preferences again at delivery. Pass IDs and load permitted content server-side. Generate an editable template and local fakes. Require explicit bindings for selected channels. Installing a template alone sends nothing.
+
+Record outcomes independently by tenant, business event, recipient and channel. Retry a failed push without duplicating a delivered email or inbox row. Reconcile unknown provider outcomes first. A test must replay the invoice event, revoke access before delivery and observe no additional message. Keep the same business event identity across retries.
 
 ## Durable workflows
 

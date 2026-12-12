@@ -6,6 +6,7 @@ A developer or coding agent should be able to add a feature, follow it from UI t
 
 | Read | Decision it covers |
 | --- | --- |
+| [Laravel-style conveniences](../../SPEC.md#laravel-style-conveniences) | Direct model calls, optional policies, delivery helpers, local testing and generators |
 | [Convention audit](conventions.md) | What the starter handles, what authors must decide and how to test simpler defaults |
 | [Portable records](database.md) | The `@ta-sdk/db` contract, native escape hatches and moving populated databases |
 | [Scoped batteries](batteries.md) | Package boundaries, optional tenancy, app-owned rules, lifecycle commands and third-party extensions |
@@ -52,7 +53,8 @@ The four operation helpers belong to `@ta-sdk/core`. Test these helpers individu
 
 | Inspiration | Adopt | Limit |
 | --- | --- | --- |
-| Next.js, Rails and Laravel | Predictable files, editable generators, familiar operations, factories and test assertions | A file's location alone cannot grant public access |
+| Next.js and Rails | Predictable files, editable generators and familiar operations | A file's location alone cannot grant public access |
+| Laravel | Policies, validation, relations, dispatch, schedules, notifications, factories, assertions and Tinker | Direct model calls stay available. No mandatory controllers, lazy database reads or global mutable test state |
 | Go, Rust and PHP | Small interfaces, explicit failures and named options | Preserve the existing TypeScript and Effect type system |
 | Convex | Data, backend code, live reads and infrastructure reviewed together | A SQL query needs a defined change source before it can be live |
 | Rivet and Temporal | Addressable state, durable steps and recovery after interruption | Choose delivery and consistency guarantees for each host |

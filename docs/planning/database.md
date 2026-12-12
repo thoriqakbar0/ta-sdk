@@ -24,7 +24,47 @@ Declare `fillable` once for fields that clients can supply to standard writes. U
 
 The generator writes the stable key once. A filename change cannot rename stored data. Omitted scope means authenticated personal ownership. A missing actor fails closed. A client can create a title and read its own rows. It cannot set ownership, completion or timestamps. This example deliberately offers no update or delete. Only entries in the app's public API allowlist reach a client.
 
-For a shared model, specify workspace scope and a named grant per operation as in the [CRM](crm.md#one-contact-model). Global scope always requires explicit rules. Adding tenancy never changes an existing model's scope. An authorized service acts under an explicit policy.
+For a shared model, specify workspace scope and a named grant per operation through a policy or inline rule as in the [CRM](crm.md#one-contact-model). Global scope always requires explicit rules. Adding tenancy never changes an existing model's scope. An authorized service acts under an explicit policy.
+
+## Validation and relationships
+
+Declare field constraints once. For example, `text().min(2).max(100)` supplies form hints and server validation. Reject invalid direct requests with stable field errors before persistence. Enforce scoped uniqueness in storage, including concurrent writes. Map a duplicate to the same typed error on either dialect. Never send the browser private validators, data or credentials.
+
+A richer version of the [CRM](crm.md#one-contact-model) can replace the free-text company field with a relationship after a reviewed backfill. The following fragment assumes registered model references.
+
+```ts
+const fields = {
+  name: text().min(2).max(100),
+  email: email().unique(),
+  company: belongsTo(Company),
+}
+
+const relations = {
+  deals: hasMany(Deal),
+  tags: belongsToMany(Tag),
+}
+```
+
+- `belongsTo` proposes a scoped foreign key. `hasMany` uses the inverse key. `belongsToMany` proposes a join table with unique scoped pairs. Require an explicit key when two paths match. Default to restricting deletion. Review cascades separately.
+- Require matching workspace keys on both sides, including the join table. Verify access on related rows and bound nested result sizes. Select returned relation fields explicitly. A parent permission cannot grant access to a child.
+- Load requested relations in bounded batches. Reading a property never runs SQL. Reject unknown paths and cycles before execution. Verify query counts with one parent and a full page.
+
+### Experimental fluent queries
+
+Compare this shorthand against a native Drizzle implementation before committing to a second query builder. These are server-side fragments for a model that also declares a status field and the relations above.
+
+```ts
+const scopes = {
+  active: q => q.where('status', 'active'),
+  recent: q => q.orderBy('createdAt', 'desc'),
+}
+
+const page = Contact.active().recent().with('company', 'deals').paginate(20)
+```
+
+Register `scopes` in the model declaration. A scope can only refine an authorized query. Preserve field and relation types, reject invalid values and cap page size. Use opaque cursors bound to the actor, workspace, filters and stable order. Keep scopes and query builders server-side. The UI still calls `useQuery(Contact.list)`.
+
+Compare tenant isolation, returned rows, SQL round trips, cursor stability and edit effort against the same Drizzle query. Keep the native path if the shorthand adds hidden queries, loses type information or makes the change harder.
 
 ## What the package owns
 

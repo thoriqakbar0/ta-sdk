@@ -50,6 +50,7 @@ Use `ta VERB [TARGET]` for operations across the app. Use `ta GROUP:VERB [TARGET
 | Inspect | `ta inspect`, `ta inspect tenancy`, `ta inspect --model Contact` | Locate owners, models, rules, public operations, consumers, bindings, tests and generated files |
 | Generate | `ta make:model Contact`, `ta make:rule Workspace`, `ta make:page contacts` | Create `models/contact.ts`, `rules/workspace.ts` or `app/contacts/page.tsx` |
 | Generate work | `ta make:job`, `ta make:workflow`, `ta make:mail`, `ta make:test`, `ta make:dst`, `ta make:bench` | Write the requested source file, matching check and any required local registration in one reviewable diff |
+| Explore | `ta tinker`, `ta tinker --eval EXPR --json` | Evaluate a trusted expression against local fixtures with explicit identity and redacted output |
 | Run | `ta dev`, `ta admin` | Start the app and configured local console, or just the authenticated console. Print addresses and stage |
 | Manage data | `ta migrate:status`, `ta migrate`, `ta seed`, `ta reset` | Show pending SQL, apply reviewed changes, seed fixtures or reset a disposable local database |
 | Move data | `ta db:compat postgres`, `ta db:plan postgres`, `ta db:migrate postgres`, `ta db:verify postgres` | [Check, plan, copy and reconcile](database.md#moving-a-populated-app) across engines. Never switch live traffic implicitly |
@@ -67,6 +68,32 @@ Always generate kebab-case file and directory names across generators. Default t
 - `ta make:model Contact --scope workspace` uses the configured membership authority. If it is missing, suggest `ta add tenancy` and stop before writing. Require explicit rules for global scope. Never guess from the installed packages.
 - `ta inspect --model Contact --json` traces the [resolved defaults](conventions.md#how-a-default-changes) and the source of overrides. `ta check` rejects missing grants, unavailable adapter capabilities, orphaned registrations and incomplete public contracts.
 - `ta db:compat` reports every blocked or unreviewed dependency. Return 1 for known incompatibility and 5 for incomplete evidence alone. A stale plan returns 4. Include the exact affected paths and a safe next step.
+
+### Generators and Tinker
+
+```sh
+ta make:model Contact --scope workspace --all --dry-run
+ta make:model Contact --scope workspace --all
+ta migrate
+ta seed --scenario enterprise --seed 42
+ta tinker
+ta tinker --eval 'await Contact.count()' --json
+```
+
+Review the model fields, policy and migration before running `ta migrate`. The example assumes a configured workspace authority, a registered enterprise seeder and an authorized local fixture actor. In a personal app use `ta make:model Todo --all`.
+
+| Generator | Output in the app |
+| --- | --- |
+| `make:model Contact --all` | `models/contact.ts`, `rules/contact.ts`, `factories/contact.ts`, `migrations/<dialect>/<next>-create-contact.sql` and `tests/contact.test.ts` |
+| `make:policy Contact`, `make:factory Contact` | Generate the corresponding rule or factory independently |
+| `make:job SendWelcome`, `make:workflow Onboarding` | `jobs/send-welcome.ts`, `workflows/onboarding.ts`, fixture and replay checks |
+| `make:mail Welcome`, `make:notification InvoicePaid` | `mail/welcome.tsx`, `notifications/invoice-paid.ts` and local rendering or delivery checks |
+
+`--all` bundles editable server files and tests. Never generate a controller, publish an endpoint, grant roles, send mail or apply SQL. Use the same generators and conflict checks as individual commands. A new policy grants no additional access. A missing trigger, unresolved policy mapping or incomplete schema appears in `ta check`. Preview every path, including registration edits. Reject a conflicting path before writing any part of the bundle.
+
+Tinker loads app-registered server references for the selected local actor and workspace. Show the context on entry and include it in JSON. Require selection if ambiguous. The example counts only accessible contacts. Use the normal authorization path and local fakes for outbound services. Verify that a viewer's denied mutation leaves stored state unchanged.
+
+Treat expressions as trusted developer code with the privileges of the local process. Use a disposable environment with synthetic data and no production credentials. Never evaluate untrusted input. Reject remote stages for the initial version. Remote inspection goes through authorized typed commands. In JSON mode accept a single expression, exit after evaluation and report failures with the standard envelope.
 
 ### Model name resolution
 

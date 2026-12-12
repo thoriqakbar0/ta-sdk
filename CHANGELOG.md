@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Specified [Laravel-style conveniences](SPEC.md#laravel-style-conveniences) for models, policies, jobs, schedules, notifications, testing, generators and local Tinker. Pages still call model operations directly.
+
 - Simplified the planned Todo and CRM models with shared `fillable` and `visible` field lists.
 
 - Specified [app-wide conventions](docs/planning/conventions.md), [portable records and database moves](docs/planning/database.md) with `@ta-sdk/db`, plus checks for preserving permissions, data and pending work.
