@@ -123,7 +123,7 @@ Run each [audit case](conventions.md#iterations-to-test) with the default and on
 | Change | Evidence required |
 | --- | --- |
 | Start personal, then add tenancy | Existing personal records stay private. Missing actor, forged owner, revoked member and cross-tenant references are denied in UI, HTTP and jobs |
-| Add a field or replace an action | Adding an internal note does not expand public input, output or Admin. Reject forged owner fields and attempts to widen `fillable` or `visible`. Replacing create preserves quota enforcement and typed failures |
+| Add a field or replace an action | Adding an internal note does not expand public input, output or Admin. Seed a private value and verify it is absent from client types, forms, nested responses and CLI output. Reject forged ownership, writes to private or read-only fields and attempts to widen access through `input` or `select`. Replacing create preserves quota enforcement and typed failures |
 | Remove Admin or replace UI | A headless build imports no panels. A second client gets the same permitted data. Both drop rows on workspace switch |
 | Change a flag or payment adapter | A preview produces no exposure. An unauthorized edit produces no revision. Duplicate provider events produce one entitlement change |
 | Interrupt a job or workflow | A retry preserves its delivery ID. A sleeping workflow resumes under its old version and rechecks current consent |

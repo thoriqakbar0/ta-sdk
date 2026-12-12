@@ -8,19 +8,34 @@
 
 ```ts
 // models/todo.ts
-import { model, text, boolean } from '@ta-sdk/db'
+import { model, id, text, boolean } from '@ta-sdk/db'
 
 const Todo = model('todo', {
-  fields: { title: text(), completed: boolean().default(false) },
-  fillable: ['title'],
-  visible: ['id', 'title', 'completed'],
+  fields: {
+    id: id().readonly(),
+    title: text().editable(),
+    completed: boolean().default(false).readonly(),
+    internalNote: text().optional(),
+  },
 })
 
 export const list = Todo.list()
 export const create = Todo.create()
 ```
 
-Declare `fillable` once for fields that clients can supply to standard writes. Use `visible` for fields that can appear in responses. Both default to empty. An operation can narrow either list with `input` or `select`. Reject attempts to widen them. Server-managed ownership, IDs and timestamps cannot be fillable.
+## Field access
+
+| Declaration | Authorized response | Client write |
+| --- | --- | --- |
+| No access modifier | Omit | Reject |
+| `.readonly()` | Include | Reject |
+| `.editable()` | Include | Accept after validation |
+
+These are ceilings. An operation can narrow access with `input` or `select`. Reject attempts to widen it, conflicting modifiers and client writes to unknown fields. No modifier grants access to a row or publishes an operation. Trusted server code can maintain private values and compute read-only fields.
+
+Generated IDs, timestamps and ownership keys start private and can never be editable. Declaring `id: id().readonly()` exposes the existing generated ID. An ID supplied to identify a record for deletion is a lookup argument, never an assignment. Enforce scope and authorization on the lookup.
+
+Derive public types, generated forms, Admin and CLI results from the effective operation contract. Exclude private fields from client schemas and serialized output, including nested records and custom handler results. Never fall back to returning a raw row. A required field without a client input needs a default or server value before a create operation can pass checks.
 
 The generator writes the stable key once. A filename change cannot rename stored data. Omitted scope means authenticated personal ownership. A missing actor fails closed. A client can create a title and read its own rows. It cannot set ownership, completion or timestamps. This example deliberately offers no update or delete. Only entries in the app's public API allowlist reach a client.
 
@@ -34,19 +49,19 @@ A richer version of the [CRM](crm.md#one-contact-model) can replace the free-tex
 
 ```ts
 const fields = {
-  name: text().min(2).max(100),
-  email: email().unique(),
-  company: belongsTo(Company),
+  name: text().min(2).max(100).editable(),
+  email: email().unique().editable(),
+  company: belongsTo(Company).readonly(),
 }
 
 const relations = {
-  deals: hasMany(Deal),
+  deals: hasMany(Deal).readonly(),
   tags: belongsToMany(Tag),
 }
 ```
 
 - `belongsTo` proposes a scoped foreign key. `hasMany` uses the inverse key. `belongsToMany` proposes a join table with unique scoped pairs. Require an explicit key when two paths match. Default to restricting deletion. Review cascades separately.
-- Require matching workspace keys on both sides, including the join table. Verify access on related rows and bound nested result sizes. Select returned relation fields explicitly. A parent permission cannot grant access to a child.
+- Require matching workspace keys on both sides, including the join table. Verify access on related rows and bound nested result sizes. Relations start private. Mark a relation readable and select permitted child fields explicitly. Loading a relation never changes its visibility. A parent permission cannot grant access to a child.
 - Load requested relations in bounded batches. Reading a property never runs SQL. Reject unknown paths and cycles before execution. Verify query counts with one parent and a full page.
 
 ### Experimental fluent queries

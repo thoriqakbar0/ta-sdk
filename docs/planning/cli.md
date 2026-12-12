@@ -64,7 +64,7 @@ Always generate kebab-case file and directory names across generators. Default t
 
 ### What the generator decides
 
-- `ta make:model Todo` creates a personal record model and a matching isolation test. Generate the stable model key, imports and local test setup. Keep new operations server-only. Show how to review grants, API exposure and pending schema changes.
+- `ta make:model Todo` creates a personal record model and a matching isolation test. Generate the stable model key, imports and local test setup. Keep new operations server-only. Generate private fields unless explicitly marked readable or editable. Never infer exposure from a column name or `--all`. Show how to review grants, API exposure and pending schema changes.
 - `ta make:model Contact --scope workspace` uses the configured membership authority. If it is missing, suggest `ta add tenancy` and stop before writing. Require explicit rules for global scope. Never guess from the installed packages.
 - `ta inspect --model Contact --json` traces the [resolved defaults](conventions.md#how-a-default-changes) and the source of overrides. `ta check` rejects missing grants, unavailable adapter capabilities, orphaned registrations and incomplete public contracts.
 - `ta db:compat` reports every blocked or unreviewed dependency. Return 1 for known incompatibility and 5 for incomplete evidence alone. A stale plan returns 4. Include the exact affected paths and a safe next step.

@@ -58,7 +58,7 @@ This optional map connects operations to grants. Keep role assignments in [one w
 
 ```ts
 // models/contact.ts
-import { model, text, email } from '@ta-sdk/db'
+import { model, id, text, email } from '@ta-sdk/db'
 import { workspace } from '@ta-sdk/tenancy'
 import { ContactPolicy } from '~/rules/contact'
 
@@ -66,12 +66,12 @@ const Contact = model('contact', {
   scope: workspace,
   policy: ContactPolicy,
   fields: {
-    name: text().min(2).max(100),
-    email: email().unique(),
-    company: text().optional(),
+    id: id().readonly(),
+    name: text().min(2).max(100).editable(),
+    email: email().unique().editable(),
+    company: text().optional().editable(),
+    internalNote: text().optional(),
   },
-  fillable: ['name', 'email', 'company'],
-  visible: ['id', 'name', 'email', 'company'],
 })
 
 export const list = Contact.list()

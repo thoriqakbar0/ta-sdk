@@ -46,7 +46,7 @@ When a model grows, split it into `models/contact/` and preserve its public expo
 
 Accept model names case-insensitively in the CLI. Use singular camelCase for the canonical key (`salesLead`), kebab-case for generated file and directory names (`models/sales-lead.ts` or `models/sales-lead/index.ts`) and PascalCase for the TypeScript namespace (`SalesLead.create`). Keep import paths exact. See [model name resolution](docs/planning/cli.md#model-name-resolution).
 
-For [personal records](docs/planning/database.md#smallest-personal-model), omit the scope to use the authenticated owner. A workspace model selects its scope and permission names once. Declare `fillable` for client writes and `visible` for returned fields once on the model. Standard operations inherit those limits. A new column cannot silently change a client contract. Use the same scoped operation from UI, CLI, Admin or a job, with the caller's own credentials.
+For [personal records](docs/planning/database.md#smallest-personal-model), omit the scope to use the authenticated owner. A workspace model selects its scope and permission names once. Every field is [private by default](docs/planning/database.md#field-access). Use `.readonly()` for authorized reads or `.editable()` for authorized reads and writes. Operations can narrow these permissions. A new column cannot silently change a client contract. Use the same scoped operation from UI, CLI, Admin or a job, with the caller's own credentials.
 
 Treat a change of database engine as a [populated migration](docs/planning/database.md#moving-a-populated-app). Check compatibility, copy and reconcile separately from deploying a new binding. A portable operation must retain its types and behavior across verified adapters.
 
