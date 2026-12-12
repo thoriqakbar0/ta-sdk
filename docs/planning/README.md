@@ -6,6 +6,8 @@ A developer or coding agent should be able to add a feature, follow it from UI t
 
 | Read | Decision it covers |
 | --- | --- |
+| [Convention audit](conventions.md) | What the starter handles, what authors must decide and how to test simpler defaults |
+| [Portable records](database.md) | The `@ta-sdk/db` contract, native escape hatches and moving populated databases |
 | [Scoped batteries](batteries.md) | Package boundaries, optional tenancy, app-owned rules, lifecycle commands and third-party extensions |
 | [Shared Admin](admin.md) | A default operator console, battery panels, user analytics and access by environment |
 | [Feature flags](feature-flags.md) | The working JSON evaluator and proposed runtime controls, React API and analytics |
@@ -38,13 +40,13 @@ This is a private source workspace. Check [package exports](../../package.json) 
 
 | Helper | Job | Native route when more control is needed |
 | --- | --- | --- |
-| `table` | Define owned records and constraints | Drizzle schema, SQL migration and Alchemy-managed database |
+| `model` from `@ta-sdk/db` | Define portable owned records and scoped operations | Drizzle schema, SQL migration and Alchemy-managed database |
 | `query` | Read authorized data | Drizzle query or Alchemy Domain view, stream or query |
 | `action` | Request a change | Transaction or Alchemy command and aggregate decision |
 | `job` | Handle one event, queue delivery or schedule | Domain policy, queue consumer or cron trigger |
 | `workflow` | Run a resumable sequence of steps | Alchemy workflow or Domain saga |
 
-Test these helpers individually. A helper earns its place when it removes repeated integration code and still exposes the native contract. Keep authentication, billing, storage and other capabilities independently usable.
+The four operation helpers belong to `@ta-sdk/core`. Test these helpers individually. A helper earns its place when it removes repeated integration code and still exposes the native contract. Keep authentication, billing, storage and other capabilities independently usable.
 
 ## Where the ideas come from
 
@@ -82,6 +84,7 @@ These are product needs. Package boundaries are open.
 1. Start with a personal app, add tenancy and edit its generated workspace rules. Prove one contact create/list flow through two workspaces, a denied write and an upgrade. Compare explicit operations with shorthand.
 2. Add a bulk import and a live progress view. This forces a decision on delivery identity, consistency, cancellation and authorization across requests.
 3. Add paid capacity and a delayed follow-up. Test downgrade, retry, revocation and recovery with a controlled clock.
-4. Reuse those pieces in booking and metered AI. Promote repeated patterns only after a second product exercises them.
+4. Rehearse a populated database change and a headless install. Compare the public operations and stored outcomes before and after each change.
+5. Reuse those pieces in booking and metered AI. Promote repeated patterns only after a second product exercises them.
 
 The [experiment plan](verification.md) defines the evidence needed at each step.

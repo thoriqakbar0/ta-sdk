@@ -46,13 +46,15 @@ For example, a future template could generate this explicit registration.
 
 ```ts
 // admin.ts — proposed
-import { users } from './auth'
-import { flags } from './flags'
+import { users } from '~/auth'
+import { flags } from '~/flags'
 
 export const panels = [users.admin(), flags.admin()]
 ```
 
 A battery can contribute both a page and a section on another page. Flags contributes a rollout editor and a read-only explanation under Users. Nothing becomes public merely because a module was imported. Reject duplicate panel IDs and undeclared permissions during checks.
+
+Generate each eligible panel reference once from the installed battery. Use the operation's permitted result fields as an upper bound and apply operator redaction. Adding a model, a column or a new store never creates a raw table browser. A custom panel uses the same command and revision checks. After a database move, verify operator grants, the audit sequence and tenant filtering before enabling writes.
 
 ## One operation, three interfaces
 

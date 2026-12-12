@@ -24,19 +24,19 @@ The existing `npm run bench` runs functional fixtures. The proposed `ta bench` m
 ```sh
 ta new crm
 cd crm
-ta add tenancy --dry-run
 ta add tenancy
-ta make:model Contact
+ta make:model Contact --scope workspace
 ta add flags
-ta make:flag new-inbox --scope workspace --rollout 10
-ta flag:enable new-inbox
+ta migrate
+ta seed
+ta make:flag new-inbox --scope workspace --rollout 10 --enabled
 ta flag:check new-inbox --workspace acme --json
 ta inspect --json
 ta verify
 ta dev
 ```
 
-The default starter includes local Admin. A personal app can skip tenancy. The CLI prints changed paths, any pending migrations and the next verification command. Installing a battery never applies a migration or deploys resources implicitly.
+The [starter conventions](conventions.md) give a personal app a working local flow with just `ta new todo`, `cd todo` and `ta dev`. Only the disposable starter fixture is initialized automatically. The longer CRM example explicitly enables a flag, applies reviewed local migrations and seeds the `acme` fixture explicitly. The generated contact starts private to the server until operations, grants and API exposure are selected. A personal app can skip tenancy. The CLI prints changed paths, any pending migrations and the next verification command. Installing a battery never applies a migration or deploys resources implicitly.
 
 ## Command grammar
 
@@ -49,9 +49,10 @@ Use `ta VERB [TARGET]` for operations across the app. Use `ta GROUP:VERB [TARGET
 | Manage packages | `ta add NAME`, `ta update NAME`, `ta remove NAME` | Resolve scoped packages, preview file and dependency changes, preserve edits and data |
 | Inspect | `ta inspect`, `ta inspect tenancy`, `ta inspect --model Contact` | Locate owners, models, rules, public operations, consumers, bindings, tests and generated files |
 | Generate | `ta make:model Contact`, `ta make:rule Workspace`, `ta make:page contacts` | Create `models/contact.ts`, `rules/workspace.ts` or `app/contacts/page.tsx` |
-| Generate work | `ta make:job`, `ta make:workflow`, `ta make:mail`, `ta make:test`, `ta make:dst`, `ta make:bench` | Write one editable file per requested artifact, with a runnable example or check |
+| Generate work | `ta make:job`, `ta make:workflow`, `ta make:mail`, `ta make:test`, `ta make:dst`, `ta make:bench` | Write the requested source file, matching check and any required local registration in one reviewable diff |
 | Run | `ta dev`, `ta admin` | Start the app and configured local console, or just the authenticated console. Print addresses and stage |
 | Manage data | `ta migrate:status`, `ta migrate`, `ta seed`, `ta reset` | Show pending SQL, apply reviewed changes, seed fixtures or reset a disposable local database |
+| Move data | `ta db:compat postgres`, `ta db:plan postgres`, `ta db:migrate postgres`, `ta db:verify postgres` | [Check, plan, copy and reconcile](database.md#moving-a-populated-app) across engines. Never switch live traffic implicitly |
 | Operate | `ta user:show USER --workspace TEAM`, `ta flag:check`, `ta flag:history`, `ta flag:analytics` | Use the same scoped queries and redaction as Admin. Report missing data explicitly |
 | Diagnose | `ta logs`, `ta trace ID`, `ta job:show ID`, `ta job:retry ID` | Follow a request through its effects. Preserve the original delivery identity when retrying |
 | Verify | `ta check`, `ta test`, `ta dst:run FILE --seed N`, `ta verify` | Run individual checks or the app's declared verification suite. Report missing coverage |
@@ -59,6 +60,13 @@ Use `ta VERB [TARGET]` for operations across the app. Use `ta GROUP:VERB [TARGET
 | Release | `ta preview --stage NAME`, `ta deploy --stage NAME` | Delegate to Alchemy with a named stage and reviewable resource changes |
 
 Always generate kebab-case file and directory names across generators. Default to `~/` for app-root imports, for example `import * as SalesLead from '~/models/sales-lead'`. In standalone starters, map `"~/*": ["./*"]` in TypeScript paths and resolve the same alias in the build and test runners. Keep package names intact.
+
+### What the generator decides
+
+- `ta make:model Todo` creates a personal record model and a matching isolation test. Generate the stable model key, imports and local test setup. Keep new operations server-only. Show how to review grants, API exposure and pending schema changes.
+- `ta make:model Contact --scope workspace` uses the configured membership authority. If it is missing, suggest `ta add tenancy` and stop before writing. Require explicit rules for global scope. Never guess from the installed packages.
+- `ta inspect --model Contact --json` traces the [resolved defaults](conventions.md#how-a-default-changes) and the source of overrides. `ta check` rejects missing grants, unavailable adapter capabilities, orphaned registrations and incomplete public contracts.
+- `ta db:compat` reports every blocked or unreviewed dependency. Return 1 for known incompatibility and 5 for incomplete evidence alone. A stale plan returns 4. Include the exact affected paths and a safe next step.
 
 ### Model name resolution
 
@@ -89,7 +97,7 @@ Core owns the global verbs, help, output and exit codes. Batteries register comm
 
 ### Proposed JSON and exit codes
 
-Example of the target response for a completed flag lookup, using the existing example's bucket.
+Example of the target response for a completed flag lookup, using the first ten minutes example for workspace `acme`.
 
 ```json
 {
@@ -97,7 +105,7 @@ Example of the target response for a completed flag lookup, using the existing e
   "command": "flag:check",
   "ok": true,
   "stage": "local",
-  "data": { "name": "new-inbox", "enabled": false, "reason": "rollout", "bucket": 49 },
+  "data": { "name": "new-inbox", "enabled": false, "reason": "rollout", "bucket": 85 },
   "errors": [],
   "artifacts": []
 }

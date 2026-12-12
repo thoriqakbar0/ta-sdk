@@ -38,6 +38,7 @@ The [current CLI](../../README.md#use-the-cli) covers flag management, app and s
 | `ta inspect --json` | Source locations, owners, scopes, public operations, resource bindings, event consumers and associated tests |
 | `ta check` | Strict TypeScript, missing services, duplicate owners or commands, invalid references, migration drift and client/server boundary errors |
 | `ta test`, `ta dst:run` | Stories, provider fixtures, queue draining, controlled clock, cancellation and fault injection |
+| `ta db:compat`, `ta db:plan`, `ta db:migrate`, `ta db:verify` | Report [adapter risks](database.md), review the plan, rehearse transfer and reconcile separately from normal verification |
 | `ta logs`, `ta trace` | Correlate one request with domain decisions, provider calls and asynchronous work |
 | `ta verify --json` | JSON results and a Markdown report with reproduction commands |
 | `ta bench`, `ta bench:compare` | Run [throughput tests](benchmarks.md) separately from verification. Write a [Markdown report](benchmark-report.md) and JSON summary |
@@ -65,13 +66,29 @@ Use two independent browser sessions, two workspaces, an editor and a viewer. Ke
 
 Run invariants and stories in memory, real adapter tests against local providers, browser and direct HTTP checks against the Worker, and offline Alchemy graph inspection. Report sandbox or live-provider checks separately. Validate the tests themselves by introducing known defects in disposable copies, such as an omitted tenant predicate or a misbound queue consumer.
 
+## Convention acceptance checks
+
+Run each [audit case](conventions.md#iterations-to-test) with the default and one local override. Check actual behavior through the public entry point. Count author decisions, duplicated declarations, changed files and edits to generated wiring separately. A smaller handwritten diff that moves hidden work into a generator still needs an inspectable plan.
+
+| Change | Evidence required |
+| --- | --- |
+| Start personal, then add tenancy | Existing personal records stay private. Missing actor, forged owner, revoked member and cross-tenant references are denied in UI, HTTP and jobs |
+| Add a field or replace an action | Adding an internal note does not expand public input, output or Admin. Reject forged owner fields and attempts to widen `fillable` or `visible`. Replacing create preserves quota enforcement and typed failures |
+| Remove Admin or replace UI | A headless build imports no panels. A second client gets the same permitted data. Both drop rows on workspace switch |
+| Change a flag or payment adapter | A preview produces no exposure. An unauthorized edit produces no revision. Duplicate provider events produce one entitlement change |
+| Interrupt a job or workflow | A retry preserves its delivery ID. A sleeping workflow resumes under its old version and rechecks current consent |
+| Change the database | Run identical contracts against local D1 and a real disposable PostgreSQL instance. Rehearse copy interruption, stale-plan rejection, failed verification, rollback before target writes and reconciliation after writes. Check source integrity after each failure |
+| Override the deployment stage | Local verification needs no cloud secrets. A missing binding fails visibly. No remote mutation occurs during preview |
+
+A missing adapter is an explicit coverage gap. Keep the deployed host, SQL dialect and driver visible in every result. Proving an operation against one SQLite fixture cannot establish PostgreSQL behavior.
+
 ## Next experiment
 
 Compare three implementations of the same brief.
 
 1. Native Alchemy Domain and Drizzle with explicit wiring.
-2. Named `table`, `query` and `action` exports with explicit access and input declarations.
-3. Table shorthand with replaceable implementations and the same public types.
+2. Portable `model` with explicit `query` and `action` handlers using the same grants and field selections.
+3. Scoped `model` shorthand and generated wiring with the same public types. Replace one shorthand operation in the change phase.
 
 Keep time budgets, tool access, starter resources, provider fixtures, evaluation rules and documentation coverage comparable. Use fresh builders when authorized. Keep the frozen experiments intact and use a new output directory per trial. Record whether builders received the app-building skill.
 

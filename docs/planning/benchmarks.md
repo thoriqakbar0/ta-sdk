@@ -24,6 +24,8 @@ Local execution is the default. Remote load requires an explicitly authorized is
 
 Compare raw Worker and D1 SQL, Worker with Drizzle, Alchemy Domain on Cloudflare Durable Objects, and Alchemy Domain on Rivet. Keep the public contract, authentication, payload, data shape, consistency target and checks equivalent. Record differences in region, hardware, storage, bindings and deployment. Do not attribute a cross-host difference solely to SDK overhead.
 
+For a database comparison, run the same portable operation against both adapters after [behavioral parity checks](verification.md#convention-acceptance-checks). Record dialect, driver, schema revision, data volume, indexes and transaction guarantees. Compare with native Drizzle on each host separately. Report unsupported capabilities and keep migration timing separate from steady-state throughput.
+
 Within a host compare one aggregate per workspace, one per contact and a hybrid with membership and capacity in aggregates and bulk records in SQL. The hybrid is a hypothesis. Include coordination costs and failure recovery when capacity and records have different owners.
 
 | Scenario | Candidate load | What to inspect |

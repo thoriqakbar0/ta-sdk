@@ -6,7 +6,7 @@
 
 ## Where an agent starts
 
-The proposed setup uses `ta add tenancy` and `ta add billing`. The [tenancy generator](batteries.md#tenancy-is-the-reference-battery) supplies editable models and a permission map. The CRM author adds the contact and deal grants to `rules/workspace.ts` and binds that map in the app's server setup.
+The proposed setup uses `ta add tenancy` and `ta add billing`. The [tenancy generator](batteries.md#tenancy-is-the-reference-battery) supplies editable models and a permission map. The generator wires the map once. The CRM author adds contact and deal grants to `rules/workspace.ts` and uses `ta make:model Contact --scope workspace` to select shared ownership.
 
 ```text
 app/
@@ -41,40 +41,28 @@ Keep data declarations and server operations together. Split a growing model int
 
 ```ts
 // models/contact.ts
-import { table, query, action } from '@ta-sdk/core'
-import { text, email } from '@ta-sdk/schema'
+import { model, text, email } from '@ta-sdk/db'
 import { workspace } from '@ta-sdk/tenancy'
 
-export const Contact = table({
+const Contact = model('contact', {
   scope: workspace,
   fields: {
     name: text(),
     email: email().unique(),
     company: text().optional(),
   },
+  fillable: ['name', 'email', 'company'],
+  visible: ['id', 'name', 'email', 'company'],
 })
 
-export const list = query(Contact, {
-  allow: 'contacts.read',
-  run: ({ db }) => db.all(),
-})
-
-export const create = action(Contact, {
-  allow: 'contacts.create',
-  input: Contact.insert,
-  limit: 'contacts',
-  run: ({ db }, input) => db.insert(input),
-})
-
+export const list = Contact.list({ allow: 'contacts.read' })
+export const create = Contact.create({ allow: 'contacts.create', limit: 'contacts' })
 export const remove = Contact.remove({ allow: 'contacts.delete' })
 ```
 
-The shorthand under consideration keeps the same client contract.
+The [record adapter](database.md) supplies validation, tenant predicates and scoped uniqueness. The generator writes the stable key and structure. The app selects the grants, fields and quota. Register the chosen operations in `api.ts` once. A removal accepts an ID and returns a receipt without returning the deleted row.
 
-```ts
-export const list = Contact.list({ allow: 'contacts.read' })
-export const create = Contact.create({ allow: 'contacts.create', limit: 'contacts' })
-```
+For custom behavior keep the export and replace its implementation. The same operation contract must enforce the grant, input, output and capacity checks even with a custom handler.
 
 Keep `allow`, `input` and `run` consistent. Preserve concrete result schemas and typed errors such as `Forbidden`, `DuplicateEmail` and `QuotaExceeded`. Infer types from the declaration where possible and require an explicit output schema when inference loses information. The Effect implementation retains required services until the server supplies them.
 
@@ -92,7 +80,7 @@ A workspace is a tenant boundary. The selected workspace ID identifies the targe
 
 Use Better Auth directly for sign-in and sessions. Choose one authority for membership per application. The CRM could use the Better Auth organization plugin, or a native workspace aggregate as in the [inbox](../../examples/inbox/workspace.ts). If both are present, specify which one decides and how the other receives updates.
 
-A deal has a title, amount in minor units with currency, stage and contact reference. A composite relation on workspace and contact IDs must block cross-tenant links even when the user belongs to both workspaces. Normalize email before enforcing uniqueness on workspace plus normalized email. Protect concurrent inserts and quota reservations together. Do not expose tenant, owner or role fields through `Contact.insert`.
+A deal has a title, amount in minor units with currency, stage and contact reference. A composite relation on workspace and contact IDs must block cross-tenant links even when the user belongs to both workspaces. Normalize email before enforcing uniqueness on workspace plus normalized email. Protect concurrent inserts and quota reservations together. Do not expose tenant, owner or role fields through the create input.
 
 ## When to use Alchemy Domain directly
 
@@ -104,7 +92,7 @@ A deal has a title, amount in minor units with currency, stage and contact refer
 | Which features are active? | Subscription model | Versioned entitlement change |
 | Can this contact be inserted? | CRM write transaction or aggregate | Uniqueness and capacity under concurrent requests |
 
-Use Drizzle for straightforward records. For a business invariant, identify the smallest aggregate that can decide it from authoritative state. A **command** requests a change. The **aggregate** either records an **event** or returns a typed rejection. A **policy** reacts after commit. A **view** supplies a read model. A **projection** can write an app-owned Drizzle table. Keep one authoritative write path for each fact.
+Use the scoped Drizzle adapter for straightforward records. For a business invariant, identify the smallest aggregate that can decide it from authoritative state. A **command** requests a change. The **aggregate** either records an **event** or returns a typed rejection. A **policy** reacts after commit. A **view** supplies a read model. A **projection** can write an app-owned Drizzle table. Keep one authoritative write path for each fact.
 
 If a rule spans multiple instances, use an atomic decision where supported or model a reservation with explicit expiry and compensation. A delayed projection cannot enforce an immediate limit. A change to an event schema needs an upgrade and replay plan. Detect conflicting table owners, duplicate public operation names, missing services and circular initialization before deployment.
 
@@ -122,7 +110,7 @@ export const pro = plan({
 })
 ```
 
-Keep plan names, limits and features in app code. Resolve a stable plan name to a stage-specific price on the server. Declare products, prices, webhook endpoints, Worker, D1, migrations, queue, consumer, buckets and secret bindings through Alchemy as needed. Keep customer operations behind runtime bindings. A redirect cannot grant access. Verify events, bind each to a known tenant, deduplicate deliveries and reconcile out-of-order changes.
+Keep plan names, limits and features in app code. Resolve a stable plan name to a stage-specific price on the server. Declare products, prices, webhook endpoints, Worker, the configured database (initially D1), migrations, queue, consumer, buckets and secret bindings through Alchemy as needed. Keep customer operations behind runtime bindings. A redirect cannot grant access. Verify events, bind each to a known tenant, deduplicate deliveries and reconcile out-of-order changes.
 
 On downgrade, preserve existing data and block new over-limit writes. Decide explicitly when previously scheduled paid work must stop. Keep feature rollout flags independent from paid entitlements and permissions.
 
@@ -131,11 +119,11 @@ On downgrade, preserve existing data and block new over-limit writes. Decide exp
 ```tsx
 // app/contacts/page.tsx
 import * as Contact from '~/models/contact'
-import { useAction, useLive } from '@ta-sdk/react'
+import { useAction, useQuery } from '@ta-sdk/react'
 import { Form, Input, Button, Table } from '@ta-sdk/ui'
 
 export default function ContactsPage() {
-  const rows = useLive(Contact.list)
+  const rows = useQuery(Contact.list)
   const create = useAction(Contact.create)
 
   return <>
@@ -151,7 +139,7 @@ export default function ContactsPage() {
 
 The direct import is a design question. It requires a build boundary that emits only typed public references. Compare it with importing an explicit generated client from `~/api`. Reject a design if server code, provider credentials or internal commands reach the browser. Selecting a new workspace must invalidate old subscription state.
 
-Use `useQuery` for a snapshot and `useLive` for a defined live source. Add editable shadcn components for authentication, user menu, workspace switcher, invitation, plan picker, billing portal and usage meter. Expose loading, empty, denied and retry states. Hiding a button is only a UI convenience.
+The list above returns a snapshot. Adding a [live source](runtime.md#live-sync) to the model leaves the page unchanged. Add editable shadcn components for authentication, user menu, workspace switcher, invitation, plan picker, billing portal and usage meter. Expose loading, empty, denied and retry states. Hiding a button is only a UI convenience.
 
 ## Proposed module boundaries
 

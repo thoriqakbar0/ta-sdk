@@ -8,8 +8,8 @@
 
 | Planned packages | Responsibility |
 | --- | --- |
-| `@ta-sdk/core` | Minimal contracts for tables, queries, actions, jobs and workflows backed by Alchemy and Effect |
-| `@ta-sdk/schema` | Reusable field definitions compatible with Effect Schema |
+| `@ta-sdk/core` | Minimal contracts for queries, actions, jobs and workflows backed by Alchemy and Effect |
+| `@ta-sdk/db` | [Portable models](database.md), Effect-compatible field codecs, scoped operations, Drizzle adapters and migration planning |
 | `@ta-sdk/auth`, `@ta-sdk/tenancy` | Better Auth integration, identity resolution, membership checks and scope enforcement |
 | `@ta-sdk/billing`, `@ta-sdk/flags` | Subscription and entitlement mechanisms, independent release decisions |
 | `@ta-sdk/mail`, `@ta-sdk/storage` | Delivery and storage adapters over provider bindings |
@@ -19,6 +19,10 @@
 | `@ta-sdk/bench` | Explicit [throughput tests](benchmarks.md), correctness checks and Markdown reports |
 
 These are package design targets. Registry availability and publication are unverified. A battery declares its dependencies and optional integrations. Core must work without tenancy, React, Admin or a specific payment provider. A headless installation must not pull in dashboard code. Keep native Alchemy resources and Effect Layers accessible.
+
+Use the app's default database binding for relational batteries. A battery declares its schema changes, data owners and required capabilities once. Generate SQL for the selected dialect and check native dependencies before installation or a provider change. Reuse the app's migration path for existing projects. A package cannot silently create a second store.
+
+From one registration, derive available CLI help, inspection, fixture checks and eligible Admin contributions. Write the imports to app-owned files. Skip missing optional integrations. An analytics event definition alone never starts recording activity.
 
 ## Tenancy is the reference battery
 
@@ -37,7 +41,7 @@ The short name resolves to `@ta-sdk/tenancy`. In a new app, the default generato
 | `models/workspace.ts` | Workspace identity, name, slug and product-specific fields |
 | `models/membership.ts` | Relationship between user and workspace, role and unique membership constraint |
 | `rules/workspace.ts` | Named roles and permissions |
-| `migrations/<next>_tenancy.sql` | Ordered, reviewable schema change using the app's configured migration directory |
+| `migrations/<dialect>/<next>-tenancy.sql` | Ordered, reviewable schema change using the app's configured migration directory |
 | `admin.ts` | Explicit registration of the workspace panel when Admin is present |
 | `tests/tenancy.test.ts` | Membership, cross-tenant denial, revocation and upgrade cases |
 
@@ -54,7 +58,7 @@ export const permissions = roles({
 })
 ```
 
-The app explicitly binds these rules and the membership lookup in server code. A model references the resulting scope and permission names. To allow editor deletion, change the editor's grants here. Avoid a second role list in the contact model or UI.
+The generator writes the binding between these rules and the membership lookup in server code once. A model references the resulting scope and permission names. To allow editor deletion, change the editor's grants here. Avoid a second role list in the contact model or UI.
 
 The installed package resolves the current actor and selected workspace, enforces membership and permissions, scopes persistence and supplies test fixtures. The app chooses what each role may do. The CLI should show the route from an operation to the rule, lookup, table and migration.
 
@@ -93,7 +97,7 @@ Expose the typed API separately from optional Admin panels, CLI commands, analyt
 ## Acceptance criteria
 
 1. Build a personal app without tenancy. Prove that it resolves no tenancy dependency and creates no workspace storage.
-2. Add tenancy twice. Verify one registration, one migration and one membership authority. Confirm user isolation before and after backfill.
+2. Add tenancy twice. Verify one registration, one migration when new storage is required and one membership authority. Confirm user isolation before and after backfill.
 3. Edit an app rule and update the package. Preserve that rule, surface a deliberate template conflict and leave the working tree unchanged on conflict.
 4. Remove a battery with dependents. Explain the blockage. After the caller resolves references, verify retained data and no orphaned Admin entry.
 5. Repeat the lifecycle with a third-party fixture, a headless app and a clean install. Confirm the SDK, CLI and Admin agree on permitted and denied operations.

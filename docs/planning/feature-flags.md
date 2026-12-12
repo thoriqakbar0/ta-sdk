@@ -35,7 +35,7 @@ export const darkMode = flag('dark-mode', { scope: 'user', default: true })
 export const maintenance = flag('maintenance', { scope: 'global', default: false })
 ```
 
-The flag name is a stable identifier. Code owns the scope, fallback, optional custom eligibility rule and type. Runtime state owns the stage-specific switch, current percentage, overrides, revision and change history. Code defaults initialize a new stage. Redeploying code must preserve operator changes. A custom resolver must be deterministic over explicit inputs if the inspector is to reproduce its decision.
+Generate a disabled flag from one stable key and an explicit scope unless the author requests `--enabled`. The same declaration supplies the typed reference, CLI target, local test and optional Admin entry. A rollout percentage takes effect only after enablement. The flag name is a stable identifier. Code owns the scope, fallback, optional custom eligibility rule and type. Runtime state owns the stage-specific switch, current percentage, overrides, revision and change history. Code defaults initialize a new stage. Redeploying code must preserve operator changes. A custom resolver must be deterministic over explicit inputs if the inspector is to reproduce its decision.
 
 For existing apps, import the JSON rules once into the selected store and compare decisions before switching reads. Avoid two writable sources for a single stage. Global flags and runtime resolvers are proposals. Decide the exact precedence of defaults, eligibility, overrides and rollout before adding them.
 
@@ -44,7 +44,7 @@ For existing apps, import the JSON rules once into the selected store and compar
 | Surface | Candidate calls | Contract |
 | --- | --- | --- |
 | Server | `await newInbox.enabled(team)`, `await newInbox.explain(team)`, `await flags.for(team)` | Return one decision, the reason or a scoped snapshot. Bulk reads must use the correct identity for every scope. |
-| React | `useFlag(newInbox)`, `<Feature flag={newInbox} fallback={...}>` | Ship only a public reference and authorized decision. Handle loading, reconnection, sign-out and tenant switching. |
+| React | `useQuery(newInbox.decision)`, `<Feature flag={newInbox} fallback={...}>` | Ship only a public reference and authorized decision. Handle loading, reconnection, sign-out and tenant switching. |
 | Operator | `enable()`, `disable()`, `enableFor(team)`, `disableFor(team)`, `reset(team)`, `rollout(25)` | Restrict mutations to an authorized management client. Reset removes the override. |
 | CLI and Admin | Inspect, explain, simulate, preview, change, schedule, audit and roll back | Both invoke the same operations. Require an explicit target stage for remote writes. |
 
@@ -67,7 +67,7 @@ Report configured rollout separately from observed reach. For an adoption metric
 
 ## Storage and execution
 
-Keep the pure evaluator independent from the management store. Start with memory for isolated tests and file snapshots for local development. Evaluate D1 for authoritative revisions and audit history. Consider KV for distribution with explicit freshness limits, Durable Objects for serialized updates or a custom Effect Layer for an existing provider. Declare resources and bindings through Alchemy. Avoid adding multiple stores until a measured workload requires them.
+Keep the pure evaluator independent from the management store. Start with memory for isolated tests and file snapshots for local development. For SQL management, reuse the configured [database adapter](database.md) for revisions and audit history. Commit them atomically. Verify identical decisions, stable subject IDs, overrides, rollout buckets and revision order before switching stores. Consider KV for distribution with explicit freshness limits, Durable Objects for serialized updates or a custom Effect Layer for an existing provider. Declare resources and bindings through Alchemy. Avoid adding multiple stores until a measured workload requires them.
 
 Keep the evaluator usable without tenancy, Admin, analytics or React. Workspace decisions require a trusted workspace identity. Integrate with `@ta-sdk/tenancy` when it is installed. Split evaluation, targeting, storage drivers, management commands, UI and simulations when their dependencies diverge. Browser bundles must exclude targeting lists, server resolvers and write credentials.
 

@@ -35,7 +35,7 @@ export const importChunk = job({
 })
 
 export const indexContact = job({
-  on: Contact.created,
+  on: contactCreated,
   run: ({ search }, event) => search.upsert(event.contact),
 })
 
@@ -47,6 +47,8 @@ export const monthlyReport = job({
 
 Use separate handlers for notifications, search and analytics so one failure can be retried independently. Bind the queue and consumer explicitly in the Alchemy stack. Validate that exactly one trigger was selected. Explore `send`, `batch` and `sendAt` only when the chosen backend supports their semantics.
 
+The generator writes handler registration, a local queue fixture, tracing and a retry test together. The author chooses one trigger and the business key that identifies duplicate work. For an effect with unknown retry safety, block automatic retries and reconcile uncertain outcomes before redelivery. Enable bounded retries only with deduplication or a reconciliation strategy. The import example uses the tenant, import and row key below. The indexing example assumes a declared committed event named `contactCreated` and an idempotent upsert keyed by tenant and contact. A table declaration alone emits none.
+
 ### Delivery contract
 
 1. Validate the upload, store the private file and record the import under the authorized workspace. Pass a file reference and row range to each delivery.
@@ -56,7 +58,7 @@ Use separate handlers for notifications, search and analytics so one failure can
 5. Bound batch size, concurrency and per-tenant throughput. Retry transient errors with backoff. Record permanent row errors separately. Send exhausted deliveries to a dead-letter queue or equivalent failure store with an audited retry action.
 6. Retain the same delivery identity after a lost acknowledgement. For external effects, pass a provider idempotency key or reconcile the provider's receipt. If neither is available, expose an uncertain outcome and define human recovery.
 
-A scheduled job needs a time zone, overlap policy and missed-run policy. Give each scheduled occurrence a stable identity. Decide how manual retries interact with the next occurrence.
+For new scheduled jobs, default to UTC, skip overlapping starts and record missed runs without replay. Show these choices in `ta inspect`. Require a deliberate override for catch-up or local business time. Give each scheduled occurrence a stable identity. Decide how manual retries interact with the next occurrence.
 
 ## Durable workflows
 
@@ -80,7 +82,7 @@ For multi-domain work, specify compensations for completed steps. Releasing a re
 
 ## Live sync
 
-The simplest client should be `useLive(Contact.list)` when the operation has an explicit live source. A plain Drizzle query stays a snapshot until a change and invalidation strategy exists.
+Use `useQuery(Contact.list)` for snapshots, invalidation and live updates. The model query defines the freshness strategy. The client subscribes only when the query declares a live source. A plain Drizzle query stays a snapshot until a change and invalidation strategy exists.
 
 - **View** — Read the latest state and subscribe to updates for a given key. Carry a version or position so a client can detect gaps and wait for a committed change to appear.
 - **Stream** — Read an ordered event history from a cursor. Deduplicate on reconnect. If the cursor has expired, refresh from a consistent snapshot.
@@ -88,6 +90,10 @@ The simplest client should be `useLive(Contact.list)` when the operation has an 
 - **Optimistic UI** — Tie each pending update to a command ID. Reconcile or roll it back on denial, conflict or failure. Test stable ordering, filters and page boundaries while rows change.
 - **Isolation** — Key caches by actor, tenant, operation and arguments. Authorize the initial read and subsequent emissions. Explicitly invalidate subscriptions on membership changes, even during an idle feed. On switch or sign-out, discard old data and ignore late frames.
 - **Presence** — Track connections with expiry separately from durable business state. A disconnected tab must not leave a permanent online indicator.
+
+## Changing stores or hosts
+
+During a [database move](database.md#moving-a-populated-app), pause consumers, dispatchers and scheduled writers. Preserve pending intents, leases, attempts and deduplication keys. Keep externally hosted runs on their original host unless a separate tested transfer exists. Reject a stale source cursor on the new store, refresh an authorized snapshot and reconnect under a new cache generation. Resume only one dispatcher. Demonstrate that a lost acknowledgement across cutover cannot create a second effect.
 
 ## Actors and operations
 

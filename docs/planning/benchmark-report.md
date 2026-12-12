@@ -10,6 +10,7 @@
 | --- | --- |
 | Source and baseline | <revision, source fingerprint, comparison run ID> |
 | Target | <implementation, aggregate boundary, host, stage, region, resources> |
+| Storage | <dialect, adapter and version, schema revision, volume, indexes, consistency, parity evidence or reason inapplicable> |
 | Client | <generator, version, location and capacity> |
 | Workload | <seed, operation mix, payload size, tenant count and skew> |
 | Load | <scheduled requests/s or concurrency, missed starts> |

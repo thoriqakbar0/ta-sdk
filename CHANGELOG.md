@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Simplified the planned Todo and CRM models with shared `fillable` and `visible` field lists.
+
+- Specified [app-wide conventions](docs/planning/conventions.md), [portable records and database moves](docs/planning/database.md) with `@ta-sdk/db`, plus checks for preserving permissions, data and pending work.
+
+- Unified the planned React read API under `useQuery()` with freshness defined by each model query.
+
 - Adopted `~/` as the default app-root import convention in the standalone app spec and CRM examples.
 
 - Specified [case-insensitive CLI model names](docs/planning/cli.md#model-name-resolution), camelCase keys, kebab-case files and duplicate detection.
