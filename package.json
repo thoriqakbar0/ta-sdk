@@ -1,0 +1,46 @@
+{
+  "name": "ta-sdk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node benchmarks/run.mjs",
+    "test": "node benchmarks/run.mjs",
+    "test:inbox": "node --test examples/inbox/*.test.ts",
+    "test:effect": "node --test examples/effect-contacts/*.test.mjs",
+    "test:harness": "node --test benchmarks/checks.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "ta": "node bin/ta.mjs",
+    "test:flags": "node --test examples/flags/*.test.ts"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/domain": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "5.20261210.1",
+    "@effect/platform-node": "4.2.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "alchemy": "2.0.0-beta.88",
+    "better-auth": "1.7.30",
+    "drizzle-orm": "0.45.4",
+    "effect": "4.2.1",
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0",
+    "typescript": "7.0.2",
+    "@alchemy.run/sql": "2.0.0-beta.88"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts",
+    "./effect": "./src/effect.ts",
+    "./flags": "./src/flags.ts",
+    "./dst": "./src/dst.ts"
+  },
+  "overrides": {
+    "@distilled.cloud/cloudflare@1.0.0-rc.23": {
+      "effect": "$effect"
+    }
+  },
+  "bin": {
+    "ta": "bin/ta.mjs"
+  }
+}

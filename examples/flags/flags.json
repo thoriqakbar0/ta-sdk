@@ -1,0 +1,13 @@
+{
+  "new-inbox": {
+    "scope": "workspace",
+    "enabled": true,
+    "rollout": 10,
+    "include": ["acme"],
+    "exclude": ["legacy"]
+  },
+  "quick-search": {
+    "scope": "user",
+    "enabled": false
+  }
+}

@@ -1,0 +1,87 @@
+# How to choose the API and prove the app works
+
+[Planning index](README.md) · [CRM](crm.md) · [Runtime](runtime.md)
+
+The objective is a correct build followed by a correct change on populated data. Count a short implementation as a win only when it meets the same behavioral and typing requirements.
+
+## Evidence already available
+
+- [Native scenarios](../../benchmarks/FINDINGS.md) cover CRM, booking, organizations, subscriptions, metered AI and jobs. Three builders initially struggled to run the Worker independently. The shared sandbox removed repeated setup.
+- [CRM comparison](../../experiments/dx-01/README.md) covers independent builds, edits and replay. A visible Add button was ambiguous when a viewer also owned a private list. Verify the destination of each write.
+- [Effect comparison](../../experiments/dx-02/README.md) found that every builder bypassed some type information and none used the optional tenant helper. Test whether a scoped default prevents these mistakes. These studies concern one application and do not establish a universal fastest API.
+
+### Commands available today
+
+Run from the repository root with Node 26, locked dependencies and Chromium for browser cases. See [testing](../../TESTING.md) for setup.
+
+```sh
+npm run typecheck
+npm run test:inbox
+npm run test:effect
+npm run test:harness
+npm run -s bench -- inspect --app jobs --json
+npm run -s bench -- verify --app jobs --json
+npm test
+```
+
+The named benchmark selects a native fixture. The inbox and Effect examples have separate runners. None of these commands implements the proposed CRM or proves cloud deployment.
+
+## Proposed agent workflow
+
+The [current CLI](../../README.md#use-the-cli) covers flag management, app and scenario generation, local development, checks, tests and native benchmark inspection and verification. The table describes the wider [CLI contract](cli.md). Today `dst:run` controls only explicitly injected time and randomness.
+
+| Command family | Observable result |
+| --- | --- |
+| `ta add`, `ta inspect`, `ta update`, `ta remove` | Resolve scoped packages, report dependencies and local edits, preview diffs and preserve data. Run the [battery acceptance cases](batteries.md#acceptance-criteria) |
+| `ta make:*` | Editable model, page, job, mail or test files. For example, `ta make:model Contact` creates `models/contact.ts`. Show conflicts before changing existing code |
+| `ta dev`, `ta seed`, `ta reset` | Isolated local app, deterministic users and disposable fixture data. Identify the target before any reset |
+| `ta inspect --json` | Source locations, owners, scopes, public operations, resource bindings, event consumers and associated tests |
+| `ta check` | Strict TypeScript, missing services, duplicate owners or commands, invalid references, migration drift and client/server boundary errors |
+| `ta test`, `ta dst:run` | Stories, provider fixtures, queue draining, controlled clock, cancellation and fault injection |
+| `ta logs`, `ta trace` | Correlate one request with domain decisions, provider calls and asynchronous work |
+| `ta verify --json` | JSON results and a Markdown report with reproduction commands |
+| `ta bench`, `ta bench:compare` | Run [throughput tests](benchmarks.md) separately from verification. Write a [Markdown report](benchmark-report.md) and JSON summary |
+| Preview and deployment | Call Alchemy explicitly with the selected stage and reviewable plan. Keep local verification independent of cloud credentials |
+
+Return a result per check with status, source fingerprint, command, environment, fixture or provider mode, observed outcome and evidence path. Distinguish passed, failed, skipped and missing coverage. A graph can help someone navigate dependencies. TypeScript remains the source of truth and JSON is the automation interface.
+
+## Customer lifecycle scenario
+
+Use two independent browser sessions, two workspaces, an editor and a viewer. Keep the database between the build and change. Capture provider calls locally.
+
+| Phase | Action | What must be visible in the evidence |
+| --- | --- | --- |
+| Sign up | Create a workspace and invite a teammate | Accept once, reject another recipient, preserve membership on reload |
+| Authorize | Try the same operation as editor and viewer using real cookies and Origin | Authorized write succeeds. Denial leaves both tenants, the queue and the inbox unchanged |
+| Isolate | Use the same contact email in both tenants, then forge a cross-tenant reference | Both valid rows survive. Reads, updates, deletes, joins and search remain scoped |
+| Upgrade | Cancel checkout, then send a verified activation twice | Only the verified tenant gains Pro. Duplicate and stale events do not restore revoked access |
+| Import | Load 1,000 contacts, interrupt a worker and repeat a chunk | Exact counts, stable delivery keys, recorded row failures and no duplicate charges |
+| Race | Run two creates against one remaining slot | One succeeds, one gets the typed limit error and exactly one follow-up is queued |
+| Sync | Open two tabs, disconnect one, change a record and reconnect | Both converge. Revocation and workspace switching stop old updates |
+| Automate | Advance a test clock by two days, restart and advance five more | No repeated welcome. Skip reminders for active, unsubscribed or ineligible recipients |
+| Renew | Advance to the billing boundary and deliver a simulated invoice event | Reconcile invoice, metered usage and current entitlement once. Time alone cannot confirm payment |
+| Downgrade | Cancel at period end with work pending | Preserve prior records, restrict new over-limit writes and recheck queued paid features |
+| Change | Apply an additive migration and new authorization rule | Seeded data, active sessions, pending invites and old workflow runs remain usable |
+
+Run invariants and stories in memory, real adapter tests against local providers, browser and direct HTTP checks against the Worker, and offline Alchemy graph inspection. Report sandbox or live-provider checks separately. Validate the tests themselves by introducing known defects in disposable copies, such as an omitted tenant predicate or a misbound queue consumer.
+
+## Next experiment
+
+Compare three implementations of the same brief.
+
+1. Native Alchemy Domain and Drizzle with explicit wiring.
+2. Named `table`, `query` and `action` exports with explicit access and input declarations.
+3. Table shorthand with replaceable implementations and the same public types.
+
+Keep time budgets, tool access, starter resources, provider fixtures, evaluation rules and documentation coverage comparable. Use fresh builders when authorized. Keep the frozen experiments intact and use a new output directory per trial. Record whether builders received the app-building skill.
+
+Start each trial with the same ownership and identity requirements. Record any generated files and package operations. First ask for contact creation and live listing. Then ask to let editors delete contacts unless an active deal references one. Finally add a resumable import while preserving the original contacts. Test the front end, direct API and stored state independently. Repeat the trial on a booking or metered usage problem before generalizing.
+
+Rank correctness and isolation first, then type safety and upgrade survival. Report build and change time, token use when available, files read and edited, manual fixes, failed attempts and reproducibility. Keep failed trials in the denominator. Publish raw results and scoring rules alongside any chart. Reject syntax that saves lines by concealing an untested authorization or consistency requirement.
+
+## Open questions for the next design session
+
+- **Where does a live read come from?** Compare a Domain view against committed SQL invalidation using the same two-tab test. Measure stale time, reconnect behavior and tenant revocation.
+- **Which code reaches the browser?** Compare a generated client with direct server-module imports. Inspect the bundle for secrets, provider dependencies and private commands.
+- **Who owns the last slot?** Compare a single database transaction with a workspace reservation aggregate under concurrent manual writes and imports. Include abandoned reservations.
+- **What survives a version change?** Replay an old event history, pending queue message and sleeping workflow against the new app. Specify which handler owns each version.

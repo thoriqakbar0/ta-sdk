@@ -1,0 +1,158 @@
+# A multi-tenant CRM as the API design test
+
+[Planning index](README.md) · [Runtime](runtime.md) · [Verification](verification.md)
+
+**Proposed syntax.** Start with a sales team that shares contacts and deals. An owner can delete contacts. Editors can create them. Viewers can read them. The free plan permits 100 contacts per workspace. A person can own one workspace and be a viewer in another.
+
+## Where an agent starts
+
+The proposed setup uses `ta add tenancy` and `ta add billing`. The [tenancy generator](batteries.md#tenancy-is-the-reference-battery) supplies editable models and a permission map. The CRM author adds the contact and deal grants to `rules/workspace.ts` and binds that map in the app's server setup.
+
+```text
+app/
+  layout.tsx
+  contacts/page.tsx
+  deals/page.tsx
+  settings/team/page.tsx
+  settings/billing/page.tsx
+models/
+  contact.ts
+  deal.ts
+  subscription.ts
+  workspace.ts
+  membership.ts
+rules/workspace.ts
+migrations/
+admin.ts
+jobs/import-contacts.ts
+workflows/follow-up.ts
+mail/welcome.tsx
+auth.ts
+billing.ts
+api.ts
+alchemy.run.ts
+tests/contact.test.ts
+tests/tenancy.test.ts
+```
+
+Keep data declarations and server operations together. Split a growing model into schema, commands, queries, events and tests behind the same exports. Keep application code editable. A generator should create ordinary files and show the diff before overwriting anything.
+
+## One contact model
+
+```ts
+// models/contact.ts
+import { table, query, action } from '@ta-sdk/core'
+import { text, email } from '@ta-sdk/schema'
+import { workspace } from '@ta-sdk/tenancy'
+
+export const Contact = table({
+  scope: workspace,
+  fields: {
+    name: text(),
+    email: email().unique(),
+    company: text().optional(),
+  },
+})
+
+export const list = query(Contact, {
+  allow: 'contacts.read',
+  run: ({ db }) => db.all(),
+})
+
+export const create = action(Contact, {
+  allow: 'contacts.create',
+  input: Contact.insert,
+  limit: 'contacts',
+  run: ({ db }, input) => db.insert(input),
+})
+
+export const remove = Contact.remove({ allow: 'contacts.delete' })
+```
+
+The shorthand under consideration keeps the same client contract.
+
+```ts
+export const list = Contact.list({ allow: 'contacts.read' })
+export const create = Contact.create({ allow: 'contacts.create', limit: 'contacts' })
+```
+
+Keep `allow`, `input` and `run` consistent. Preserve concrete result schemas and typed errors such as `Forbidden`, `DuplicateEmail` and `QuotaExceeded`. Infer types from the declaration where possible and require an explicit output schema when inference loses information. The Effect implementation retains required services until the server supplies them.
+
+**Change test.** Let editors delete contacts by adding `contacts.delete` to the editor role in `rules/workspace.ts`. Next, prohibit deletion while an active deal references the contact. Replace the shorthand with a custom action using the same export. Enforce the relationship and deletion together in a transaction or a native Domain decision. Race a delete against creating the deal.
+
+## Ownership and isolation
+
+A workspace is a tenant boundary. The selected workspace ID identifies the target, and a verified session identifies the actor. Always resolve current membership server-side. Deny or reject a missing or revoked target. Never silently send a failed shared write to the caller's private workspace.
+
+| Scope | Examples | Required behavior |
+| --- | --- | --- |
+| User | Personal notes and preferences | Resolve the owner from the session |
+| Workspace | Contacts, deals and invoices | Scope every read, write, join, relation and unique index to the target tenant |
+| Global | Shared catalog | Require explicit read and write access rules. Global data can still be private |
+
+Use Better Auth directly for sign-in and sessions. Choose one authority for membership per application. The CRM could use the Better Auth organization plugin, or a native workspace aggregate as in the [inbox](../../examples/inbox/workspace.ts). If both are present, specify which one decides and how the other receives updates.
+
+A deal has a title, amount in minor units with currency, stage and contact reference. A composite relation on workspace and contact IDs must block cross-tenant links even when the user belongs to both workspaces. Normalize email before enforcing uniqueness on workspace plus normalized email. Protect concurrent inserts and quota reservations together. Do not expose tenant, owner or role fields through `Contact.insert`.
+
+## When to use Alchemy Domain directly
+
+| Decision | Owner | Evidence |
+| --- | --- | --- |
+| Who is signed in? | Better Auth | Session cookies and revoked-session tests |
+| May this person join? | Workspace authority | Membership, role and last-seat race |
+| Was an invoice paid? | Billing integration | Verified provider event and replay record |
+| Which features are active? | Subscription model | Versioned entitlement change |
+| Can this contact be inserted? | CRM write transaction or aggregate | Uniqueness and capacity under concurrent requests |
+
+Use Drizzle for straightforward records. For a business invariant, identify the smallest aggregate that can decide it from authoritative state. A **command** requests a change. The **aggregate** either records an **event** or returns a typed rejection. A **policy** reacts after commit. A **view** supplies a read model. A **projection** can write an app-owned Drizzle table. Keep one authoritative write path for each fact.
+
+If a rule spans multiple instances, use an atomic decision where supported or model a reservation with explicit expiry and compensation. A delayed projection cannot enforce an immediate limit. A change to an event schema needs an upgrade and replay plan. Detect conflicting table owners, duplicate public operation names, missing services and circular initialization before deployment.
+
+## Billing and infrastructure
+
+```ts
+// billing.ts
+import { plan } from '@ta-sdk/billing'
+
+export const free = plan({ limits: { contacts: 100, seats: 2 } })
+export const pro = plan({
+  monthly: { amount: 2900, currency: 'usd' },
+  limits: { contacts: 10_000, seats: 10 },
+  features: ['exports', 'automations'],
+})
+```
+
+Keep plan names, limits and features in app code. Resolve a stable plan name to a stage-specific price on the server. Declare products, prices, webhook endpoints, Worker, D1, migrations, queue, consumer, buckets and secret bindings through Alchemy as needed. Keep customer operations behind runtime bindings. A redirect cannot grant access. Verify events, bind each to a known tenant, deduplicate deliveries and reconcile out-of-order changes.
+
+On downgrade, preserve existing data and block new over-limit writes. Decide explicitly when previously scheduled paid work must stop. Keep feature rollout flags independent from paid entitlements and permissions.
+
+## Client and UI
+
+```tsx
+// app/contacts/page.tsx
+import * as Contact from '@/models/contact'
+import { useAction, useLive } from '@ta-sdk/react'
+import { Form, Input, Button, Table } from '@ta-sdk/ui'
+
+export default function ContactsPage() {
+  const rows = useLive(Contact.list)
+  const create = useAction(Contact.create)
+
+  return <>
+    <Form action={create}>
+      <Input name="name" />
+      <Input name="email" />
+      <Button>Add contact</Button>
+    </Form>
+    <Table rows={rows} />
+  </>
+}
+```
+
+The direct import is a design question. It requires a build boundary that emits only typed public references. Compare it with importing an explicit generated client from `@/api`. Reject a design if server code, provider credentials or internal commands reach the browser. Selecting a new workspace must invalidate old subscription state.
+
+Use `useQuery` for a snapshot and `useLive` for a defined live source. Add editable shadcn components for authentication, user menu, workspace switcher, invitation, plan picker, billing portal and usage meter. Expose loading, empty, denied and retry states. Hiding a button is only a UI convenience.
+
+## Proposed module boundaries
+
+Follow the [scoped package map](batteries.md#package-map). The CRM imports only the capabilities it uses. Keep React bindings separate from editable UI components. Compare generated rules and scoped operations with native Effect Schema and Alchemy implementations in the same maintenance test.

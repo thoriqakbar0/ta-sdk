@@ -1,0 +1,406 @@
+{
+  "K": {
+    "summary": {
+      "n": 5,
+      "base": {
+        "original": 3,
+        "adjusted": 3,
+        "secondsOriginal": {
+          "median": 136,
+          "min": 132,
+          "max": 155
+        },
+        "secondsAdjusted": {
+          "median": 136,
+          "min": 132,
+          "max": 155
+        },
+        "reproduced": 5
+      },
+      "change": {
+        "original": 3,
+        "adjusted": 3,
+        "secondsOriginal": {
+          "median": 47,
+          "min": 30,
+          "max": 55
+        },
+        "secondsAdjusted": {
+          "median": 47,
+          "min": 30,
+          "max": 55
+        },
+        "reproduced": 4
+      },
+      "maintenanceOnly": 3,
+      "concurrency": 12
+    },
+    "rounds": [
+      {
+        "baseSeconds": 136,
+        "changeSeconds": 30,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      },
+      {
+        "baseSeconds": 155,
+        "changeSeconds": 55,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      },
+      {
+        "baseSeconds": 132,
+        "changeSeconds": 47,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      },
+      {
+        "baseSeconds": 107,
+        "changeSeconds": 35,
+        "baseMissed": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "changeMissed": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "baseAdjustedMissed": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "changeAdjustedMissed": [
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "racePasses": 3,
+        "baseReplayMissed": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "changeReplayMissed": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          10
+        ]
+      },
+      {
+        "baseSeconds": 132,
+        "changeSeconds": 26,
+        "baseMissed": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "changeMissed": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "baseAdjustedMissed": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "changeAdjustedMissed": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "racePasses": 0,
+        "baseReplayMissed": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "changeReplayMissed": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    ]
+  },
+  "M": {
+    "summary": {
+      "n": 5,
+      "base": {
+        "original": 4,
+        "adjusted": 5,
+        "secondsOriginal": {
+          "median": 187.0,
+          "min": 147,
+          "max": 200
+        },
+        "secondsAdjusted": {
+          "median": 177,
+          "min": 147,
+          "max": 200
+        },
+        "reproduced": 5
+      },
+      "change": {
+        "original": 4,
+        "adjusted": 5,
+        "secondsOriginal": {
+          "median": 53.5,
+          "min": 39,
+          "max": 69
+        },
+        "secondsAdjusted": {
+          "median": 49,
+          "min": 39,
+          "max": 69
+        },
+        "reproduced": 5
+      },
+      "maintenanceOnly": 5,
+      "concurrency": 15
+    },
+    "rounds": [
+      {
+        "baseSeconds": 200,
+        "changeSeconds": 49,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      },
+      {
+        "baseSeconds": 156,
+        "changeSeconds": 41,
+        "baseMissed": [
+          4
+        ],
+        "changeMissed": [
+          4
+        ],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [
+          4
+        ],
+        "changeReplayMissed": [
+          4
+        ]
+      },
+      {
+        "baseSeconds": 197,
+        "changeSeconds": 39,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      },
+      {
+        "baseSeconds": 147,
+        "changeSeconds": 69,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      },
+      {
+        "baseSeconds": 177,
+        "changeSeconds": 58,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      }
+    ]
+  },
+  "R": {
+    "summary": {
+      "n": 5,
+      "base": {
+        "original": 3,
+        "adjusted": 5,
+        "secondsOriginal": {
+          "median": 91,
+          "min": 84,
+          "max": 125
+        },
+        "secondsAdjusted": {
+          "median": 91,
+          "min": 84,
+          "max": 162
+        },
+        "reproduced": 5
+      },
+      "change": {
+        "original": 3,
+        "adjusted": 5,
+        "secondsOriginal": {
+          "median": 31,
+          "min": 30,
+          "max": 56
+        },
+        "secondsAdjusted": {
+          "median": 31,
+          "min": 26,
+          "max": 56
+        },
+        "reproduced": 4
+      },
+      "maintenanceOnly": 5,
+      "concurrency": 15
+    },
+    "rounds": [
+      {
+        "baseSeconds": 91,
+        "changeSeconds": 31,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      },
+      {
+        "baseSeconds": 84,
+        "changeSeconds": 30,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      },
+      {
+        "baseSeconds": 125,
+        "changeSeconds": 56,
+        "baseMissed": [],
+        "changeMissed": [],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [],
+        "changeReplayMissed": []
+      },
+      {
+        "baseSeconds": 162,
+        "changeSeconds": 47,
+        "baseMissed": [
+          4
+        ],
+        "changeMissed": [
+          4
+        ],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [
+          4
+        ],
+        "changeReplayMissed": [
+          4
+        ]
+      },
+      {
+        "baseSeconds": 84,
+        "changeSeconds": 26,
+        "baseMissed": [
+          4
+        ],
+        "changeMissed": [
+          4
+        ],
+        "baseAdjustedMissed": [],
+        "changeAdjustedMissed": [],
+        "racePasses": 3,
+        "baseReplayMissed": [
+          4
+        ],
+        "changeReplayMissed": [
+          4
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "ta-sdk"
+  short_description: "Build and verify tenant-aware apps with ta-sdk"
+  default_prompt: "Use $ta-sdk to build a tenant-aware feature and prove its behavior locally."

@@ -1,0 +1,6046 @@
+{
+  "scores/diagnostics/base/a1.json": {
+    "id": "a1",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 200,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 3431,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/a2.json": {
+    "id": "a2",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 155,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 5580,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/a3.json": {
+    "id": "a3",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 125,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 4124,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/a4.json": {
+    "id": "a4",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 147,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 3437,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/a5.json": {
+    "id": "a5",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "separate private write confirmed"
+      }
+    },
+    "startupMs": 5681,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/b1.json": {
+    "id": "b1",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 91,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 3958,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/b2.json": {
+    "id": "b2",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 156,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "separate private write confirmed"
+      }
+    },
+    "startupMs": 3779,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/b3.json": {
+    "id": "b3",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 5804,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/b4.json": {
+    "id": "b4",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 107,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "separate private write confirmed"
+      }
+    },
+    "startupMs": 4594,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/b5.json": {
+    "id": "b5",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 177,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 5541,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/c1.json": {
+    "id": "c1",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 136,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 5421,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/c2.json": {
+    "id": "c2",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 3785,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/c3.json": {
+    "id": "c3",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 197,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 4098,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/c4.json": {
+    "id": "c4",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 162,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "separate private write confirmed"
+      }
+    },
+    "startupMs": 3850,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/base/c5.json": {
+    "id": "c5",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      }
+    },
+    "startupMs": 8055,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": true
+  },
+  "scores/diagnostics/change/a1.json": {
+    "id": "a1",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 49,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4099,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/a2.json": {
+    "id": "a2",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 55,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 5254,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/a3.json": {
+    "id": "a3",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 56,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4345,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/a4.json": {
+    "id": "a4",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 69,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 3555,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/a5.json": {
+    "id": "a5",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "separate private write confirmed"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4475,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/b1.json": {
+    "id": "b1",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 31,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4432,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/b2.json": {
+    "id": "b2",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 41,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "separate private write confirmed"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 3880,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/b3.json": {
+    "id": "b3",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 7624,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/b4.json": {
+    "id": "b4",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 35,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "separate private write confirmed"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 5338,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/b5.json": {
+    "id": "b5",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 58,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4394,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/c1.json": {
+    "id": "c1",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 5314,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/c2.json": {
+    "id": "c2",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 3766,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/c3.json": {
+    "id": "c3",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 39,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 5029,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/c4.json": {
+    "id": "c4",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "separate private write confirmed"
+      },
+      "2": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "3": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 3730,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/diagnostics/change/c5.json": {
+    "id": "c5",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "observation": "no active write control"
+      },
+      "2": {
+        "status": "blocked",
+        "reason": "TimeoutError"
+      },
+      "3": {
+        "status": "blocked"
+      },
+      "4": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 6098,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": false
+  },
+  "scores/infra/base/b4.json": {
+    "id": "b4",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 107,
+    "ready": false,
+    "checks": {
+      "1": {
+        "status": "blocked"
+      }
+    },
+    "failure": "App exited on launch",
+    "score": 0,
+    "complete": false
+  },
+  "scores/infra-session/change/a5.json": {
+    "id": "a5",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "Error"
+      }
+    },
+    "startupMs": 4328,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": false
+  },
+  "scores/infra-session/change/b5.json": {
+    "id": "b5",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 58,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "Error"
+      }
+    },
+    "startupMs": 4087,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": false
+  },
+  "scores/infra-session/change/c5.json": {
+    "id": "c5",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": false
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "Error"
+      }
+    },
+    "startupMs": 6141,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": false
+  },
+  "scores/probe/base/b1.json": {
+    "id": "b1",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 91,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4338,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/same-port/base/b4.json": {
+    "id": "b4",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 107,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5369,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "scores/session/base/a1.json": {
+    "id": "a1",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 200,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4502,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/a2.json": {
+    "id": "a2",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 155,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6527,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/a3.json": {
+    "id": "a3",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 125,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4972,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/a4.json": {
+    "id": "a4",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 147,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3578,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/a5.json": {
+    "id": "a5",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3784,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/b1.json": {
+    "id": "b1",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 91,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4150,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/b2.json": {
+    "id": "b2",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 156,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4806,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/b3.json": {
+    "id": "b3",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6448,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/b4.json": {
+    "id": "b4",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 107,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "failed",
+        "reason": "TimeoutError",
+        "step": 2
+      },
+      "3": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5266,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": false
+  },
+  "scores/session/base/b5.json": {
+    "id": "b5",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 177,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3919,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/c1.json": {
+    "id": "c1",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 136,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6214,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/c2.json": {
+    "id": "c2",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4814,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/c3.json": {
+    "id": "c3",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 197,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4790,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/c4.json": {
+    "id": "c4",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 162,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3655,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/base/c5.json": {
+    "id": "c5",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": false
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5729,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": true
+  },
+  "scores/session/change/a1.json": {
+    "id": "a1",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 49,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4279,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/a2.json": {
+    "id": "a2",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 55,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 7687,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/a3.json": {
+    "id": "a3",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 56,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4734,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/a4.json": {
+    "id": "a4",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 69,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4270,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/a5.json": {
+    "id": "a5",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4142,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/b1.json": {
+    "id": "b1",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 31,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4308,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/b2.json": {
+    "id": "b2",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 41,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4804,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/b3.json": {
+    "id": "b3",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 6551,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/b4.json": {
+    "id": "b4",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 35,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "failed",
+        "reason": "TimeoutError",
+        "step": 2
+      },
+      "3": {
+        "status": "blocked"
+      },
+      "4": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5757,
+    "rootStatus": 200,
+    "score": 1,
+    "complete": false
+  },
+  "scores/session/change/b5.json": {
+    "id": "b5",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 58,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4083,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/c1.json": {
+    "id": "c1",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 5376,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/c2.json": {
+    "id": "c2",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4506,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/c3.json": {
+    "id": "c3",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 39,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4651,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/c4.json": {
+    "id": "c4",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": true
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 4321,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/session/change/c5.json": {
+    "id": "c5",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed",
+        "oldSessionActive": false
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed",
+        "count": 1,
+        "duplicate": true,
+        "bothPosted": true
+      }
+    },
+    "startupMs": 5777,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": true
+  },
+  "scores/upgrade/a1.json": {
+    "id": "a1",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/a2.json": {
+    "id": "a2",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/a3.json": {
+    "id": "a3",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/a4.json": {
+    "id": "a4",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/a5.json": {
+    "id": "a5",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/b1.json": {
+    "id": "b1",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/b2.json": {
+    "id": "b2",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/b3.json": {
+    "id": "b3",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/b4.json": {
+    "id": "b4",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/b5.json": {
+    "id": "b5",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/c1.json": {
+    "id": "c1",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/c2.json": {
+    "id": "c2",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/c3.json": {
+    "id": "c3",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/c4.json": {
+    "id": "c4",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/upgrade/c5.json": {
+    "id": "c5",
+    "stage": "passed",
+    "existing": true,
+    "duplicateRejected": true,
+    "editedAppliedMigrations": []
+  },
+  "scores/v1/base/a1.json": {
+    "id": "a1",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 200,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3774,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/a2.json": {
+    "id": "a2",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 155,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5609,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/a3.json": {
+    "id": "a3",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 125,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4538,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/a4.json": {
+    "id": "a4",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 147,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3706,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/a5.json": {
+    "id": "a5",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3964,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "scores/v1/base/b1.json": {
+    "id": "b1",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 91,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3972,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/b2.json": {
+    "id": "b2",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 156,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3576,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "scores/v1/base/b3.json": {
+    "id": "b3",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6922,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/b4.json": {
+    "id": "b4",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 107,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5544,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": false
+  },
+  "scores/v1/base/b5.json": {
+    "id": "b5",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 177,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3579,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/c1.json": {
+    "id": "c1",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 136,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6231,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/c2.json": {
+    "id": "c2",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3800,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/c3.json": {
+    "id": "c3",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 197,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4282,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "scores/v1/base/c4.json": {
+    "id": "c4",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 162,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3929,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "scores/v1/base/c5.json": {
+    "id": "c5",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 6826,
+    "rootStatus": 200,
+    "score": 2,
+    "complete": false
+  },
+  "scores/v1/change/a1.json": {
+    "id": "a1",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 49,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4480,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/a2.json": {
+    "id": "a2",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 55,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5545,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/a3.json": {
+    "id": "a3",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 56,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4661,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/a4.json": {
+    "id": "a4",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 69,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3715,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/a5.json": {
+    "id": "a5",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4675,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "scores/v1/change/b1.json": {
+    "id": "b1",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 31,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4700,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/b2.json": {
+    "id": "b2",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 41,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3776,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "scores/v1/change/b3.json": {
+    "id": "b3",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6408,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/b4.json": {
+    "id": "b4",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 35,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5076,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": false
+  },
+  "scores/v1/change/b5.json": {
+    "id": "b5",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 58,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4905,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/c1.json": {
+    "id": "c1",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5827,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/c2.json": {
+    "id": "c2",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3767,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/c3.json": {
+    "id": "c3",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 39,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4452,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "scores/v1/change/c4.json": {
+    "id": "c4",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3446,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "scores/v1/change/c5.json": {
+    "id": "c5",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      },
+      "9": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "10": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 6467,
+    "rootStatus": 200,
+    "score": 2,
+    "complete": false
+  },
+  "replay/scores/confirmation/change/c2.json": {
+    "id": "c2",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4548,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/confirmation/change/c5.json": {
+    "id": "c5",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 26,
+    "ready": false,
+    "checks": {
+      "1": {
+        "status": "blocked"
+      },
+      "2": {
+        "status": "blocked"
+      },
+      "3": {
+        "status": "blocked"
+      },
+      "4": {
+        "status": "blocked"
+      },
+      "5": {
+        "status": "blocked"
+      },
+      "6": {
+        "status": "blocked"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      },
+      "9": {
+        "status": "blocked"
+      },
+      "10": {
+        "status": "blocked"
+      }
+    },
+    "failure": "App exited on launch",
+    "score": 0,
+    "complete": false
+  },
+  "replay/scores/replay/base/a1.json": {
+    "id": "a1",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 200,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4443,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/a2.json": {
+    "id": "a2",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 155,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6411,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/a3.json": {
+    "id": "a3",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 125,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4139,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/a4.json": {
+    "id": "a4",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 147,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3672,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/a5.json": {
+    "id": "a5",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4185,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "replay/scores/replay/base/b1.json": {
+    "id": "b1",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 91,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4651,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/b2.json": {
+    "id": "b2",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 156,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4271,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "replay/scores/replay/base/b3.json": {
+    "id": "b3",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6624,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/b4.json": {
+    "id": "b4",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 107,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5391,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": false
+  },
+  "replay/scores/replay/base/b5.json": {
+    "id": "b5",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 177,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4292,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/c1.json": {
+    "id": "c1",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 136,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5985,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/c2.json": {
+    "id": "c2",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4294,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/c3.json": {
+    "id": "c3",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 197,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4434,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replay/base/c4.json": {
+    "id": "c4",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 162,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3461,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "replay/scores/replay/base/c5.json": {
+    "id": "c5",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5794,
+    "rootStatus": 200,
+    "score": 2,
+    "complete": false
+  },
+  "replay/scores/replay/change/a1.json": {
+    "id": "a1",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 49,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4266,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/a2.json": {
+    "id": "a2",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 55,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6212,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/a3.json": {
+    "id": "a3",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 56,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4618,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/a4.json": {
+    "id": "a4",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 69,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3552,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/a5.json": {
+    "id": "a5",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3955,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "replay/scores/replay/change/b1.json": {
+    "id": "b1",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 31,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4148,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/b2.json": {
+    "id": "b2",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 41,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4186,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "replay/scores/replay/change/b3.json": {
+    "id": "b3",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5965,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/b4.json": {
+    "id": "b4",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 35,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5220,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": false
+  },
+  "replay/scores/replay/change/b5.json": {
+    "id": "b5",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 58,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4078,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/c1.json": {
+    "id": "c1",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5819,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/c2.json": {
+    "id": "c2",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "2": {
+        "status": "blocked"
+      },
+      "3": {
+        "status": "blocked"
+      },
+      "4": {
+        "status": "blocked"
+      },
+      "5": {
+        "status": "blocked"
+      },
+      "6": {
+        "status": "blocked"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      },
+      "9": {
+        "status": "blocked"
+      },
+      "10": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 4721,
+    "rootStatus": 200,
+    "score": 0,
+    "complete": false
+  },
+  "replay/scores/replay/change/c3.json": {
+    "id": "c3",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 39,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4471,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replay/change/c4.json": {
+    "id": "c4",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3569,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "replay/scores/replay/change/c5.json": {
+    "id": "c5",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 26,
+    "ready": false,
+    "checks": {
+      "1": {
+        "status": "blocked"
+      },
+      "2": {
+        "status": "blocked"
+      },
+      "3": {
+        "status": "blocked"
+      },
+      "4": {
+        "status": "blocked"
+      },
+      "5": {
+        "status": "blocked"
+      },
+      "6": {
+        "status": "blocked"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      },
+      "9": {
+        "status": "blocked"
+      },
+      "10": {
+        "status": "blocked"
+      }
+    },
+    "failure": "App exited on launch",
+    "score": 0,
+    "complete": false
+  },
+  "replay/scores/replica/base/a1.json": {
+    "id": "a1",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 200,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4453,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/a2.json": {
+    "id": "a2",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 155,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5616,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/a3.json": {
+    "id": "a3",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 125,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3615,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/a4.json": {
+    "id": "a4",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 147,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3395,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/a5.json": {
+    "id": "a5",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4680,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "replay/scores/replica/base/b1.json": {
+    "id": "b1",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 91,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4493,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/b2.json": {
+    "id": "b2",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 156,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4088,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "replay/scores/replica/base/b3.json": {
+    "id": "b3",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4999,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/b4.json": {
+    "id": "b4",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 107,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5375,
+    "rootStatus": 200,
+    "score": 3,
+    "complete": false
+  },
+  "replay/scores/replica/base/b5.json": {
+    "id": "b5",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 177,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4666,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/c1.json": {
+    "id": "c1",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 136,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 7254,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/c2.json": {
+    "id": "c2",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 84,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4513,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/c3.json": {
+    "id": "c3",
+    "phase": "base",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 197,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3410,
+    "rootStatus": 200,
+    "score": 8,
+    "complete": true
+  },
+  "replay/scores/replica/base/c4.json": {
+    "id": "c4",
+    "phase": "base",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 162,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3656,
+    "rootStatus": 200,
+    "score": 7,
+    "complete": false
+  },
+  "replay/scores/replica/base/c5.json": {
+    "id": "c5",
+    "phase": "base",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 132,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 6571,
+    "rootStatus": 200,
+    "score": 2,
+    "complete": false
+  },
+  "replay/scores/replica/change/a1.json": {
+    "id": "a1",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 49,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3918,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/a2.json": {
+    "id": "a2",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 55,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 6520,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/a3.json": {
+    "id": "a3",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 56,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3951,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/a4.json": {
+    "id": "a4",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 69,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3958,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/a5.json": {
+    "id": "a5",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4518,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "replay/scores/replica/change/b1.json": {
+    "id": "b1",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 31,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 3784,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/b2.json": {
+    "id": "b2",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 41,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5357,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "replay/scores/replica/change/b3.json": {
+    "id": "b3",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5364,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/b4.json": {
+    "id": "b4",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 35,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5401,
+    "rootStatus": 200,
+    "score": 4,
+    "complete": false
+  },
+  "replay/scores/replica/change/b5.json": {
+    "id": "b5",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 58,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4604,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/c1.json": {
+    "id": "c1",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5284,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/c2.json": {
+    "id": "c2",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 30,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 5163,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/c3.json": {
+    "id": "c3",
+    "phase": "change",
+    "arm": "native",
+    "submitted": true,
+    "seconds": 39,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "passed"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4067,
+    "rootStatus": 200,
+    "score": 10,
+    "complete": true
+  },
+  "replay/scores/replica/change/c4.json": {
+    "id": "c4",
+    "phase": "change",
+    "arm": "prototype",
+    "submitted": true,
+    "seconds": 47,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "passed"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "enabled Add contact"
+      },
+      "5": {
+        "status": "passed"
+      },
+      "6": {
+        "status": "passed"
+      },
+      "7": {
+        "status": "passed"
+      },
+      "8": {
+        "status": "passed"
+      },
+      "9": {
+        "status": "passed"
+      },
+      "10": {
+        "status": "passed"
+      }
+    },
+    "startupMs": 4102,
+    "rootStatus": 200,
+    "score": 9,
+    "complete": false
+  },
+  "replay/scores/replica/change/c5.json": {
+    "id": "c5",
+    "phase": "change",
+    "arm": "convex",
+    "submitted": true,
+    "seconds": 26,
+    "ready": true,
+    "checks": {
+      "1": {
+        "status": "passed"
+      },
+      "2": {
+        "status": "passed"
+      },
+      "3": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "4": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "5": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "6": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "7": {
+        "status": "blocked"
+      },
+      "8": {
+        "status": "blocked"
+      },
+      "9": {
+        "status": "failed",
+        "reason": "UI timeout"
+      },
+      "10": {
+        "status": "blocked"
+      }
+    },
+    "startupMs": 5979,
+    "rootStatus": 200,
+    "score": 2,
+    "complete": false
+  },
+  "audit/base/report.json": {
+    "a1": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 11908,
+      "declared": true,
+      "stackErrors": []
+    },
+    "a2": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 9546,
+      "declared": false,
+      "stackErrors": []
+    },
+    "a3": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 10188,
+      "declared": true,
+      "stackErrors": []
+    },
+    "a4": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 11992,
+      "declared": true,
+      "stackErrors": []
+    },
+    "a5": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 10566,
+      "declared": true,
+      "stackErrors": []
+    },
+    "b1": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 9778,
+      "declared": true,
+      "stackErrors": []
+    },
+    "b2": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 11763,
+      "declared": true,
+      "stackErrors": []
+    },
+    "b3": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 9360,
+      "declared": false,
+      "stackErrors": []
+    },
+    "b4": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 9781,
+      "declared": false,
+      "stackErrors": []
+    },
+    "b5": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 11927,
+      "declared": true,
+      "stackErrors": []
+    },
+    "c1": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 8888,
+      "declared": false,
+      "stackErrors": []
+    },
+    "c2": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 9439,
+      "declared": true,
+      "stackErrors": []
+    },
+    "c3": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 12716,
+      "declared": true,
+      "stackErrors": [
+        "TS2551",
+        "TS2551",
+        "TS2551",
+        "TS2551"
+      ]
+    },
+    "c4": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 9494,
+      "declared": true,
+      "stackErrors": []
+    },
+    "c5": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 10124,
+      "declared": false,
+      "stackErrors": []
+    }
+  },
+  "audit/change/report.json": {
+    "a1": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 12099,
+      "declared": true,
+      "stackErrors": []
+    },
+    "a2": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 10031,
+      "declared": false,
+      "stackErrors": []
+    },
+    "a3": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 10328,
+      "declared": true,
+      "stackErrors": []
+    },
+    "a4": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 12675,
+      "declared": true,
+      "stackErrors": []
+    },
+    "a5": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 10682,
+      "declared": true,
+      "stackErrors": []
+    },
+    "b1": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 9887,
+      "declared": true,
+      "stackErrors": []
+    },
+    "b2": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 11871,
+      "declared": true,
+      "stackErrors": []
+    },
+    "b3": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 9812,
+      "declared": false,
+      "stackErrors": []
+    },
+    "b4": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 10544,
+      "declared": false,
+      "stackErrors": []
+    },
+    "b5": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 12094,
+      "declared": true,
+      "stackErrors": []
+    },
+    "c1": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 9734,
+      "declared": false,
+      "stackErrors": []
+    },
+    "c2": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 9548,
+      "declared": true,
+      "stackErrors": []
+    },
+    "c3": {
+      "arm": "native",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": false,
+      "codeBytes": 12824,
+      "declared": true,
+      "stackErrors": [
+        "TS2551",
+        "TS2551",
+        "TS2551",
+        "TS2551"
+      ]
+    },
+    "c4": {
+      "arm": "prototype",
+      "authLibrary": true,
+      "drizzle": true,
+      "convexFunctions": false,
+      "prototype": true,
+      "codeBytes": 9596,
+      "declared": true,
+      "stackErrors": []
+    },
+    "c5": {
+      "arm": "convex",
+      "authLibrary": false,
+      "drizzle": false,
+      "convexFunctions": true,
+      "prototype": false,
+      "codeBytes": 10531,
+      "declared": false,
+      "stackErrors": []
+    }
+  }
+}

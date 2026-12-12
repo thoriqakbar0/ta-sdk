@@ -1,0 +1,728 @@
+{
+  "trials": [
+    {
+      "id": "a1",
+      "round": 1,
+      "arm": "native",
+      "base": {
+        "seconds": 200,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 49,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "b1",
+      "round": 1,
+      "arm": "prototype",
+      "base": {
+        "seconds": 91,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 31,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "c1",
+      "round": 1,
+      "arm": "convex",
+      "base": {
+        "seconds": 136,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 30,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "a2",
+      "round": 2,
+      "arm": "convex",
+      "base": {
+        "seconds": 155,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 55,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "b2",
+      "round": 2,
+      "arm": "native",
+      "base": {
+        "seconds": 156,
+        "submitted": true,
+        "started": true,
+        "gates": 7,
+        "missed": [
+          4
+        ],
+        "originalPass": false,
+        "workspaceCheck": "separate private write confirmed",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [
+          4
+        ],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 41,
+        "submitted": true,
+        "started": true,
+        "gates": 9,
+        "missed": [
+          4
+        ],
+        "originalPass": false,
+        "workspaceCheck": "separate private write confirmed",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [
+          4
+        ],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "c2",
+      "round": 2,
+      "arm": "prototype",
+      "base": {
+        "seconds": 84,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 30,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "replayMatches": false,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "a3",
+      "round": 3,
+      "arm": "prototype",
+      "base": {
+        "seconds": 125,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 56,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "b3",
+      "round": 3,
+      "arm": "convex",
+      "base": {
+        "seconds": 132,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 47,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "c3",
+      "round": 3,
+      "arm": "native",
+      "base": {
+        "seconds": 197,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 39,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "a4",
+      "round": 4,
+      "arm": "native",
+      "base": {
+        "seconds": 147,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 69,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "b4",
+      "round": 4,
+      "arm": "convex",
+      "base": {
+        "seconds": 107,
+        "submitted": true,
+        "started": true,
+        "gates": 3,
+        "missed": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "originalPass": false,
+        "workspaceCheck": "separate private write confirmed",
+        "adjustedMisses": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "adjustedPass": false,
+        "replayMisses": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 35,
+        "submitted": true,
+        "started": true,
+        "gates": 4,
+        "missed": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "originalPass": false,
+        "workspaceCheck": "separate private write confirmed",
+        "adjustedMisses": [
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "adjustedPass": false,
+        "replayMisses": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "replayMatches": true,
+        "newChecksPassed": false,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "c4",
+      "round": 4,
+      "arm": "prototype",
+      "base": {
+        "seconds": 162,
+        "submitted": true,
+        "started": true,
+        "gates": 7,
+        "missed": [
+          4
+        ],
+        "originalPass": false,
+        "workspaceCheck": "separate private write confirmed",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [
+          4
+        ],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 47,
+        "submitted": true,
+        "started": true,
+        "gates": 9,
+        "missed": [
+          4
+        ],
+        "originalPass": false,
+        "workspaceCheck": "separate private write confirmed",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [
+          4
+        ],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "a5",
+      "round": 5,
+      "arm": "prototype",
+      "base": {
+        "seconds": 84,
+        "submitted": true,
+        "started": true,
+        "gates": 7,
+        "missed": [
+          4
+        ],
+        "originalPass": false,
+        "workspaceCheck": "separate private write confirmed",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [
+          4
+        ],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 26,
+        "submitted": true,
+        "started": true,
+        "gates": 9,
+        "missed": [
+          4
+        ],
+        "originalPass": false,
+        "workspaceCheck": "separate private write confirmed",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [
+          4
+        ],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "b5",
+      "round": 5,
+      "arm": "native",
+      "base": {
+        "seconds": 177,
+        "submitted": true,
+        "started": true,
+        "gates": 8,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 58,
+        "submitted": true,
+        "started": true,
+        "gates": 10,
+        "missed": [],
+        "originalPass": true,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [],
+        "adjustedPass": true,
+        "replayMisses": [],
+        "replayMatches": true,
+        "newChecksPassed": true,
+        "racePasses": 3
+      }
+    },
+    {
+      "id": "c5",
+      "round": 5,
+      "arm": "convex",
+      "base": {
+        "seconds": 132,
+        "submitted": true,
+        "started": true,
+        "gates": 2,
+        "missed": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "originalPass": false,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "adjustedPass": false,
+        "replayMisses": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "replayMatches": true
+      },
+      "change": {
+        "seconds": 26,
+        "submitted": true,
+        "started": true,
+        "gates": 2,
+        "missed": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "originalPass": false,
+        "workspaceCheck": "no active write control",
+        "adjustedMisses": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "adjustedPass": false,
+        "replayMisses": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "replayMatches": false,
+        "newChecksPassed": false,
+        "racePasses": 0
+      }
+    }
+  ],
+  "arms": {
+    "native": {
+      "n": 5,
+      "base": {
+        "original": 4,
+        "adjusted": 5,
+        "secondsOriginal": {
+          "median": 187.0,
+          "min": 147,
+          "max": 200
+        },
+        "secondsAdjusted": {
+          "median": 177,
+          "min": 147,
+          "max": 200
+        },
+        "reproduced": 5
+      },
+      "change": {
+        "original": 4,
+        "adjusted": 5,
+        "secondsOriginal": {
+          "median": 53.5,
+          "min": 39,
+          "max": 69
+        },
+        "secondsAdjusted": {
+          "median": 49,
+          "min": 39,
+          "max": 69
+        },
+        "reproduced": 5
+      },
+      "maintenanceOnly": 5,
+      "concurrency": 15
+    },
+    "prototype": {
+      "n": 5,
+      "base": {
+        "original": 3,
+        "adjusted": 5,
+        "secondsOriginal": {
+          "median": 91,
+          "min": 84,
+          "max": 125
+        },
+        "secondsAdjusted": {
+          "median": 91,
+          "min": 84,
+          "max": 162
+        },
+        "reproduced": 5
+      },
+      "change": {
+        "original": 3,
+        "adjusted": 5,
+        "secondsOriginal": {
+          "median": 31,
+          "min": 30,
+          "max": 56
+        },
+        "secondsAdjusted": {
+          "median": 31,
+          "min": 26,
+          "max": 56
+        },
+        "reproduced": 4
+      },
+      "maintenanceOnly": 5,
+      "concurrency": 15
+    },
+    "convex": {
+      "n": 5,
+      "base": {
+        "original": 3,
+        "adjusted": 3,
+        "secondsOriginal": {
+          "median": 136,
+          "min": 132,
+          "max": 155
+        },
+        "secondsAdjusted": {
+          "median": 136,
+          "min": 132,
+          "max": 155
+        },
+        "reproduced": 5
+      },
+      "change": {
+        "original": 3,
+        "adjusted": 3,
+        "secondsOriginal": {
+          "median": 47,
+          "min": 30,
+          "max": 55
+        },
+        "secondsAdjusted": {
+          "median": 47,
+          "min": 30,
+          "max": 55
+        },
+        "reproduced": 4
+      },
+      "maintenanceOnly": 3,
+      "concurrency": 12
+    }
+  }
+}
