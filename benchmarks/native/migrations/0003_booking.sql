@@ -1,5 +1,0 @@
-CREATE TABLE bookings (
-  slot_id TEXT PRIMARY KEY NOT NULL,
-  id TEXT NOT NULL UNIQUE,
-  user_id TEXT NOT NULL
-);
