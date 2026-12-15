@@ -64,7 +64,71 @@ A battery is an independently usable SaaS capability. An app can change a rule, 
 
 Every battery should provide a typed server API, equivalent CLI operations for management and inspection, an optional Admin contribution, documented analytics signals and reproducible tests. If a surface is inapplicable, document why. Use one authorization and validation path across callers.
 
-[Feature flags](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/feature-flags.md) are the first battery. Rollout eligibility, authorization and paid entitlements answer separate questions. Other planned capabilities include membership, subscriptions, metering, mail, notifications, storage, search, integrations, AI, rate limits, audit and observability. See the [capability backlog](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/README.md#capability-backlog).
+Feature flags are the first battery. Keep rollout eligibility, permissions and paid entitlements independent.
+
+## Billing, subscriptions and usage
+
+`@ta-sdk/billing` should let an app answer three questions for a personal account or workspace. What plan is active? What does it allow? Which verified change explains the answer?
+
+### What the app declares
+
+`ta add billing` previews an editable catalog, a subscription model, billing permissions, migrations, provider bindings and test fixtures. Reuse existing account and membership records. The app chooses who pays, who can manage billing and which actions consume capacity. Adding billing to an existing app requires an explicit mapping for existing customers and usage.
+
+This proposed catalog illustrates an app's choices. The amounts are in minor currency units. The starter supplies no prices.
+
+```ts
+// billing.ts
+import { plan } from '@ta-sdk/billing'
+
+export const free = plan({ limits: { seats: 2 } })
+export const pro = plan({
+  monthly: { amount: 2900, currency: 'usd' },
+  limits: { seats: 10 },
+  features: ['exports'],
+})
+```
+
+Resolve stable plan keys to stage-specific products and prices on the server. Alchemy declares the catalog resources, webhook endpoint and secret bindings. A catalog edit must show its impact on existing subscriptions before any provider change. Keep provider IDs, credentials and raw receipts out of public model results.
+
+### From checkout to access
+
+| Operation | Required behavior |
+| --- | --- |
+| Read subscription | Return the authorized account's current plan, effective dates, entitlement revision, usage and any pending change. Distinguish unavailable evidence from a free plan. |
+| Start checkout or open the billing portal | Resolve the account and management permission on the server. For checkout, resolve an allowed plan key to its price and persist the account and request identity before contacting the provider. Reuse that identity on retry. Open the portal only for the account’s linked customer. A redirect or canceled checkout leaves access unchanged. |
+| Receive a provider event | Verify the original request with the stage's provider binding. Match the first activation to a stored checkout before linking the customer and subscription. Require that link for later events. Reject invalid requests and isolate unmapped events for review without granting access. |
+| Reconcile subscription | Deduplicate provider deliveries and apply each business change once. Resolve ambiguous ordering against the provider's current state. Persist the receipt, subscription revision and any follow-up intent together. A stale activation cannot undo a cancellation. |
+| Renew or change plan | Apply the verified change at its effective time. Show scheduled cancellation separately from current access. A clock tick alone cannot prove renewal. The app declares trial, grace, proration and failed-payment rules explicitly. |
+| Downgrade | Retain prior records. Reject new writes that exceed the reduced limit, allow usage to fall and recheck queued paid work before execution. Explain skipped work to authorized callers. |
+
+The provider establishes payment facts. The app's subscription model determines entitlements. A permission decides who may perform an action. [Feature flags](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/feature-flags.md) decide who receives a rollout. An export gated by all three requires all three checks, including when a worker runs it later.
+
+### Capacity and metering
+
+**Seats measure current occupancy.** Admit a member and consume the seat in one transaction or aggregate decision. If two requests compete for one remaining seat, exactly one succeeds. The other receives a typed limit error and produces no invitation, charge or notification. The app specifies whether pending invitations reserve capacity and when reservations expire.
+
+**Metered usage measures completed work over a period.** Declare the unit, billable event, account, period boundaries and correction policy. Record each event under a stable business identity. Replaying a job must reuse that identity. Reject conflicting quantities for the same event. Preserve the original entry when applying a correction.
+
+Expose recorded, pending and provider-acknowledged quantities separately. Reconcile an uncertain provider response before resubmitting. Compare invoice quantities with the ledger for the same account and period. Surface discrepancies for review. Product analytics may be disabled or deleted independently of billing evidence.
+
+### Inspection and recovery
+
+CLI and optional Admin views use the same authorized operations. Show the selected stage and account, plan source, last verified change, current limits, usage period and unresolved discrepancies. Separate inspection from permissions to change a subscription or replay a delivery. Preview the affected account and expected revision, reject stale edits and audit the outcome. Viewing a subscription never starts checkout, sends a notification or records usage.
+
+## How other batteries work together
+
+The [capability backlog](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/README.md#capability-backlog) describes product needs. The following boundaries apply even when an app replaces a provider or omits the console.
+
+| Capability | Contract | Failure to exercise |
+| --- | --- | --- |
+| Auth and tenancy | Better Auth establishes identity. The membership authority resolves current workspace roles and invitations. Keep billing management and operator grants separate. | Revoke access while a session is active and a paid export is waiting. Neither a direct call nor the worker may bypass revocation. |
+| Feature flags | Use stable, versioned cohorts and scoped overrides. Explain the decision, reason, bucket and revision without recording exposure. | Disable a rollout during a paid subscription. Preserve entitlement and stop new gated actions. |
+| Jobs and workflows | Commit dispatch intent with the originating change. Preserve delivery IDs, handler versions and completed steps across retries. Recheck authority after waits. | Restart after a committed step but before acknowledgement. Resume without repeating the committed effect. |
+| Mail and notifications | Bind channels explicitly. Resolve authorized content and preferences at delivery. Track outcomes per account, event, recipient and channel. | Retry failed push after successful mail. Reconcile an uncertain send before repeating it. |
+| Storage and search | Scope uploads, indexes, queries and download grants to the owner. Reauthorize results against the source record before disclosure. | Remove access before indexing catches up. A stale result cannot reveal a title, snippet or fresh download link. |
+| Integrations | Verify inbound requests and map them to known connections. Keep outbound delivery IDs, receipts and replay permissions per account. | Reject tampered input and replay a valid event twice with one committed outcome. |
+| AI and rate limits | Declare provider, account budget, request window and metering unit. Apply rate limits independently of plan capacity. | Interrupt a stream and reconcile actual usage once. Distinguish a temporary rate limit from exhausted paid capacity. |
+| Audit and observability | Trace an operation through its jobs, retries and provider receipts using stable IDs. Redact secrets and private payloads. Preserve authorized management history independently of optional analytics. | Follow a failed renewal through recovery without exposing another account's data or counting a replay as product activity. |
 
 ## Admin is included by default
 
@@ -91,13 +155,15 @@ Use strict type checks, Domain stories, deterministic simulation testing (DST), 
 
 Run [throughput benchmarks](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/benchmarks.md) explicitly with `ta bench`. Measure durable commits alongside latency and correctness. The primary report is [Markdown](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/benchmark-report.md), with a JSON summary for automation. Routine verification never generates load.
 
-## First acceptance scenario
+### Battery verification
 
-1. Generate a CRM, add tenancy and flags, and customize a generated workspace rule. Repeat installation and verify the rule survives without duplicate registrations. Local Admin lists the battery. A production build with no operator configuration exposes no Admin routes.
-2. Find one user who belongs to two workspaces. Explain why a feature is enabled in one and disabled in the other. CLI and Admin agree for the same revision.
-3. Inspect historical exposure separately. Running an explanation or a simulation leaves product counts unchanged.
-4. Change rollout through an authorized command. Confirm the audit entry. Reject a stale edit and a workspace owner's unauthorized direct request without side effects.
-5. Update tenancy and verify the custom rule and existing data survive. Remove Admin and rerun the customer flow. The underlying flag decisions still work.
-6. Rehearse a move from local D1 to PostgreSQL on a disposable copy. Preserve user IDs, authorization, rows, flag cohorts and pending deliveries. Demonstrate that a native dependency blocks the move until resolved. Keep the portable app and UI unchanged.
+Use a controlled clock, two accounts with a shared user, a simulated payment provider and isolated delivery fakes. Run the same business operations through the server API, direct HTTP, CLI and applicable UI. Label provider simulations separately from sandbox or live evidence.
+
+1. Install tenancy, billing and flags twice. Preserve an edited workspace rule, existing data and one registration per contribution. Check local panels and the absence of unconfigured production Admin routes.
+2. Cancel checkout and verify that access stays unchanged. Start a new checkout and deliver its verified activation twice for one account. Only that account gains paid access. Give the shared user opposite rollout decisions across the two accounts. Compare CLI and Admin explanations for each decision at the same revision. Inspect historical exposure and confirm that simulations leave counts unchanged.
+3. Race two additions for the last seat. Replay a metered export after a lost acknowledgement. Verify one admission, one usage entry and one provider acknowledgement for the export.
+4. Change rollout through an authorized command and inspect its audit. Reject stale and unauthorized direct edits without side effects. Revoke membership while work is queued and verify that the worker withholds delivery.
+5. Simulate renewal, schedule a downgrade and replay an older activation. Compare the invoice, ledger, remaining access and retained records. Update tenancy and remove Admin. Repeat the customer flow with the same rules and data.
+6. Rehearse a move from local D1 to disposable PostgreSQL. Demonstrate that a native dependency blocks the move until resolved. Preserve identities, authorization, rows, flag cohorts, subscription revisions, usage, receipts and pending deliveries without changing portable app or UI code.
 
 **Open decisions** include the production Admin hosting model, analytics provider, flag state store, live SQL strategy and final helper signatures. The [planning index](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/README.md) links the design work and experiments.
