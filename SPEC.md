@@ -28,12 +28,149 @@ default to its source and `ta verify` to check an override.
 
 Start with one model file and a page. No controller, global store or UI framework is mandatory. A generator can prepare imports, tests and registration. Only explicitly selected operations enter the public API. Never infer an operator grant, price, analytics consent, external side effect or production target from a filename. The [convention audit](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/conventions.md) lists defaults, overrides and rejection criteria across the stack.
 
+### DECL-01 — Object-first operation declarations (locked)
+
+Use one options object as the canonical shape for actions, queries,
+decisions, jobs and workflows. Name the applicable inputs, outputs,
+requirements and behavior together so adding a rule leaves callers
+unchanged. Preserve typed instance calls, authorization, explicit client
+registration and native Effect composition. See DECL-02 for handler forms.
+See DECL-03.1 for inputs and DECL-03.2 for outputs. Earlier positional
+and chained examples await reconciliation in DECL-04.
+
+Try a CRM discount and a leave request. Add an approval rule to each
+without changing callers. Check whether the handler stays readable and
+whether an agent can locate the input, policy and result in one place.
+Try a dashboard query returning an Effect directly and a stock transfer
+with a typed failure. Keep atomicity in the decision contract. See 05.9.1
+for model binding and DECL-02 for handlers.
+
+### DECL-02 — Static, pure and Effect handlers (locked)
+
+Choose exactly one handler for each operation. Use `set` for a static
+record patch, direct field mapping (DECL-03.1) or a synchronous pure
+function computing a patch from the record and optional input. Only record
+mutations support `set`. Use `run` for a function returning a native Effect or
+a generator method yielding Effects. Preserve typed failures and
+service requirements. Queries, jobs,
+decisions and workflows use `run` with their own result contracts.
+
+```ts
+const actions = {
+  archive: { set: { archived: true } },
+  increment: { set: article => ({ views: article.views + 1 }) },
+  publish: { run: publishArticle },
+  review: {
+    *run(article) {
+      yield* validateArticle(article)
+      return { reviewed: true }
+    },
+  },
+}
+```
+
+Keep common changes readable without requiring generator syntax. Normalize
+all forms through Effect and the operation's existing execution rules.
+Handler choice never bypasses approval, authorization or revision checks.
+Defer direct async handlers. Adapt Promise dependencies inside Effect.
+
+Verify equivalent static, computed, Effect and generator patches produce
+the same authorized result. Reject both keys together, a missing handler,
+an effectful return from `set` and a query with `set`. A typed failure
+must leave the record and its revision unchanged.
+
+### DECL-03.1 — Input declarations and inference (locked)
+
+For direct record updates, `set: ['title']` selects the accepted input,
+reuses the model field's type and validation, and maps the decoded value
+to that field. This avoids duplicating constraints and identity callbacks.
+For a transformation, use `input: ['title']` to reuse the field contract
+with a computed `set` or an Effect handler. Field lists require a model.
+
+```ts
+const actions = {
+  rename: { set: ['title'] },
+  edit: { set: ['title', 'content'] },
+  normalize: {
+    input: ['title'],
+    set: (_, { title }) => ({ title: title.trim() }),
+  },
+}
+```
+
+Accept explicit inline field maps, reusable declarations and native Effect
+Schema under `input`. Derive caller types, decoded handler arguments and
+Domain command input from one declaration. Validate the resulting patch
+against the model even when a custom input schema differs.
+
+Reject unknown fields and unselected input keys at the request boundary.
+Field selection never grants write permission. Verify a 200-character
+title succeeds and 201 fails under a 200-character limit. Reject an extra
+`published` key on rename, including untyped requests. Failures must leave
+both the record and its revision unchanged.
+
+### DECL-03.2 — Output declarations and result inference (locked)
+
+Omit `output` to use the operation's default. Record mutations return the
+updated record through the authorized projection, including its revision.
+Reuse the model contract to avoid duplicating schemas. Select fewer fields
+with a field list. Selection never expands read access.
+
+```ts
+const actions = {
+  rename: { set: ['title'] },
+  publish: { set: { published: true }, output: ['id', 'published'] },
+  archive: { set: { archived: true }, output: false },
+}
+```
+
+Declare a custom result with an inline field map, reusable schema or native
+Effect Schema. For record mutations use `reply(changes, result)` to separate
+the committed patch from the returned value. Infer and validate the result.
+Use `output: false` for a successful void result. Preserve typed failures,
+pending approval state and audit evidence independently of the payload.
+
+For other operations retain their own result semantics. Derive a runtime
+contract for exposed or durable results where possible. Require an explicit
+schema when safe derivation is unavailable. Static inference alone cannot
+validate external data.
+
+Verify rename returns the authorized record, publish omits content even
+when readable, and archive commits without returning a business payload.
+Check typed and untyped callers, including a forbidden field selection.
+Recheck access before replaying any saved result.
+
+### DECL-03.3 — Named operation references (locked)
+
+Derive typed references directly on the model for built-in operations
+and custom actions. Use the declared action key so roles, capabilities
+and explicit API registration refer to the same operation without a
+second name or registry. Invoke a record action on an authorized instance.
+
+```ts
+const { publish: publishArticle } = Article
+const Editor = role(Article.read, Article.publish)
+const articles = api({ publish: publishArticle })
+
+yield* article.publish()
+```
+
+Ordinary TypeScript destructuring, aliases and re-exports preserve the
+reference, including its model, operation identity, input and output.
+Standalone named operations serve as their own references. A reference
+grants no permission and creates no endpoint. Reject collisions with
+existing model members at declaration time and name the conflicting key.
+
+Verify that the alias and `Article.publish` identify the same command.
+Register only publish and confirm rename stays private. Deny an unauthorized
+call through either name. Reject a custom action shadowing `Article.find`.
+
 ### Laravel-style conveniences
 
 A page can use typed references such as `Contact.list` and `Contact.create`. No
-controller is required or generated, even with `--all`. A custom operation is a named
-TypeScript export. The app can extract shared functions without registering another
-layer.
+controller is required or generated, even with `--all`. A custom operation has
+a named reference. Declare actions directly on the exported model and
+extract shared functions without registering another layer.
 Cover loading, empty, failure and permission states in editable starter components.
 
 - Start with [validation, relationships and scoped reads](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/database.md#validation-and-relationships). Bind a [policy](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/crm.md#contact-policy) once when operations share a permission map.
@@ -447,7 +584,7 @@ not duplicate the contact.
 
 **04.6 — Constrained loading.** Accept `where`, `orderBy`, `limit`, `select`
 and nested `with` options on a relationship. Apply limits per parent. Keep
-parents with zero matching children and return an empty collection for them.
+parents with zero matching children and return an empty page for them.
 
 **04.7 — Named aggregates.** Support `count`, `sum`, `avg`, `min` and `max` over
 typed paths with independent filters. Aggregate authorized rows and fields in
@@ -537,15 +674,15 @@ Simulate a lost response after commit. A retry must return the original deal
 ID and leave one deal. Revoke access and retry again. Deny the request without
 disclosing the stored result or creating another deal.
 
-**05.9 — Standalone model actions (locked).** Export a named operation with
-`Deal.action()`. The Effect generator receives the current authorized record
-and returns a proposed state change or a typed failure. Execute it through an
+**05.9 — Model actions and instance calls (locked).** Bind named actions
+as described in 05.9.1. An action receives the current authorized record
+and proposes a change or returns a typed failure. Execute it through an
 Alchemy Domain command with the same scope, revision, idempotency and audit
 rules as generated writes. Keep server-managed fields protected from generic
 client writes.
 
 ```ts
-// actions/win-deal.ts
+// Earlier handler syntax, pending DECL-04
 export const winDeal = Deal.action(function* (deal) {
   if (deal.stage !== 'open') {
     return yield* new DealNotOpen()
@@ -554,32 +691,56 @@ export const winDeal = Deal.action(function* (deal) {
 })
 ```
 
-Call `yield* winDeal(deal)` and use the same reference in `role(Deal.read, winDeal)`.
+Invoke record actions as typed instance methods, for example
+`yield* leave.schedule()` and `yield* leave.cancel()`. The receiver supplies
+the record. Keep the named action reference for roles and registration.
+For example, `deal.win()` and its permission reference identify the same
+command. Use `Deal.win` for its reference as specified in DECL-03.3.
 Exporting the action does not register it for clients. Verify that an authorized
 call wins an open deal. A fresh call against the current revision of a closed
 deal must fail with `DealNotOpen` and leave its state unchanged. The example
 omits timestamps and events pending their design.
 
-**05.10 — Action inputs (locked).** Use `Model.action(input, handler)` for
-additional arguments. Accept an inline field map or a reusable Effect Schema.
-Infer the caller's input, the handler's decoded argument and the Domain command
-input from that declaration. Keep `Model.action(handler)` for record-only actions.
+**05.9.1 — Model behavior and composition (locked).** Define behavior
+inline by default. Keys in `.actions({ ... })` become typed instance
+methods. Allow individual definitions and reusable action maps to be
+extracted and composed without changing callers. Keep common behavior
+visible on the model and let applications share it as they grow.
+
+Use `.use(...)` as a first-class capability mechanism for combined fields,
+relationships, actions, queries and events. Application and SDK capabilities
+use the same contract. Preserve inferred types and expose the origin of each
+member for inspection. Reject incompatible requirements and conflicting
+members visible to the SDK. Ordinary object spread can erase duplicate keys
+before registration. Decide checked composition syntax separately. Never
+grant permissions or publish an API through composition.
+
+Verify that an inline publish action, an extracted definition, a shared
+action map and a publishing capability each support `yield* article.publish()`
+with equivalent authorization and command identity on the same model.
+Reject incompatible field types and duplicate capability members. Verify
+a capability introduces no publicly callable operation by itself.
+
+**05.10 — Action inputs (locked).** Apply DECL-03.1. Omit `input` for
+record-only handlers. The following action accepts a percentage.
 
 ```ts
 const discount = { percentage: number.min(0).max(100) }
 
-export const discountDeal = Deal.action(
-  discount,
-  function* (deal, { percentage }) {
-    return { amount: Math.round(deal.amount * (1 - percentage / 100)) }
+const actions = {
+  discount: {
+    input: discount,
+    set: (deal, { percentage }) => ({
+      amount: Math.round(deal.amount * (1 - percentage / 100)),
+    }),
   },
-)
+}
 ```
 
-Equivalently, pass `Schema.Struct(discount)` as the first argument. Validate
-before running the generator. Action inputs grant no generic field access.
+Equivalently, use `input: Schema.Struct(discount)`. Validate before
+running the handler. Action inputs grant no generic field access.
 Verify both forms with a deal worth 1,000. Calling
-`yield* discountDeal(deal, { percentage: 10 })` should set the amount to 900.
+`yield* deal.discount({ percentage: 10 })` should set the amount to 900.
 A percentage of 101 must fail validation without changing the record or revision.
 
 **05.11 — Action results (locked).** Return a patch from the handler for the
@@ -589,7 +750,7 @@ when callers need a specific business result. Apply only the changes to the
 record and return only the validated result to the caller.
 
 ```ts
-// Inside discountDeal, after calculating the new amount
+// Inside the discount handler, after calculating the new amount
 return reply({ amount }, { saved: deal.amount - amount, finalAmount: amount })
 ```
 
@@ -598,19 +759,21 @@ private fields. For a discount from 1,000 to 900, verify the custom reply report
 100 saved and 900 final. Change the amount again and retry the original request.
 Recheck access and replay the original reply without applying a second discount.
 
-**05.12 — Custom reply schemas (locked).** Place `output(schema)` immediately
-before the handler. The marker distinguishes a reply schema from input even
-when the action takes no extra arguments. Accept a field map or native Effect
-Schema. Infer the caller's result and check the handler's reply against it.
+**05.12 — Custom reply schemas (locked).** Use the `output` property
+from DECL-03.2 with or without input. Infer the result from the schema.
 
 ```ts
-Deal.action(handler)
-Deal.action(input, handler)
-Deal.action(input, output({ saved: integer, finalAmount: integer }), handler)
-Deal.action(output(DiscountResult), handler)
+const DiscountResult = { saved: integer(), finalAmount: integer() }
+const actions = {
+  discount: {
+    input: discount,
+    output: DiscountResult,
+    run: applyDiscount,
+  },
+}
 ```
 
-Without `output()`, keep the authorized record default. For the discount
+The handler returns the custom reply in 05.11. For the discount
 example, verify that both schema forms infer the same result. Reject a reply
 missing `saved` at type checking and validate untyped replies at runtime.
 Keep private fields out of the public reply.
@@ -626,17 +789,16 @@ import { Effect } from 'effect'
 import { Contact } from '~/models/contact'
 import { Deal } from '~/models/deal'
 
-export const salesDashboard = query(function* () {
-  return yield* Effect.all({
+export const salesDashboard = query({
+  run: () => Effect.all({
     contacts: Contact.count(),
     openDeals: Deal.where({ stage: 'open' }).count(),
   })
 })
 ```
 
-Use `query(handler)` or `query(input, handler)`. Either form accepts an
-optional `output(schema)` immediately before the generator. Follow 05.10 and
-05.12 for validation and inference. A query reads data without mutating it.
+Use `query({ run })` with optional `input` and `output` properties.
+Apply DECL-03.1 and DECL-03.2. A query reads data without mutating it.
 Enforce access on the query and scope each underlying read independently.
 Exporting a query leaves it server-only until explicitly registered.
 
@@ -1513,12 +1675,886 @@ inspect local schemas but cannot use a developer login for remote access.
 
 ### Cloudflare secret bindings
 
+**SEC-06.3.3.1 — Native Alchemy secrets (locked).** Use Alchemy's
+secret providers and native bindings directly. Keep one configuration
+path so developers can trace where a secret comes from. No SDK vault,
+custom secret wrapper, Varlock or fnox dependency is required.
+
+- For a Worker-specific key, resolve Effect `Config.Redacted("STRIPE_KEY")`
+  in the Alchemy stack and deploy it as a Worker secret. A provider such
+  as 1Password can supply the value. Updating the source alone does not
+  refresh the deployed binding.
+- For a shared or independently rotated key, bind the specific Cloudflare
+  Secrets Store entry with `Cloudflare.SecretsStore.ReadSecret` in the
+  Worker's construction phase. Read its current value at runtime. Rotating
+  a separate upstream vault entry does not update this store automatically.
+
 Use Cloudflare bindings for server-side application secrets. Declare
 the binding through Alchemy and scope it to the intended stage and Worker.
 Keep management authority separate from access to a bound value. Never
 expose values in CLI output, client bundles or incident records. Verify a
 missing binding stops the dependent operation without reading a different
-stage's secret. The default binding type and application API remain open.
+stage's secret. Test both paths with distinct non-production values.
+
+### SEC-06.3.4 — Local development authentication (locked)
+
+When the app configures authentication, `ta dev` uses its real login flow
+with development credentials by default. Reuse a valid local app session.
+Otherwise follow the app's guest and sign-in rules. Missing credentials,
+expiry or denial must never switch the developer to a test identity.
+Apps without authentication can start without a login.
+
+Offer a local identity switcher for testing guest, workspace and branch
+access. With auth configured, require explicit opt-in to use it. Only
+allow the switcher on authenticated loopback tooling with verified local
+resources and isolated development data. Never mount it in previews or
+deployed environments. Test identities have no implicit operator grant.
+Use the same authorization checks as real users and isolate sessions and
+cached results on each switch. Keep the real login flow available.
+
+Verify a signed-in developer keeps their session on restart while valid.
+Reject an expired session on a protected route. Switch from owner to a
+branch member and verify owner-only data disappears and writes fail.
+Refuse test identities against a production binding labeled local.
+
+### SEC-06.4 — Service identities and API keys (locked)
+
+Expose `ApiKey` from `@ta-sdk/auth`. An explicit owner keeps personal keys
+usable without tenancy and avoids adding credential methods to models.
+
+```ts
+import { ApiKey } from '@ta-sdk/auth'
+
+const shopify = yield* ApiKey.create({
+  owner: workspace,
+  name: 'Shopify',
+  allow: [Contact.read, Order.create],
+})
+```
+
+Use `owner: user` for personal keys. Manage keys with `ApiKey.list({ owner })`,
+`ApiKey.rotate(id)` and `ApiKey.revoke(id)`. Check management authority on
+the server for each operation. Verify the issuer may grant every requested
+operation in that scope. Never return key material in lists or audit events.
+
+Use Better Auth's API key plugin for issuance and verification. Reuse
+organization ownership where it is authoritative. For app-owned workspaces
+require an explicit verified mapping or reject issuance. Never silently
+assign a workspace key to its creator.
+
+A workspace key authenticates a scoped service actor under SEC-06.1.
+A personal key is limited by the user's current authority. Enforce the
+key's allowlist and current policies on every call. Audit the issuer,
+owner and credential reference separately. Rotation preserves ownership
+and scope. Revocation denies further use of the revoked credential.
+
+Verify Shopify can read an authorized contact in Acme but cannot delete
+it or read Globex contacts. Reject issuance by a member without grant
+authority. Verify revoked keys fail and personal keys work without tenancy.
+
+### SEC-06.5 — Scoped operator access and temporary elevation (locked)
+
+Use the same role syntax and authorization engine for internal operators
+and application users. Keep their grants separate. Neither deployment
+access nor workspace ownership confers an operator grant. Enforce checks
+on the server across Admin, CLI and direct requests without requiring
+the Admin package.
+
+```ts
+const Support = role('support', {
+  allow: [Contact.read, Job.read],
+  elevate: [Job.retry],
+})
+```
+
+Grant Sarah this operator role for Acme in production. Within that scope,
+allow ordinary reads under current policies. For an eligible retry return
+the typed failure `ElevationRequired` before doing any work. Deny every
+other action or scope unless independently authorized. Do not prompt an
+ineligible caller to elevate.
+
+Show the requested operation and target, record the reason and require
+fresh authentication and applicable approvals. Rotate the session ID on
+elevation. Bind temporary access to the operator, session, stage, workspace,
+applicable branch and approved permissions. Apply SEC-06.2 limits and any
+shorter grant deadline. Recheck the operation before execution. Elevation
+cannot replace SEC-04 approval or override a denial. Audit decisions and
+end elevated access on expiry, revocation or explicit termination.
+
+Verify Sarah can retry an Acme job only after elevation and cannot retry
+a Globex job with the same grant. Revoke the role before a queued retry
+and verify no effect. Confirm Acme's owner without an operator grant
+cannot invoke the same management command directly.
+
+### SEC-06.6 — Browser origins, host validation and CSRF (locked)
+
+Default to same-origin browser access. Derive the canonical origin from
+trusted Alchemy deployment configuration for each stage. Use the actual
+loopback listener in development and the deployment URL when no custom
+domain is set. Declare custom domains once in Alchemy. Verify generated
+URL availability per adapter before enabling protected routes. If the
+origin cannot be established, require explicit trusted configuration.
+Never infer trust from an incoming Host or forwarded header.
+
+Validate target hosts and ports. Honor forwarding metadata only from
+configured proxies. Require explicit extra frontend origins per stage
+and surface, matching scheme, hostname and port exactly. Keep Admin,
+application and preview trust separate. Restrict credentialed CORS to
+approved origins. Never grant access by wildcard or shared parent domain.
+
+Keep Better Auth protections enabled and validate redirect targets.
+Protect cookie-authenticated writes against CSRF on every SDK route,
+including Admin and handlers calling Better Auth APIs directly. Reject
+untrusted origins. Missing or null origins require independent CSRF
+evidence or denial. Keep GET operations read-only. Authenticate webhooks
+and machine calls separately. Record suspicious rejections under SEC-11.
+
+Verify a same-origin write succeeds with valid authorization. With the
+same cookies, reject a preview writing to production and a foreign site
+writing to local Admin. Reject spoofed hosts before any side effect.
+
+### SEC-06.7 — MFA and sensitive operation reauthentication (locked)
+
+Use Better Auth to verify human users. Ordinary users may enroll in MFA
+voluntarily. Require MFA for privileged production operators. Apply the
+strongest requirements from SDK defaults, app, workspace, role and
+operation policies. Let apps declare sensitive custom actions. Enforce
+these checks on the server even when callers bypass the UI.
+
+- Ordinary reads and edits use the valid session. Require recent
+  authentication for email or password changes and personal key issuance.
+- Require recent MFA for privileged keys, sensitive exports, operator
+  grants, production restores and workspace deletion. Confirm deletion
+  explicitly. Keep SEC-04 approvals and SEC-06.5 elevation independent.
+- Apply SEC-06.2 freshness limits to the required proof. If proof is
+  missing or stale, pause before any effect. Recheck current permissions,
+  target and required proof before execution. Never silently downgrade.
+
+If MFA is required but absent, verify identity independently of the
+existing session before enrollment and verify the new factor before use.
+Require an existing factor or verified recovery to replace or disable MFA.
+Notify the account owner of factor changes and recovery code use. Rate-limit
+failures and apply SEC-11 to suspected or confirmed compromise. Detailed
+recovery procedures remain open.
+
+Verify that an ordinary read succeeds while a sensitive export waits for
+MFA. Revoke access during the challenge and verify no export runs after
+successful verification. Reject a factor replacement using only a session.
+
+### SEC-07.1 — Event fields and disclosure (locked)
+
+Keep the internal Alchemy Domain history needed to reconstruct state
+under 05.15 separate from what each consumer receives. Restrict access
+to that history. Never forward a stored record or change set by default.
+
+For generated notifications, deliver only the event type and record
+reference to authorized consumers. Resolve any further reads under current
+permissions. A reference grants no access. For business events, reuse the
+fields declared by `Model.event(fields)` as the maximum payload. Check the
+consumer's current stage, tenant, record and field permissions before each
+delivery, including retries. Withhold delivery if a required field cannot
+be disclosed. Apply the destination's own restrictions to logs, analytics,
+audit history and webhooks.
+
+Verify a contact creation notification omits email and salary. Verify an
+authorized billing consumer receives the declared `DealWon.amount` while
+an unauthorized webhook receives nothing. Revoke access before retry and
+verify no disclosure. Internal replay must still reconstruct the same state.
+
+### SEC-07.2 — Safe errors, receipts and retention (locked)
+
+Use native Effect typed failures for expected business errors. The SDK
+provides safe responses, redacted diagnostics, correlation IDs and write
+receipts by default. Keep internal fields private unless explicitly
+approved for the recipient. For unexpected failures return a generic
+error and request ID. Never copy credentials, raw bodies, stack traces
+or unfiltered provider errors into public responses or routine logs.
+
+Keep enough protected receipt data to honor 05.8, including partial
+results. Recheck authorization before replay. If a payment provider
+times out after submission, report an unresolved outcome and reconcile
+before retrying the charge. A timeout alone cannot prove failure.
+
+Supply configurable retention defaults by data category and allow
+operation-specific overrides. Cover logs, receipts, audit, incidents,
+analytics and backup copies. Enforce the supported retry window when
+validating retention. Expiring a receipt must never silently turn an
+old request into a new write. See SEC-07.2.3 for retention profiles.
+See SEC-07.2.4 for diagnostic disclosure and temporary elevation.
+
+Simulate a lost payment response with synthetic secrets in the error.
+Verify one charge, the original authorized outcome after reconciliation,
+redacted diagnostics linked by request ID and no duplicate after expiry.
+
+### SEC-07.2.1 — Declarative errors and public disclosure (locked)
+
+Declare business failures with `error` from `@ta-sdk/core`. Return native
+Effect-compatible typed failures. Keep direct Effect errors supported.
+A stable code identifies the failure internally. An explicit public
+message opts the code and message into disclosure to authorized callers.
+Fields stay private by default, even when the message is public.
+
+```ts
+const InvoiceAlreadyPaid = error(
+  'InvoiceAlreadyPaid',
+  'This invoice has already been paid.',
+)
+const InsufficientStock = error('InsufficientStock', {
+  message: 'Insufficient stock.',
+  fields: { available: integer, requested: integer },
+})
+const PaymentProviderUnavailable = error('PaymentProviderUnavailable')
+```
+
+Use `yield* InvoiceAlreadyPaid()` or supply the declared fields to the
+factory. Send only the approved code, static message and request ID.
+Never infer disclosure from an Effect tag or raw exception message.
+Return a generic error and request ID for undeclared or internal failures.
+
+Verify a stock failure preserves both numbers for internal handling while
+the client receives neither. Confirm the provider error exposes no
+internal code or cause. Deny unauthorized requests without revealing
+invoice status.
+
+### SEC-07.2.2 — Receipt contents and storage (locked)
+
+Generate receipts automatically for logical writes. Commit the receipt
+and local mutation in the same database transaction. If the adapter
+cannot guarantee atomicity, reject the atomic write before any effect.
+Ordinary writes require no separate receipt service or configuration.
+
+Scope each receipt to the stage, tenant, actor, authorization scope,
+operation and idempotency key. Store a protected request fingerprint,
+status and the minimum protected data needed to reproduce the original
+outcome, including per-item bulk outcomes. Preserve original values when
+a reference alone would return changed data. Avoid raw requests, whole
+response snapshots and unrelated private fields. Recheck current authority
+before disclosing results and enforce payload conflicts under 05.8.
+
+For external effects, persist the intent and stable operation reference
+before dispatch. Use durable workflow coordination and reconcile uncertain
+outcomes with the provider. Never assume a local transaction covers a
+remote charge. For a completed invoice payment, keep the original payment
+ID, amount and currency if those fields form the promised result.
+
+Lose the response, edit the invoice and replay the same authorized request.
+Expect the original outcome and one payment. Interrupt a local transaction
+before commit and verify neither the mutation nor its receipt survives.
+
+### SEC-07.2.3 — Retention profiles and retry windows (locked)
+
+Use Balanced without configuration. Support Minimal and Extended profiles
+and explicit category or operation overrides. These engineering defaults
+yield to applicable preservation and deletion requirements.
+
+| Category | Minimal | Balanced (default) | Extended |
+| --- | ---: | ---: | ---: |
+| Debug logs | 1 day | 7 days | 14 days |
+| Application logs | 7 days | 14 days | 30 days |
+| Failed job diagnostics | 7 days | 30 days | 90 days |
+| Completed operation receipts | 7 days | 30 days | 90 days |
+| Webhook delivery receipts | 7 days | 30 days | 90 days |
+| Security events | 30 days | 90 days | 180 days |
+| Audit history | 90 days | 1 year | 2 years |
+| Closed incident evidence | 90 days | 1 year | 2 years |
+
+Apply independent lifecycle rules to reconstruction events, financial
+records, backups, active incidents, unresolved payments and workflows.
+Start completed receipt retention at completion and closed evidence
+retention at closure. Reject overrides that break required recovery,
+reconstruction, replay safety or mandatory retention and deletion rules.
+
+Separate result retention from duplicate prevention. Keep the minimum
+evidence needed to recognize old requests or use verifiably expiring keys.
+Longer storage never extends a provider's safe retry window. After result
+expiry, reconcile with authoritative records or reject safely. Never treat
+a missing result alone as permission to repeat an effect.
+
+Schedule automatic cleanup through Alchemy. Bound batches by tenant,
+record failures and outcomes, and expose storage growth in Admin when
+installed. With a controlled clock, expire a completed Balanced receipt
+after 30 days. Verify no second charge, an unresolved payment remains
+available for reconciliation and another tenant's records stay intact.
+
+### SEC-07.2.4 — Sensitive data and incident diagnostics (locked)
+
+Use native Effect logging with SDK-managed filtering. Record approved
+operational metadata such as request ID, operation, duration and outcome
+by default. Treat business fields, unknown objects, free text and nested
+errors as private without requiring model annotations. Only emit explicitly
+approved diagnostic fields. Apply automatic secret detection as a second
+safeguard. A clean scan never authorizes disclosure.
+
+Filter before persistence or export across managed logs, spans, annotations
+and incident reports. Never emit credentials, session cookies, private keys
+or raw bodies, even during an incident. If filtering fails, drop unsafe
+details. Direct console writes and independent exporters are outside this
+guarantee.
+
+Under SEC-06.5, authorize temporary diagnostics for a specific operator,
+stage, tenant, operation and duration. Audit who enabled them, why and when
+they end. For example, allow a payment investigation to add provider status
+and attempt number. Enforce scope on reads and writes. On expiry or
+revocation stop elevated collection and access. Retain collected records
+under SEC-07.2.3. Keep all ordinary authorization checks active.
+
+Inject synthetic secrets and an unrecognized salary field into a failed
+payment. Verify neither reaches local output nor a test exporter. Enable
+diagnostics for Acme, verify Globex is unaffected and advance the clock
+to confirm collection returns to the baseline.
+
+### SEC-07.3 — Retry authorization and duplicate external effects (locked)
+
+Default user-requested work to the requesting user's authority. An app
+may explicitly assign a business obligation such as order fulfillment
+to a scoped service identity when accepting the work. Verify that handoff
+and retain the initiator for audit. Never switch to a service identity
+because a user lost access. Reject work with no valid authority.
+
+Bind each logical effect to its original identity, scope, payload and
+stable operation key. Recheck current authority, delegation, target and
+business state on resume, before dispatch and before disclosing results.
+Deny expired or revoked authority without falling back to broader grants.
+
+Coordinate concurrent attempts through durable receipts. Return authorized
+completed outcomes without repeating effects. Reconcile ambiguous dispatch
+with the provider. Reuse the same provider key and parameters only within
+its safe retry window. If safe recovery cannot be established, keep the
+outcome unresolved and surface it for investigation. Retry only transient
+failures when safe and respect provider limits. Stop on invalid input,
+permanent failure or denial. Route suspicious retry patterns to SEC-11.
+
+Revoke Sarah's access before a queued export retries. Expect no delivery.
+Verify a separately authorized fulfillment service can still complete
+an accepted order after Sarah leaves. Drop a payment response and race
+two retries. Expect one charge or a visible unresolved outcome without
+a blind second charge.
+
+### SEC-07.4 — Compensation and erasure during replay (locked)
+
+The app declares how to compensate a completed step. The SDK coordinates
+those actions durably when the workflow's failure conditions are met.
+Never infer an inverse or overwrite later changes with an old snapshot.
+Reconcile uncertain original effects before acting. Give each compensation
+its own stable operation key and receipt linked to the original effect.
+Apply SEC-07.3 to retries and recheck current scope, business state,
+authority and required approvals before execution. Never fall back to a
+broader identity. Surface blocked, failed or unresolved recovery to
+authorized operators and preserve progress across restarts.
+
+Enforce permanent erasure across SDK-managed projections, search indexes,
+caches, subscriptions, delayed deliveries and workflow replay. Reapply
+erasure decisions before serving restored backups. If current erasure
+state cannot be verified, block affected recovery or disclosure. Keep
+soft-deleted records subject to the explicit restoration rules in 03.3.
+Historical retention never authorizes republishing erased data. Keep
+the erasure storage mechanism open pending Alchemy Domain verification.
+
+After shipment fails, erase the customer and resume recovery twice.
+A service with independent authority may refund the original charge and
+release the reservation once each without recreating the customer or
+sending stale email. Rebuild from older events and restore a backup.
+Verify the erased customer stays absent and unrelated changes survive.
+
+### SEC-08.1 — Query depth and total records (locked)
+
+Apply automatic limits to ordinary reads without new query syntax.
+Support trusted application profiles and explicit overrides within adapter
+capabilities. Clients may request smaller pages but cannot raise ceilings.
+Allow separate bounded budgets for authorized streaming and export jobs.
+
+Before dispatch, bound root records, relationship depth and per-parent
+loads. Estimate the maximum returned records across the whole request.
+Count roots once, multiply along each nested path and add sibling branches.
+Reject oversized plans with a typed `QueryBudgetExceeded` failure. Provide
+the limiting path and estimate to authorized developers only.
+
+Enforce actual record count, response bytes and elapsed time at runtime
+across batches. A small result does not bound work in filters or aggregates.
+Preserve 04.7 aggregate semantics. Never silently truncate a requested result
+to fit the budget. Use the profiles in SEC-08.1.1.
+
+Verify an ordinary `Contact.with('deals.activities').list()` fits the
+default profile. With a test ceiling of 2,000 records, reject 100 contacts
+with 50 deals each and 100 activities per deal before database dispatch.
+Verify an oversized encoded response fails even with few records.
+
+### SEC-08.1.1 — Context-aware query profiles (locked)
+
+Use Balanced by default for authenticated application and Admin reads.
+Use Conservative for anonymous public reads and live queries. Allow
+Extended for explicitly authorized reporting jobs. Stream background
+exports in bounded batches. Agents inherit the applicable actor and
+operation limits. Neither an operator role nor a service identity alone
+raises a budget.
+
+| Limit | Conservative | Balanced | Extended |
+| --- | ---: | ---: | ---: |
+| Default root records | 20 | 50 | 100 |
+| Maximum root records | 100 | 250 | 1000 |
+| Default related records per parent | 3 | 5 | 5 |
+| Maximum related records per parent | 10 | 50 | 100 |
+| Maximum relationship depth | 2 | 3 | 5 |
+| Total returned records | 500 | 2000 | 10000 |
+| Maximum response size | 1 MiB | 2 MiB | 8 MiB |
+| Query timeout | 3 s | 5 s | 15 s |
+
+Use default sizes only for omitted limits. Apply all ceilings together.
+Model restrictions may narrow limits. Only trusted server configuration
+can raise them within adapter capabilities. Benchmark each adapter before
+claiming these limits are supported.
+
+For Balanced, 50 contacts with five deals and five activities per deal
+allow up to 1,550 records. Adding five comments per activity reaches
+7,800 and must fail before dispatch. A root page of ten reduces that
+maximum to 1,560. Response size and time limits still apply.
+
+### SEC-08.1.2 — Relationship pagination and completeness (locked)
+
+Use the same plain JSON page for root `paginate()` results and each
+loaded to-many relationship, including nested relationships. Keep to-one
+results and root `list()` unchanged. Apply profile defaults automatically.
+
+```ts
+type Page<T> = {
+  items: readonly T[]
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+const contact = yield* Contact.with('deals').find(id)
+const titles = contact.deals.items.map(deal => deal.title)
+```
+
+Determine completeness independently per parent after authorization and
+filtering. Set `hasMore` only when another visible match exists. Return
+a continuation cursor exactly when more results exist. An empty page has
+empty items, false and null. Request exact totals explicitly under 04.7.
+
+Batch relationship loads across parents. Account for lookahead work in
+the query budget. Bind each cursor to its parent, relationship, filters,
+ordering and SEC-05 scope and revisions. Recheck access on every page.
+
+With a page size of five, load parents with zero, five and six visible
+deals. Only the last gets a cursor. A hidden sixth deal must not change
+the second parent's page. Reject cross-parent reuse and revoked access.
+
+### SEC-08.2 — Bulk operation limits and durable imports (locked)
+
+Use the SEC-08.1.1 profiles with separate write limits for create,
+update and delete counts, request bytes and elapsed time. Enforce the
+limits across the whole logical request, including explicit partial mode.
+Reject oversized inputs before mutation. For filtered updates and deletes,
+bind the checked target set to the write so concurrent changes cannot
+expand it past the ceiling. Explicit `.all()` still obeys the limits.
+
+Batch statements automatically within adapter constraints. Preserve
+05.5–05.8 authorization, atomicity, result indexing and retry semantics.
+Reject unsupported atomic requests before writing. Never turn an oversized
+bulk write into an incremental import without explicit developer intent.
+
+Offer a separate durable background import for large inputs. Stream bounded
+batches with incremental commits, stable retry identities, checkpoints,
+progress and failure details. Support pause, resume and cancellation.
+Recheck authority before each batch and enforce tenant capacity.
+See SEC-08.2.2 for the import battery and its entry points.
+
+Verify a 100-contact write split across statements still rolls back when
+row 73 fails. Reject an oversized import submitted through `createMany`
+without starting a job. Interrupt an explicit background import after a
+batch commits and resume without duplicating rows. Revoke access before
+the next batch and verify no further writes.
+
+### SEC-08.2.1 — Context-aware bulk write limits (locked)
+
+| Ceiling per logical request | Conservative | Balanced | Extended |
+| --- | ---: | ---: | ---: |
+| Created records | 100 | 500 | 2,000 |
+| Updated records | 100 | 500 | 2,000 |
+| Deleted records | 50 | 250 | 1,000 |
+| Request payload | 1 MiB | 5 MiB | 10 MiB |
+| Execution deadline | 5 s | 15 s | 30 s |
+
+Use Conservative for explicitly permitted anonymous writes and Balanced
+for authenticated application and Admin writes. Extended requires explicit
+authorization for background work. API keys follow the applicable service
+or user and operation policy. Agents inherit the applicable actor limits.
+A profile never grants permission. Models may lower or disable individual
+bulk operations. Apply the strictest relevant model and adapter limits.
+
+Count direct and cascading mutations across all statements and enforce
+each affected operation's ceiling. Bound the entire request by its payload
+and deadline. If safe bounds cannot be enforced, reject before mutation.
+Return a typed `BulkLimitExceeded` for excess work without exposing hidden
+counts or paths. Benchmark each adapter before claiming support.
+
+Verify Balanced admits 500 small creates and rejects 501 before writing.
+Reject 100 company deletions cascading to 10,000 contacts. Verify a model
+limit of ten deletions rejects eleven even under Extended. Check deadlines
+across batches and confirm an atomic timeout leaves no partial writes.
+
+### SEC-08.2.2 — Background import battery and API (locked)
+
+The default import entry point requires no change to the model.
+
+```ts
+import { Import, defineImport } from '@ta-sdk/files'
+
+yield* Import.into(Contact, file)
+```
+
+Offer `yield* Contact.import(file)` only through explicit typed model
+composition. Never patch prototypes or add methods globally. For reusable
+business rules, declare an import once and run it from authorized surfaces.
+
+```ts
+const ImportContacts = defineImport(Contact, {
+  uniqueBy: 'email',
+  onDuplicate: 'update',
+})
+
+yield* ImportContacts.run(file)
+```
+
+All three forms use the same durable execution path under SEC-08.2.
+Match exact writable field names by default, validate against model rules
+and never silently overwrite duplicates. Explicit updates require current
+update authority and tenant-scoped matching. Derive ownership from verified
+context. Reject mappings to protected fields. Validate file contents,
+bound decompression and reject unsafe formulas. Protect files and failure
+reports under scoped access and retention policies.
+
+Reuse database writes, authorization and Alchemy-managed infrastructure.
+Generate editable panels for registered imports when Admin is present.
+Verify all three forms with equivalent settings produce identical outcomes
+and resume without duplicates. Removing Admin must leave imports usable.
+Removing the battery must leave ordinary bulk writes usable.
+
+### SEC-08.2.2.1 — Files battery (locked)
+
+Install one optional battery with `ta add files`. This replaces the earlier
+standalone import-export package decision. Keep file storage, uploads,
+downloads, images, imports and exports in `@ta-sdk/files`. Alchemy owns
+the underlying storage infrastructure.
+
+```ts
+import { File, Import, Export } from '@ta-sdk/files'
+```
+
+Also expose import and export operations through `@ta-sdk/files/transfer`.
+Both entry points use the same implementation and permission checks.
+Keep format adapters and image processing dependencies optional. Verify
+basic file use without CSV, spreadsheet or image processors installed.
+Authorize file access, import and export independently. Verify an import-only
+user cannot export records through either entry point.
+
+### SEC-08.3 — Active watches and subscription limits (locked)
+
+Keep the native Effect Stream API. When a consumer starts, reserve a
+delivery slot against all applicable connection, actor, workspace and
+application limits. Also enforce a separate workload budget based on
+query shape and refresh strategy. Coordinate admission across connections
+so concurrent requests cannot overbook capacity. Return a typed failure
+for excess demand without evicting healthy watches or exposing tenant usage.
+
+Automatically share compatible underlying work. Require matching stage,
+actor, effective authority, tenant and branch, normalized query, projection,
+refresh semantics and applicable revisions. If equivalence cannot be
+established, keep watches separate. Account for each consumer's delivery
+even when the underlying query is shared. Keep each consumer's lifecycle
+and pending snapshot independent under 05.16.5–6.
+
+Recheck authorization before delivery and on reconnect. Clear pending
+data on revocation. Release each slot on termination and close shared
+work when the final consumer leaves. Bound reconnect backoff and report
+suspicious creation patterns under SEC-11. Apply SEC-08.3.1 for counts
+and workload calculation.
+
+Start three compatible consumers of open deals. Expect one shared query
+and three delivery slots. Interrupt one and verify the others still receive
+updates. Verify no sharing across branches, no stale delivery after
+revocation and no resources left after the last consumer exits.
+
+### SEC-08.3.1 — Subscription counts and workload (locked)
+
+Default subscription capacity to Balanced. Each live query still uses
+Conservative query limits under SEC-08.1.1. Allow trusted overrides within
+verified infrastructure ceilings. Benchmark profiles per adapter before
+claiming production capacity. Workload units protect resources and carry
+no automatic billing meaning.
+
+| Ceiling | Conservative | Balanced | Extended |
+| --- | ---: | ---: | ---: |
+| Anonymous watches per connection | 3 | 5 | 10 |
+| Authenticated watches per connection | 15 | 25 | 50 |
+| Watches per actor across connections | 50 | 100 | 250 |
+| Watches per workspace | 500 | 2,000 | 10,000 |
+| Workload units per actor | 100 | 200 | 500 |
+| Workload units per workspace | 1,000 | 4,000 | 20,000 |
+
+Start at one unit for a single record or two for a collection. Add two
+per loaded relationship, three per aggregate and two per level beyond
+the first relationship depth. Multiply by one for incremental updates,
+1.5 for targeted partial refresh or two for full refresh. Round up once.
+Account for the actual strategy and recheck capacity on strategy changes.
+
+Count each compatible shared query once for work and every consumer for
+delivery. Track actual refresh frequency, database time, bytes, pending
+work, reconnects and adapter pressure separately. Coalesce updates within
+05.16 guarantees, throttle affected tenants or limit new watches under
+pressure. Preserve authorization and correct snapshots.
+
+Verify a collection with two nested relationships costs 8, 12 or 16 units
+by strategy. For 100 actors with three tabs and four simple incremental
+collections each, expect 1,200 delivery slots. Sharing identical queries
+across each actor's tabs reduces workload from 2,400 to 800 units.
+
+### SEC-08.4 — Per-identity and tenant capacity isolation (locked)
+
+Apply hierarchical limits automatically using verified identity, tenancy
+and resource placement. Enforce applicable application, infrastructure,
+workspace, optional branch, actor and operation ceilings together. Personal
+apps work without tenancy. Coordinate shared capacity across workers using
+Alchemy-managed infrastructure. Use native Effect concurrency controls
+where they can enforce the required scope.
+
+Schedule work fairly across tenants. Lend spare capacity only within hard
+ceilings. Adjust new admissions as demand changes and running work finishes.
+Reserve bounded capacity for authentication and revocation. Keep runtime
+limits independent of billing entitlements and shard placement thresholds.
+
+When saturated, reject interactive work before mutation with typed retry
+guidance. Bound queued jobs, pause imports between committed batches and
+reject excess new watches while preserving existing delivery guarantees.
+Record suspicious repeated demand under SEC-11. See SEC-08.4.2 for scheduling.
+See SEC-08.4.3 for capacity policies and billing boundaries.
+
+Saturate Acme's import capacity on a shared shard. Verify Globex can still
+read and a security operator can revoke access. Confirm Acme can borrow
+idle capacity under its limits and yields slots as other tenants need them.
+
+### SEC-08.4.1 — Resource scope and ownership (locked)
+
+Derive capacity ownership from verified execution context and placement.
+For shared work, enforce both the workspace allowance and the actor's
+allowance within that workspace. Optional branch limits only narrow access.
+Personal work uses the user's allowance without requiring a workspace.
+Apply stage, application, infrastructure and operation limits independently.
+
+Keep application-wide abuse safeguards across workspaces, branches,
+credentials and connections. Personal keys share the user's allowance.
+Workspace keys share the service's allowance in the target workspace.
+Credential limits may narrow it. Check both effective actor and executor
+for delegation, including the delegation's scope. Attribute queued work
+to its bound user or service under SEC-07.3. Constrain support actions
+by operator and target scope. Bound anonymous traffic independently.
+
+Give Sarah two concurrent imports in Acme. Start both in Jakarta, switch
+to Bandung and retry with another key. Deny a third import even with
+free branch capacity. Verify Globex remains available under its separate
+allowance unless a shared ceiling or global safeguard applies. Repeat
+through delegation and verify neither identity can bypass its limits.
+
+### SEC-08.4.2 — Fair scheduling, priorities and bursts (locked)
+
+Give every eligible workspace weight one by default. Under contention,
+share available capacity fairly among active workspaces. Trusted server
+policy may set positive relative weights. Redistribute unused shares
+within all applicable hard ceilings. Weights guide allocation over time
+and do not guarantee a fixed number of simultaneous slots.
+
+Classify work automatically. Protect bounded capacity for authentication,
+revocation and incident containment. Prefer interactive requests for low
+latency. Schedule jobs, workflows and notifications as background work,
+imports, exports and analytics as bulk work, and routine cleanup as
+maintenance. Bound queues and give eligible lower-priority work regular
+opportunities even under sustained interactive demand. Only trusted policy
+can raise priority. Reserve protected capacity for framework operations.
+
+Reclaim borrowed capacity through new admissions as running work finishes.
+Yield resumable imports between committed batches. Never interrupt an
+atomic commit to reclaim a slot.
+
+Let Acme borrow idle slots, then enqueue Globex work. Verify Globex gains
+slots as batches finish and both progress. Repeat with unequal weights
+and verify the long-run shares for equal-cost work. Under continuous load,
+verify maintenance advances, revocation remains available and a client
+cannot promote an import into the protected class.
+
+### SEC-08.4.3 — Capacity configuration and billing boundaries (locked)
+
+Apply Balanced defaults without configuration or billing. Allow trusted
+inline overrides and extract reusable named policies when several plans
+or operations share limits. Core defines policies and typed failures.
+Tenancy resolves scope. Database and file operations enforce limits.
+Admin can show the effective limits and their sources. Alchemy manages
+the underlying infrastructure.
+
+Billing owns entitlements and commercial quotas. A plan may reference a
+capacity policy or supply it inline. Keep permissions, feature rollout,
+entitlement, quota, rate, concurrency and scheduling weight independent.
+Report the binding constraint with a typed failure. Unlimited purchases
+cannot lift operational ceilings. For example, with unlimited monthly
+imports, ten workspace slots, eight infrastructure slots and two actor
+slots, one actor may run at most two imports when all slots are free.
+
+On downgrade, preserve records and permit authorized reductions. Block
+new increases above quota. Recheck queued work before execution and
+reduce concurrency at safe boundaries. Keep independently authorized
+security and recovery operations available.
+
+Verify inline and named policies give identical results. Remove billing
+and verify Balanced still applies absent overrides. Downgrade a workspace
+with queued imports and verify no excess work starts or data is lost.
+
+### SEC-08.5 — Cross-store cascade safety (locked)
+
+Keep soft deletion link-preserving under 03.3. For permanent deletion,
+derive the full plan from 03.5 relationships and verified placements.
+Default to restrict. Validate declared cascade and setNull effects against
+each tenant scope, permission, business rule, retention rule, legal hold
+and SEC-08.2.1 limit. Offer a read-only explanation for authorized callers.
+Hide inaccessible paths, counts and storage details in plans and errors.
+
+Revalidate at execution and guard against concurrent relationship changes.
+Proceed automatically only if one atomic commit covers all changes and
+events under 05.17.4.7. Otherwise fail before writing with a typed error.
+Never start a workflow implicitly.
+
+For eventual erasure, require an explicit durable workflow. Validate the
+plan before marking the root pending and blocking new dependent links.
+Use Effect to coordinate bounded, idempotent batches on Alchemy-managed
+infrastructure. Recheck authority, scope and holds before each batch.
+Checkpoint progress, audit sensitive actions and surface terminal failures.
+Keep incomplete erasure visible to authorized operators. Finalize only
+after all required steps succeed. Never automatically reverse irreversible
+deletions. Apply SEC-07.4 on replay. Method names remain open.
+
+Verify deleting a company and its contacts succeeds in one transaction.
+Move contacts to an independent store and verify the same request emits
+no events and changes neither store. Interrupt explicit erasure after a
+batch, retry without duplicate effects and revoke access before the next
+batch. Verify new links stay blocked and the company remains pending.
+
+### SEC-09 — Composable operation requirements (locked)
+
+Declare requirements on the operation. Keep one-off requirements inline
+and extract a named capability when several operations share them. Both
+forms use the same declarative checks underneath. Resolve the verified
+actor, account and applicable tenant scope on the server. Evaluate every
+required condition through Effect before execution and again when queued
+work runs. Missing required evidence blocks execution. Keep unavailable
+billing evidence distinct from a free subscription.
+
+For example, a CRM export can require a permission and a feature. The
+feature declares eligible plans and an optional rollout. A free feature
+needs no plan check and a feature without a rollout needs no flag setup.
+The following names are illustrative.
+
+```ts
+const CanExport = capability(Contact.export, Features.exports)
+
+const exportContacts = action({
+  requires: CanExport,
+  run: () => Contact.export(),
+})
+```
+
+Verify that inline `requires: [Contact.export, Features.exports]` yields
+the same result. A flag cannot grant an entitlement, a purchase cannot
+grant permission and a redirect cannot prove payment. Apply SEC-08.4
+capacity limits independently. Disabling a rollout must leave security
+checks in force. Revoke any one requirement after enqueueing and verify
+the worker produces no export.
+
+### SEC-09.1 — Provider verification and webhook authentication (locked)
+
+Enable verification automatically for every registered webhook. Built-in
+batteries and custom integrations share a small core contract. A provider
+adapter supplies verification and an event schema. Developers select the
+integration and declare business behavior. For example, a Shopify order
+handler receives a verified, typed order. Billing uses the same contract
+internally. No separate webhook package is required.
+
+Derive routing from registered integrations. Use Alchemy for stage-scoped
+secret bindings, endpoint infrastructure and supported provider registration.
+Surface outstanding manual registration in `ta verify`. Missing required
+credentials block deployment and stop the affected handler at runtime.
+Keep local fixtures explicitly enabled and isolated from production.
+
+Bound payloads, preserve original request bytes and use provider-native
+verification where available. Apply supported freshness checks or require
+alternative replay safeguards. Validate events with Effect Schema before
+dispatch through Effect. A verified sender alone establishes neither tenant
+identity nor payment authority. Payment handlers cannot opt out. Audit
+rejections and signal suspicious activity under SEC-11 without logging
+secrets or raw sensitive payloads.
+
+Verify a valid delivery reaches the typed handler. Alter the body, remove
+credentials, submit a signed malformed event or use a development fixture
+in production. Each must fail before the handler or any business mutation.
+Rotation and freshness details follow in SEC-09.1.1 and SEC-09.1.2.
+
+### SEC-09.1.1 — Webhook secrets and rotation (locked)
+
+Derive isolated bindings for each application, stage, provider and
+endpoint through Alchemy under SEC-06.3.3.1. Use distinct secrets even
+when stages share a provider account. Never fall back across endpoints
+or stages. Separate runtime verification from rotation authority.
+
+Monitor expiry where available and recommend rotation automatically.
+An authorized operator initiates rotation. Apply existing production
+approval and authentication rules. Coordinate provider changes through
+the adapter, infrastructure through Alchemy and workflow steps through
+Effect. Show redacted status, last verification and outstanding manual
+steps when automation is unavailable. CLI names and unattended scheduling
+remain open.
+
+For planned rotation, automatically allow bounded overlap where supported.
+Confirm the replacement itself verifies a delivery at the deployed endpoint
+before retiring the old key. A successful request signed by both keys is
+insufficient unless the verifier confirms the replacement matched. If
+verification fails, alert the operator and never extend acceptance beyond
+the deadline. Without overlap, follow the provider's cutover procedure.
+
+For compromise, immediately deny the old key across verifiers, invalidate
+cached acceptance and revoke it at the provider. Block affected deliveries
+where safe verification cannot be established, even without a replacement.
+Track incomplete containment under SEC-11. Verify recovery and reconcile
+missed events. Audit both paths without recording keys or signatures.
+
+Test a planned rotation with a stale deployment that accepts only the old
+signature. Verify it cannot report completion. Repeat with a new-key match,
+then reject the retired key. Test emergency revocation on a warm worker
+and reject a staging delivery at the production endpoint.
+
+### SEC-09.1.2 — Webhook freshness and provider safeguards (locked)
+
+Use provider-native defaults automatically. Adapters declare which
+delivery timestamps and event identifiers the signature covers and
+whether retries receive fresh signatures. Enforce bounded age and future
+clock skew for signed delivery timestamps. Never substitute event creation
+time or an unsigned header for authenticated delivery time.
+
+Check durable receipts using authenticated event identities where available.
+Otherwise derive replay safeguards from authenticated content. An unsigned
+delivery ID is supplementary. A payload fingerprint alone proves neither
+freshness nor a distinct business event. SEC-09.3 covers deduplication
+and ordering.
+
+Built-in operations declare their risk. Require elevated verification for
+paid activation, refunds, privilege grants and credential changes. Developers
+declare sensitive custom operations explicitly and may strengthen defaults.
+If freshness evidence is insufficient for elevated work, independently
+confirm the change with the provider before acting. Defer or reject when
+confirmation is unavailable. Block registration when no safe verification
+path exists. Show adapter capabilities and missing safeguards in `ta verify`.
+
+With a controlled clock, reject a captured request outside tolerance and
+an excessively future signature. Admit a freshly signed retry of an older
+event to receipt checks without repeating its effects. For a provider
+without signed delivery time, verify that changing an unsigned header
+cannot authorize a replay or bypass required confirmation.
 
 ### Identity and membership
 
@@ -1647,29 +2683,861 @@ Use a shared product and a second workspace with its own branch.
   cannot deliver. Bandung remains readable until workspace membership is revoked.
 - Reject a child of a child at registration before provisioning any resources.
 
+## Shared approvals
+
+### APPROVAL-01 — Action requirements and reusable policies (locked)
+
+Use the optional `@ta-sdk/approvals` package independently of Billing and
+Admin. Attach review to a named action (05.9) so each operation can declare
+its own requirement. A reusable policy expresses the same requirement
+across actions. Keep the operation and its review rule visible together.
+
+Proposed signatures for a direct requirement and a reusable policy:
+
+```ts
+export const submitLeave = Leave.action(function* () {
+  return { status: 'approved' }
+}).approveBy(leave => leave.employee.manager)
+
+const purchasing = approval({ by: DepartmentHead })
+export const issueOrder = Order.action(function* () {
+  return { status: 'issued' }
+}).requires(purchasing)
+```
+
+Offer `approvable()` as model shorthand for generated actions using the
+same policy. Keep approval history in separate records. Applications need
+no approval columns. Preserve explicit API registration and prevent direct
+writes from bypassing review.
+
+Support `yield* Approval.request(...)` inside advanced Effect workflows.
+Persist the request and continuation through durable execution using
+Alchemy Domain. Resume from the recorded step after restart without
+repeating earlier effects. All forms use the same authorization, audit,
+scope and retry rules. Approval never grants missing operation permissions.
+
+Bind the decision to the exact operation and inputs. Wait before applying
+the protected change. Recheck authority, record revision and business
+conditions before execution. Require fresh review after material changes.
+
+Verify leave stays unapproved and an order stays unissued while pending.
+Restart during review, approve and retry delivery. Expect one change per
+operation. Change the order amount before execution and verify the old
+approval cannot issue it. Repeat with Admin and Billing absent.
+
+### APPROVAL-01.1 — Approval vocabulary and boundaries (locked)
+
+Keep the APPROVAL-01 declarations. Derive a review from the protected
+action and its rule without requiring an application-specific review model.
+The four concepts in `@ta-sdk/approvals` distinguish the consent required
+from the responses received.
+
+- A policy describes when review is needed and whose consent counts.
+- A request identifies one proposed operation, its scope, requester,
+  relevant inputs, record revision and applicable policy revision.
+- A requirement states what consent this particular request needs.
+- A decision records one reviewer's response to the request and the
+  requirement it addresses. Derive the overall outcome from the rules
+  and responses. An individual approval may leave the request pending.
+
+The application owns the business record and action. Reviewers are
+existing identities acting in context. Resolve eligibility through the
+policy and current permissions. The execution layer owns attempts and
+retries. Keep these responsibilities distinct
+without requiring separate tables or developer declarations for each.
+
+Verify a purchase order requiring a department head and Finance. After the
+first approval, show one decision and one outstanding requirement. After
+both approve, show two decisions and a satisfied request.
+Verify the same vocabulary covers leave without a purchasing dependency.
+
+Lifecycle, execution, visibility and reviewer selection remain open.
+
 ## Billing, subscriptions and usage
 
 `@ta-sdk/billing` should let an app answer three questions for a personal account or workspace. What plan is active? What does it allow? Which verified change explains the answer?
+
+### BILL-01 — Billing accounts and billable models (locked)
+
+A billing account represents a commercial relationship between one seller
+and one payer. These roles belong to the relationship. An agency can pay
+a gateway for inference and sell that same service to its own customers
+through separate accounts.
+
+Use the optional billing battery to declare payer eligibility on a model.
+By default the application sells to the verified billable instance, which
+also receives the benefit. Derive the relationship from server context.
+Require an explicit authorized choice when the relationship is ambiguous.
+
+```ts
+import { billable } from '@ta-sdk/billing'
+
+const Workspace = model({ name: text() }).use(billable())
+```
+
+This declaration alone grants no billing authority, records no usage and
+creates no charge. Keep pricing, metering, entitlements and collection
+independent. Use Alchemy Domain internally. The explicit relationship
+API remains open. Use the capability mechanism in 05.9.1.
+
+Verify an ordinary workspace resolves the application as seller and itself
+as payer without additional wiring. In a reseller fixture, verify the
+agency pays upstream and sells downstream. Resolving either account must
+leave the other unchanged and produce no financial effects.
+
+### BILL-02 — Beneficiaries and consumption attribution (locked)
+
+The payer funds consumption. A beneficiary receives a commercial benefit.
+Record who consumed it, which credential they used where applicable, and
+which scope the usage counts toward. Derive these roles automatically
+from verified context only along declared, authorized billing scopes.
+A model relationship alone grants no spending rights. Reject ambiguous
+payer selection before consumption.
+
+Allow explicit sponsorship with optional budgets. Require explicit
+authorization across workspaces. Sponsorship grants only the specified
+commercial benefits and conveys no tenant data access. Recheck before
+new consumption, including queued work. Revocation stops new sponsored
+usage. Preserve the original payer, beneficiary, consumer and attribution
+on historical usage even after membership or sponsorship changes.
+
+A budget caps spending over a period without reserving funds. Quotas
+limit measured units. Enforce the available balance where applicable
+and every relevant spending ceiling together, accounting for concurrent
+requests and outstanding reservations. Child limits may sum to more
+than the parent limit. Reject work if the limits cannot be enforced.
+
+Verify two API keys with room under their individual limits compete for
+the last $5 of Engineering's $70 monthly budget. With sufficient workspace
+funds, at most one $4 request may proceed. Revoke sponsorship and verify
+new work stops, historical usage stays attributed and the sponsor gains
+no access to the beneficiary's records.
+
+### BILL-03 — Products, prices and plans (locked)
+
+Start SaaS catalogs with `plan()`. Derive the product and recurring prices
+from inline terms. Allow product-first catalogs for one-time purchases
+and metered services without requiring a plan or subscription.
+
+Use one composable catalog underneath both styles. A product identifies
+what is sold. A price defines the commercial rate. A meter defines what
+is measured. A plan bundles offers, benefits and limits. Developers can
+extract reusable `product()`, `price()` and `meter()` declarations as
+the catalog grows. Support custom billing intervals and trials as explicit
+terms. Keep allowance resets independent of billing intervals.
+See BILL-03.1 for money. Schedule and trial rules remain open.
+
+Use Alchemy Domain for catalog identity and decisions. Resolve provider
+resources through Alchemy per stage. Verify that extracting inline prices
+from a monthly and yearly plan preserves catalog identity and existing
+subscription terms. Preview any changes before applying them. Verify a
+standalone inference product can price input and output meters separately
+without creating a subscription.
+
+### BILL-03.1 — Money and currency helpers (locked)
+
+Represent money as a typed amount paired with a currency. Provide currency
+helpers and a general constructor for dynamic currencies. Use decimal
+strings for fractional input and explicit integer constructors for minor
+units. For example, `usd('29.99')`, `money('29.99', 'USD')` and
+`usd.minor(2999)` represent the same amount. Minor unit scales depend on
+the currency. Reject mixed-currency arithmetic without explicit conversion.
+
+Preserve exact values through calculation, accumulation and serialization
+across JSON, database adapters and Alchemy Domain events. Round only at
+declared commercial boundaries. Validate provider constraints before
+payment execution. See BILL-03.1.1 for accepted inputs. Rounding, conversion
+and encoding follow separately.
+
+Verify the three USD forms compare equal after a round trip. At USD 3 per
+million tokens, 2,500 tokens cost USD 0.0075. Verify four such requests
+total USD 0.03 before settlement. Reject adding USD to IDR.
+
+### BILL-03.1.1 — Money inputs and Effect arithmetic (locked)
+
+Accept safe integer numbers, bigint integers, plain decimal strings and
+native Effect BigDecimal values in major units. Accept only safe integers
+or bigint in explicit minor-unit constructors. Convert bigint directly
+without passing through a JavaScript number. Use Effect BigDecimal for
+exact decimal operations. Preserve exact rates when division would round.
+A supplied BigDecimal retains the value the caller constructed.
+
+Validate with Effect Schema before decimal conversion. Reject fractional
+or unsafe numbers, non-finite values, empty strings, grouping separators
+and exponent notation. Fail invalid catalog declarations during validation.
+Return typed errors for dynamic input and suggest the decimal string form
+for fractional numbers. Use compile-time checks where possible.
+
+Verify `usd(29)`, `usd(29n)`, `usd('29.00')` and `usd.minor(2900n)`
+agree. Preserve `9007199254740993n` exactly. Reject its rounded number
+conversion, `usd(0.1 + 0.2)` and `usd('')`. Adding `usd('0.1')` to
+`usd('0.2')` must yield exactly `usd('0.3')`.
+
+### BILL-03.1.2 — Exact accumulation and rounding boundaries (locked)
+
+Apply defaults by operation without requiring application configuration.
+Preserve quantities, rates and pricing revisions. Keep exact ratios for
+non-terminating rates. Accumulate usage, accruals and prepaid balances
+without intermediate rounding. For identical linear terms, splitting or
+batching requests must preserve the total. Explicit per-request fees
+follow their declared terms.
+
+Reserve enough to cover maximum exposure. At invoice finalization apply
+the declared invoice policy. At collection validate provider precision
+without silently changing the agreed amount. Base refunds on the original
+settlement. Record rounding adjustments explicitly and keep display
+formatting independent of financial state. Reject unsupported precision
+before financial effects. Keep results deterministic across retries,
+runtimes and storage adapters. See BILL-03.1.2.1 for rounding modes.
+See BILL-03.1.2.2 for remainders. Resource limits remain open.
+
+Verify three requests at USD 1 per three requests accrue exactly USD 1.
+At USD 3 per million tokens, four requests of 2,500 tokens must match
+one request of 10,000 tokens at USD 0.03. Replay one receipt and verify
+the total stays unchanged.
+
+### BILL-03.1.2.1 — Rounding modes and automatic defaults (locked)
+
+Derive rounding from the operation. Use native Effect BigDecimal rounding
+modes and fall back to `half-even` when rounding is required and no more
+specific rule applies. Keep accrual exact. Round a positive reservation
+up only when necessary to cover maximum exposure at the available scale.
+Finalize invoices under the applicable policy and collect the agreed
+payable amount. Reverse the original collected amount for a full refund.
+Allocate partial refunds deterministically within the refundable balance.
+
+Honor mandatory financial and contractual constraints first. Resolve
+applicable commercial terms, product or plan overrides, application policy
+and SDK defaults in that order. Reject incompatible provider constraints
+and overrides that weaken spending safeguards. Expose the effective mode,
+scale and source. Record the applied policy, scale and adjustment for
+deterministic replay even after policy changes.
+
+At two decimal places, verify USD 1.225 becomes 1.22 and 1.235 becomes
+1.24 under the fallback, with symmetric negative results. Change the
+default and verify replay and a full refund use the original evidence.
+
+### BILL-03.1.2.2 — Fractional remainders and carry-forward (locked)
+
+Keep prepaid balances exact. Automatically carry signed remainders across
+eligible metered periods when the commercial terms allow it. Add the prior
+remainder to new usage before finalization. Subtract the finalized amount
+from that sum to get the next remainder. A positive remainder represents
+unbilled usage. A negative remainder favors the customer.
+
+Scope remainders to the billing relationship, currency, recipient and
+compatible terms. Allow explicit settlement policies within those bounds.
+For independent or final settlements, support a recorded rounding adjustment
+instead of carry-forward when permitted. Never silently discard differences
+or both adjust and carry the same amount. Preserve historical evidence.
+
+Commit invoice finalization and the remainder update atomically under one
+stable settlement identity. Retries reuse the recorded result. A finalized
+amount awaiting collection stays separate from fractional remainders.
+See BILL-03.1.2.2.1 for collection minimums. Closure rules remain open.
+
+Under half-even rounding to cents, verify successive USD usage amounts
+of 1.2345, 1.2345 and 1.2310 yield invoices of 1.23, 1.24 and 1.23 with
+remainders of 0.0045, -0.0010 and zero. Retry the second finalization and
+verify no duplicate carry. Check a different payer cannot consume it.
+
+### BILL-03.1.2.2.1 — Minimum thresholds and deferred collection (locked)
+
+Collect on the agreed schedule by default. Automatically enforce applicable
+provider minimums for the payment method and currency. Allow a preferred
+commercial minimum and a maximum delay where terms permit deferral. Derive
+these from the agreement or explicit configuration. No universal amount
+or waiting period applies. Collect prepaid funds at top-up and deduct usage
+from the internal balance.
+
+At an authorized collection opportunity, combine only compatible outstanding
+obligations. A configured deadline runs from the oldest eligible unpaid
+amount. At expiry, waive the preferred minimum only. If the provider still
+cannot collect, surface the unresolved balance and require an authorized
+fallback. Never inflate, silently forgive or duplicate an obligation.
+
+Keep finalized invoices and outstanding amounts separate from fractional
+remainders and payment attempts. Expose the effective constraints, source,
+oldest balance and reason for deferral to authorized callers. Reconcile
+uncertain attempts before resubmitting and preserve the payment identity.
+
+With a USD 1 minimum and no earlier deadline, verify scheduled amounts of
+USD 0.30, 0.45 and 0.40 lead to one USD 1.15 collection. Simulate a timeout
+and verify no duplicate request under a new identity. With a controlled
+clock, verify a deadline below a hard minimum surfaces the unpaid balance.
+
+### BILL-03.1.2.2.1.1 — Early collection and spending thresholds (locked)
+
+Keep scheduled collection as the default. Enable fixed or progressive
+early thresholds only under explicitly authorized commercial terms.
+No SDK amount applies by default. At a crossing, collect the eligible
+outstanding amount within the agreement. Preserve ordinary billing anchors
+and allowance resets. Advance progressive thresholds only on confirmed
+eligible payments. Preserve the applied policy and collection history.
+
+Coordinate scheduled and early triggers automatically. Atomically assign
+each eligible obligation to at most one active collection attempt. Pending
+amounts still count toward exposure. Reconcile uncertain outcomes before
+retrying. Send confirmed failures through payment recovery. Crossing the
+same threshold again cannot create a fresh attempt for unresolved debt.
+
+Verify a USD 30 request takes USD 490 past a USD 500 threshold. Race the
+scheduled and early triggers and verify one USD 520 attempt. Add USD 40
+while pending. Exposure is USD 560 and only USD 40 is unassigned. A timeout
+must neither duplicate collection nor advance a progressive threshold.
+
+### BILL-03.1.2.2.1.2 — Credit limits and outstanding exposure (locked)
+
+Count unpaid obligations, uninvoiced usage and open reservations once
+each, less applicable confirmed credits. Pending collections remain in
+unpaid obligations. Atomically check and reserve maximum exposure before
+new spending. Honor bounded reservations already granted. Recheck queued
+work on execution and long-running work at safe boundaries.
+
+Without explicit grace, restrict affected paid access when its agreed
+coverage ends. Accept `grace: '7 days'` as shorthand for continuing
+eligible existing access for that duration. Support progressive access
+restrictions and explicit, bounded spending allowances. Grace grants no
+extra credit or automatic metered spending. Enforce the lowest remaining
+allowance across grace, credit, budgets and other applicable limits.
+Keep independent permissions and capacity controls in force.
+
+Distinguish confirmed failures from uncertain outcomes. Reconcile unknown
+payments. Retries cannot restart grace. Verify recovery and current
+authorization before restoring paid access. Preserve authorized sign-in,
+security, account recovery and payment remediation. Expiry never deletes
+customer data. See BILL-03.1.2.2.1.2.1 for eligibility.
+
+With USD 560 outstanding including USD 520 pending and USD 100 reserved,
+verify a USD 1,000 limit leaves USD 340. With USD 32 consumed from a USD 50
+grace allowance, only USD 18 remains. Race two USD 12 reservations and
+verify at most one succeeds. Repeat without grace spending authority and
+verify both fail while an authorized user can update the payment method.
+
+### BILL-03.1.2.2.1.2.1 — Grace periods and eligibility (locked)
+
+Grace requires an explicit policy. By default, a previously paid subscription
+qualifies on confirmed renewal failure. First-payment failure, trial expiry,
+voluntary cancellation and exhausted prepaid funds grant no automatic grace.
+Allow declarative eligibility rules and custom Effect policies. Reconcile
+uncertain provider outcomes separately. They cannot establish a failure.
+
+Issue at most one automatic grant per qualifying unpaid obligation through
+an atomic Alchemy Domain decision. Persist the account, subscription,
+obligation, policy revision, reason, start and deadline. For renewals,
+anchor grace to the end of paid coverage. Early attempts cannot shorten
+coverage. Late delivery cannot move the deadline. Retries, payment method
+changes and subscription recreation cannot renew the same grant.
+
+Enforce expiry at execution even if scheduled work is delayed. Require
+explicit authority and a reason for bounded extensions. Audit the actor,
+timestamp and old and new deadlines. Extensions grant no extra spending
+allowance or credit. Expose eligibility evidence to authorized operators.
+
+With a controlled clock, fail a renewal three days before coverage ends.
+Deliver the failure twice after coverage ends. Verify a seven-day policy
+expires seven days after coverage ended, including with the expiry worker
+paused. Reject an unauthorized extension and verify a retry cannot revive
+expired access.
+
+### BILL-03.1.2.2.1.2.2 — Progressive restrictions and recovery (locked)
+
+Duration-only grace preserves eligible existing access until its deadline,
+then restricts affected paid capabilities. Support optional staged profiles
+anchored to the original grace start. Resolve the active stage at execution
+even when a worker is late. Explain the profile, source, deadline and
+denied operation to authorized callers.
+
+Full preserves existing benefits within financial limits. Read-only allows
+authorized reads and blocks ordinary mutations. Restricted retains eligible
+free capabilities. Suspended blocks ordinary business operations. Preserve
+authorized sign-in, security, account recovery and payment remediation
+throughout. Never delete records for payment failure.
+
+Apply profiles through SEC-09 requirements. Built-in and custom profiles
+can only narrow authority. Derive standard operation effects and require
+classification for ambiguous custom actions. Recheck live visibility,
+queued jobs and resumable work at safe boundaries. Reconcile existing
+external obligations. Skip missed external effects by default.
+
+After verified payment and reconciliation, automatically recompute current
+entitlements and permissions. Preserve cancellations, revoked roles and
+independent fraud or security suspensions. Resume only eligible work.
+
+Verify a three-day full stage followed by four read-only days blocks edits
+at day three and restricts paid reads at day seven with workers paused.
+Revoke an admin role during grace. Recover payment and verify eligible
+edits resume without restoring that role or sending missed emails.
+
+### BILL-03.1.2.2.1.2.3 — Payment retries and dunning (locked)
+
+Prefer verified provider-managed recovery where enabled. Support inline
+and reusable dunning policies, including explicit SDK-managed schedules.
+Do not impose a universal retry schedule. Resolve one retry owner per
+payment obligation and one sender per reminder and channel. Block conflicting
+automation when ownership is uncertain. Explain ownership, failure class,
+attempts and the next known action to authorized operators.
+
+Use durable workflows for SDK schedules. Anchor retry offsets to the original
+qualifying failure. Apply SEC-07.3 to technical retries. Reconcile uncertain
+outcomes before any new attempt. Retry confirmed failures only when eligible
+under provider rules and current authority. Stop on prohibited declines and
+request customer action when required. Preserve redacted recovery evidence.
+
+Recheck the obligation, authority and recipient before each applicable
+dispatch. Never disclose billing details to unauthorized members. Stop
+pending recovery after verified payment and reconcile in-flight effects.
+Retries cannot reset grace. Exhaustion never automatically forgives debt.
+
+Verify provider retries and SDK reminders can coexist. Enable overlapping
+senders for the same reminder and verify the conflict blocks dispatch.
+Drop a payment response, then confirm payment before the next reminder.
+Expect no second charge, no stale reminder and an auditable outcome.
+
+### BILL-03.1.2.2.1.2.3.1 — Reminder recipients and channels (locked)
+
+Derive recipients from current billing permissions and the reminder purpose.
+Prefer explicitly designated, verified billing contacts within their scope,
+then eligible billing managers. Fall back to the verified billing account
+owner only with independent authorization. Respect explicit recipient
+restrictions. Workspace ownership alone grants no financial access. External
+contacts may receive approved notices without membership or management rights.
+
+Support reusable recipient, channel and escalation policies. Prefer verified
+provider reminders where enabled. Keep the notification battery optional.
+Use only explicitly bound, approved channels. Never enable paid channels
+implicitly. Resolve current preferences, destination verification, permitted
+content and delivery ownership at dispatch and retry. Keep operational
+restriction notices free of private billing details.
+
+Track each reminder occurrence by application, stage, billing account,
+obligation, recipient and channel. Skip obsolete reminders after recovery.
+Retry only failed deliveries and reconcile uncertain outcomes first. If
+no authorized route exists, surface a redacted issue to authorized operators
+and keep account recovery available.
+
+Verify a successful email and failed push lead to a push-only retry.
+Revoke the recipient before retry and verify no delivery. With no eligible
+contact or manager, test both authorized and unauthorized owner fallback.
+Verify an external invoice contact cannot change the subscription.
+
+### BILL-03.1.2.2.1.2.3.2 — Retry exhaustion and outstanding debt (locked)
+
+Reconcile uncertain outcomes before declaring retries exhausted. Stop
+automatic attempts for that obligation until an authorized recovery
+trigger. Preserve remaining paid coverage and applicable grace. By default,
+suspend affected paid service when both end. Keep payment remediation
+available and block unauthorized new exposure.
+
+Allow declarative recovery stages, escalation and explicit cancellation
+under agreed terms. Apply restrictions to the affected benefits. A failed
+top-up grants no new funds. Preserve independently purchased credits,
+customer records, outstanding obligations and financial history. Evaluate
+credit use under the current agreement and independent access controls.
+
+Track recovery, access, subscription and invoice states independently.
+Cancellation never settles debt. Require separate authorization for
+write-offs and forgiveness. Recompute eligibility on verified resolution.
+See BILL-03.1.2.2.1.2.3.2.1 for future billing during suspension.
+See BILL-03.1.2.2.1.2.3.2.2 for reactivation and the next step for adjustments.
+
+Verify retries exhaust on day five of seven days of grace. Preserve access
+through the agreed deadline, then suspend affected service. Verify the
+unpaid invoice and a separate prepaid balance survive both suspension and
+explicit cancellation. A late payment must not reactivate a canceled plan.
+
+### BILL-03.1.2.2.1.2.3.2.1 — Future billing during suspension (locked)
+
+Pause new recurring charges for affected services from the effective
+suspension time by default. Support inline and reusable policies for
+individual plans and components. Require explicit agreed terms for
+continued contractual billing, ongoing resource charges or a reduced
+retention price. Accrual alone never authorizes automatic collection.
+
+Preserve existing invoices, independently purchased credits and fractional
+balances. Settle eligible prior usage and bounded reservations under the
+applicable historical terms. Use verified consumption time and policy
+revision for late reports. Block new unauthorized usage. Infrastructure
+costs alone cannot authorize charges. Suspension never implicitly deletes
+data or changes provisioned resources.
+
+Reconcile provider schedules with the effective policy. Surface incompatible
+provider behavior and prevent duplicate charges when renewal races with
+suspension. Explain each continuing charge and its authorization.
+
+Verify a USD 99 January invoice survives suspension on January 9. With no
+exception, February and March add zero. With an agreed USD 10 monthly
+retention price for those two months, the balance is USD 119. Deliver
+a pre-suspension usage event twice after suspension and bill it once.
+
+### BILL-03.1.2.2.1.2.3.2.2 — Reactivation and outstanding obligations (locked)
+
+Resolve applicable blocking obligations before reactivation by default.
+Isolate unrelated debt. Support declarative exceptions for authorized
+repayment arrangements and manual review. Derive the recovery path from
+verified payment, current coverage, agreement status and security policy.
+Expose a read-only explanation of outstanding amounts, applicable terms,
+required actions and prospective charges before financial commitment.
+
+Automatically restore eligible service when reconciliation confirms current
+coverage and all other requirements hold. Paying an expired period settles
+that debt only. Require an authorized renewal for new coverage and a new
+agreement after cancellation. Preserve valid agreed pricing and require
+acceptance of changed terms. Never silently bill skipped periods.
+
+Recheck current permissions, suspensions and credential validity. Preserve
+eligible credits, trial history and period usage. Prevent duplicate charges,
+subscriptions and allowances across concurrent attempts and retries.
+
+Verify payment during valid coverage restores eligible access once without
+a new charge. Pay the same January obligation in April after coverage ends.
+Verify no April access or charge until renewal is authorized. Race two
+renewals and verify one subscription and one allowance grant. A security
+suspension must still block access after payment.
+
+### BILL-03.1.2.2.1.2.3.2.3 — Financial adjustments (locked)
+
+Expose explicit operations for refunds, credits, corrections, forgiveness
+and write-offs over a shared typed adjustment domain. Require a reason,
+operation-specific authority and applicable SEC-04 approvals. Support
+reusable policies. Never expose unrestricted balance mutation.
+
+Link adjustments to their original records. Preserve historical prices,
+quantities, revisions and protected audit evidence. Correct mistakes
+through linked entries. Keep write-offs separate from forgiveness and
+refunds separate from debt relief. Reevaluate access under current policy
+without granting new authority.
+
+Automatically validate scope, currency and remaining eligibility. Claim
+the eligible amount atomically with a stable operation identity or reject
+unsafe execution. Reconcile uncertain provider effects before retrying.
+Coordinate external work durably and preserve the original outcome on
+replay. See BILL-03.1.2.2.1.2.3.2.3.1 for adjustment policies.
+
+Verify a USD 100 invoice with USD 60 paid and USD 20 forgiven leaves USD 20
+outstanding. Race two USD 40 refunds against the USD 60 payment. At most
+one may succeed. Replay it without a second refund. Verify a write-off
+alone never records forgiveness or restores suspended access.
+
+### BILL-03.1.2.2.1.2.3.2.3.1 — Adjustment authorization and limits (locked)
+
+Default to inline adjustment policies. Extract the same object into a
+reusable policy without changing behavior. The default syntax looks like this.
+
+```ts
+Billing.layer({
+  adjustments: {
+    refund: { min: usd(1), max: usd(500), approveAbove: usd(100) },
+  },
+})
+```
+
+Apply no arbitrary SDK amount limits. Require positive amounts in the
+original currency. Combine applicable application, product, account,
+actor and provider constraints with the remaining eligible balance.
+Count pending and completed claims once. Enforce cumulative limits across
+split requests. Reject excessive amounts without clipping or conversion.
+Fail closed when required eligibility, policy or authority is unknown.
+
+Allow an explicit full-remainder request to bypass the application partial
+minimum by default unless disabled. Keep every other constraint in force.
+Distinguish approval requirements from hard denials. Approval never raises
+a hard ceiling. Bind sensitive approvals to immutable SEC-04 plans.
+Expose a read-only explanation to authorized callers and revalidate before
+execution. Preserve actor, reason, policy revision and financial evidence.
+
+Verify inline and extracted policies agree. With USD 80 available, reject
+USD 90 even with approval. With only USD 0.50 left under the example policy,
+reject an ordinary partial refund below USD 1. Allow an explicit remainder
+only if the provider and every other applicable rule permit it.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.1 — Adjustment ceilings and allowances (locked)
+
+Use `min` and `max` for individual requests. Use `total` for an absolute
+or percentage ceiling across adjustments against the original financial
+record. Compute percentages exactly from its immutable eligible base.
+Resolve additional scoped limits from verified context. An inline policy can reuse scoped limits.
+
+```ts
+const limits = { actor: { daily: usd(1_000) } }
+const refund = { min: usd(1), max: usd(500), total: percent(50), limits }
+```
+
+Extract reusable declarations without sharing counters across operations
+by default. Count pending and completed claims once in each applicable
+scope. Atomically enforce all ceilings and reject unsafe execution.
+Retain uncertain reservations until reconciled. Explain each applicable
+constraint and the binding limit to authorized callers without mutation.
+
+Verify a USD 800 payment with USD 200 refunded and USD 100 pending leaves
+USD 100 under the 50% ceiling. With USD 920 already committed toward the
+actor limit, only USD 80 remains available. Race two USD 50 requests and
+verify only one succeeds. Splitting across actors cannot bypass the total.
+See BILL-03.1.2.2.1.2.3.2.3.1.1.1 for windows. See the shared pool rules below.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.1.1 — Allowance windows (locked)
+
+Default daily, weekly, monthly and yearly shorthand to calendar windows.
+Support explicit rolling durations measured in elapsed time. Resolve
+per-cycle windows from the applicable commercial agreement and reject
+ambiguous cycle references. Enforce all applicable windows atomically.
+
+Resolve calendar time zones in order from explicit policy, agreement,
+verified allowance owner, application and finally UTC. Ignore client and
+display preferences. Authorize and audit changes. Preserve established
+windows and apply changes prospectively without granting a fresh allowance.
+
+Evaluate boundaries using authoritative time at execution even if reset
+jobs are delayed. Preserve window identity and policy revision. Count a
+pending claim and its completion once per applicable limit, including
+across boundaries. Explain the zone source, binding constraint and next
+release to authorized callers.
+
+Verify a USD 1,000 claim at 23:59 in Jakarta against a USD 1,000 daily
+limit and a USD 1,500 rolling 24-hour limit. At 00:01 the next day, only
+USD 500 is available. Change the device zone and retry with reset workers
+paused. Expect the same result. Verify a calendar day crossing a daylight
+saving transition can differ from 24 elapsed hours.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.1.2 — Shared allowances and rollover (locked)
+
+Reuse `allowance()` policies across included benefits and financial
+operations with independent counters by default. Bind consumers to an
+explicit, scoped `pool()` to share capacity. Atomically enforce the pool
+and each operation's own constraints. Never implicitly transfer capacity
+between tenants, currencies or incompatible units.
+
+Rollover is off by default. Support `rollover: true` and explicit caps and
+expiration for eligible recurring grants and commercial pools. Never roll
+over security or operational authority, credit ceilings or rolling limits.
+Keep purchased balances and signed settlement remainders independent.
+
+Preserve each grant's origin, policy revision and expiry. Exclude pending
+claims from unused capacity. Settle or release against the original grant
+under its original terms. Replenish and roll over once per period even
+when workers retry or run late. Require authorized impact previews when
+agents or operators change policies affecting existing grants.
+
+Verify two operations using the same allowance definition have separate
+counters. Bind both to a USD 1,000 monthly pool. With USD 750 consumed and
+USD 100 reserved, carry USD 150 under an explicit USD 200 rollover cap.
+Retry the transition and verify the pool opens with USD 1,150 exactly once.
+See the pool ownership rules below.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.1.2.1 — Rollover caps and expiry (locked)
+
+Keep rollover off unless enabled. With `rollover: true`, cap the combined
+live rollover balance per counter or scoped pool at one regular grant.
+The new regular grant sits outside the cap. Unused units carried forward
+expire at the end of the next replenishment period. Never renew their age.
+This bounds accumulation without repeating the allowance schedule.
+
+Support inline rules and reusable policies. Inherit omitted settings from
+the bounded default. Accept a fixed cap in the grant's unit and currency
+or a percentage of the regular grant. Require explicit `'unlimited'` to
+remove both cap and expiry. Purchased balances keep their own terms.
+
+```ts
+allowance(100, { rollover: true })
+allowance(100, { rollover: { max: 50 } })
+const premium = rollover({ max: percent(200), expires: '3 months' })
+allowance(100, { rollover: premium })
+allowance(100, { rollover: 'unlimited' })
+```
+
+Verify an annual plan granting 100 monthly with no use. At the third
+monthly grant expect 200 by default when enabled, 150 with the fixed cap,
+and 300 with premium. At month twelve expect 200, 150 and 300 respectively,
+or 1,200 with explicit unlimited rollover. Disabled stays at 100.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.1.2.2 — Consumption order and grant allocation (locked)
+
+Filter grants by verified scope, permitted use, expiry and available balance
+before ranking them. To reduce wasted credits without configuration, spend
+the earliest expiring eligible grant first. Non-expiring grants come last.
+Break ties by oldest grant time, then stable grant ID. Support explicit FIFO
+by grant time and ID. Support inline source priorities and reusable allocation
+policies. Within each priority use earliest expiry unless overridden.
+
+```ts
+pool()
+pool({ consume: 'oldest' })
+const order = ['promotional', 'rollover', 'included', 'purchased'] as const
+pool({ consume: order })
+const customerFirst = allocation({ order, within: 'earliestExpiry' })
+pool({ consume: customerFirst })
+```
+
+Authorized previews explain the split without reserving funds. At execution,
+reserve all slices atomically and enforce applicable usage and security
+limits regardless of funding source. Preserve grant IDs and amounts through
+retries, settlement, refunds and corrections. Release failed reservations
+under original grant terms. Require explicit authorization for overages.
+Insufficient funds alone never authorize an external charge.
+
+Verify a USD 45 request with USD 10 promotional expiring tomorrow, USD 20
+rollover and USD 30 included expiring together later, and USD 100 purchased
+without expiry. With rollover older than included, consume 10, 20 and 15
+respectively and leave USD 115. Replay once and verify identical allocations
+with no second debit. For a fresh text request against the initial balances
+with an image-only promotion, consume 20 rollover and 25 included.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.1.2.3 — Plan changes and unused allowances (locked)
+
+For recurring benefits, apply a verified immediate upgrade by granting
+the increase multiplied by the fraction of the replenishment period left.
+Default downgrades to the next replenishment. This preserves earned benefits
+and avoids a full new grant for a last-minute upgrade. Keep price proration
+explicit and separate. Capacity, permissions and security limits retain
+their own rules.
+
+Resolve individual allowance overrides before plan, application and SDK
+defaults. Support inline rules and reusable policies.
+
+```ts
+const standard = transition({ upgrade: 'prorate', downgrade: 'nextPeriod' })
+allowance(300, { onUpgrade: 'replace', onDowngrade: 'nextPeriod' })
+```
+
+Replacement applies the new full-period amount against recorded usage.
+Deferral changes the allowance at the next replenishment. Preservation
+keeps outstanding grants on original terms without an immediate new grant.
+For immediate reductions retain usage and block excess consumption without
+creating debt. Preserve purchased balances, reservation attribution and
+existing rollover terms. Apply new rollover caps prospectively.
+
+Preview the impact before changing grants. Apply verified changes once at
+their effective time across all callers. Reconcile prior adjustments in
+the period so retries and repeated switching cannot duplicate benefits.
+
+Verify a halfway upgrade from 100 to 300 with 60 consumed. Add 100 to the
+remaining 40. With 50 purchased and 20 rolled over, expect 210 total, or
+310 under replacement. Replay the upgrade and expect no additional grant.
+With 250 used, an immediate reduction to 100 leaves zero included units
+available and creates no debt.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.1.2.4 — Pool identity and ownership (locked)
+
+Default each allowance binding to a balance owned by the verified billing
+account. Reusing a policy keeps counters separate. Explicitly bind operations
+to the same stable pool identity to share capacity. Support independent
+pools keyed by a verified scope such as a branch. Keep accounts isolated
+even when they use identical declarations or local scope IDs.
+
+Resolve the account, beneficiary, actor, credential and applicable scopes
+from trusted Alchemy Domain context under BILL-01 and BILL-02. Reject
+missing or ambiguous required bindings. Membership alone grants no spending
+rights. Require explicit sponsorship for cross-workspace consumption.
+
+Use `limit()` for a ceiling without reserving capacity. Use `budget()` to
+reserve part of the parent balance for a child. Siblings cannot spend that
+capacity without authorized redistribution. Reject over-allocation. Support
+fixed amounts and verified model fields. Require authority for budget edits.
+
+```ts
+const credits = pool({
+  allowance: 10_000,
+  reserve: [budget(Branch, Branch.monthlyBudget)],
+  limits: [limit(User, 500)],
+})
+```
+
+Reserve against eligible grants and all applicable constraints atomically.
+Debit the funded balance once and track consumption at each scope. This
+lets teams share funds while guaranteeing explicitly reserved capacity.
+
+Verify a 10,000 pool with 5,000, 3,000 and 2,000 reserved for three branches.
+Spend 100 in the first branch. Expect 9,900 total, 4,900 in that branch
+and 400 left for the user. Reject a sibling claim against that reservation.
+Repeat with ceilings alone and verify no capacity is earmarked. Replay a
+claim and verify no second debit.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.2 — Approval thresholds and separation of duties (locked)
+
+Use `approveAbove` for one independent authorized reviewer. Supply no SDK
+monetary threshold. Support a scoped role, progressive tiers and reusable
+policies through SEC-04. Keep the same checks across all entry points.
+
+```ts
+const simple = { approveAbove: usd(100) }
+const scoped = { approval: { above: usd(100), by: Supervisor } }
+const financialApproval = approval([
+  { above: usd(100), by: Supervisor },
+  { above: usd(300), by: [Supervisor, Finance] },
+])
+const refund = { max: usd(500), approval: financialApproval }
+```
+
+Evaluate strict thresholds atomically against the proposed amount plus
+pending and completed claims on the original record. Count each claim once
+across actors and retries so splitting cannot bypass review. Apply the
+highest crossed tier and retain all independent authorization requirements.
+Approval cannot override a hard denial.
+
+Require a distinct authorized person per required slot in the proper scope.
+Exclude the requester and their delegates. Resolve credentials to underlying
+identities. A second role or agent cannot supply another vote. Block when
+reviewers are unavailable. Bind decisions to the immutable plan, revalidate
+authority and expiry before execution and require fresh approval on material
+changes. Deduplicate votes and audit outcomes. Authorized previews explain
+the requirements without reserving funds.
+
+Verify the example on separate eligible payments. USD 100 triggers no tier,
+USD 150 requires a supervisor, USD 350 requires two distinct reviewers and
+USD 501 is denied. Race two USD 60 requests on one payment. At most one
+can proceed without tier approval. Replay and verify no duplicate claim.
+
+### BILL-03.1.2.2.1.2.3.2.3.1.2.1 — Refund approval scope (locked)
+
+Derive approval ownership from the verified operation. For refunds, resolve
+the seller from the original payment's BILL-01 relationship automatically.
+Use the recorded transaction scope and current refund approval permissions
+so the same rule works across sellers without repeated organization mapping.
+
+`approveAbove` requires no role or scope configuration. Support an explicit
+reviewer role, owner or scope such as a branch or central workspace within
+the authorized relationship. Validate overrides against trusted records.
+No override grants authority or bypasses tenant isolation or SEC-04.
+
+Never infer authority from owning the app or opening a workspace. Block
+ambiguous ownership or missing reviewers without falling back to the
+platform, developer or a parent organization. Explain the selected scope
+and rule source in authorized previews.
+
+Verify the same Finance rule on two payments. The CRM team's eligible
+reviewers handle its subscription refund. The dealer's eligible reviewers
+handle its customer's deposit refund. Switch the active workspace and
+verify no reviewer gains access. Remove the dealer's last eligible reviewer
+and verify that the request stays blocked without reaching the CRM team.
+
+Decide customer policy overrides and inbox delivery separately.
 
 ### What the app declares
 
 `ta add billing` previews an editable catalog, a subscription model, billing permissions, migrations, provider bindings and test fixtures. Reuse existing account and membership records. The app chooses who pays, who can manage billing and which actions consume capacity. Adding billing to an existing app requires an explicit mapping for existing customers and usage.
 
-This proposed catalog illustrates an app's choices. The amounts are in minor currency units. The starter supplies no prices.
+This proposed catalog uses an explicit USD helper. The starter supplies no prices.
 
 ```ts
 // billing.ts
-import { plan } from '@ta-sdk/billing'
+import { plan, usd } from '@ta-sdk/billing'
 
 export const free = plan({ limits: { seats: 2 } })
 export const pro = plan({
-  monthly: { amount: 2900, currency: 'usd' },
+  monthly: usd('29.00'),
   limits: { seats: 10 },
   features: ['exports'],
 })
 ```
 
 Resolve stable plan keys to stage-specific products and prices on the server. Alchemy declares the catalog resources, webhook endpoint and secret bindings. A catalog edit must show its impact on existing subscriptions before any provider change. Keep provider IDs, credentials and raw receipts out of public model results.
+
+Authorized agents must be able to create and update billing plans under
+the same catalog rules as human operators. Resolve the actor, executor and
+stage, preview subscription impact and apply SEC-04 approval requirements.
+Return machine-readable outcomes. Verify a retried create produces one plan,
+a stale edit fails without mutation and a permitted update preserves its
+stable key. Decide the interface under BILL-03.4.
 
 ### From checkout to access
 
@@ -1714,6 +3582,19 @@ The [capability backlog](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a
 ## Admin is included by default
 
 The default app template includes `@ta-sdk/admin` as a shared operator console. Headless apps can omit it. **Local Admin starts by default. Shared and production routes stay unmounted until the app explicitly enables them and configures operator access.** Local access requires an authenticated session on loopback. Workspace ownership alone never grants operator privileges.
+
+**Automatic battery panels (locked).** Include Admin by default and allow
+removal. When Admin is present, generate editable registrations for each
+installed battery's panels in either installation order. For example,
+adding Billing later registers its panels. Auth contributes users, sessions
+and API keys. Tenancy contributes workspaces, memberships, invitations
+and configured branches. Reuse the shared Users page. Installing either
+battery alone leaves headless apps headless. Never create an operator,
+grant access or enable deployed routes as a side effect.
+
+Test both install orders and repeated generation. Expect one registration
+per panel, preserved customizations and no runtime dependency on Admin
+after removal. Apply SEC-06.5 to every panel operation.
 
 - The generator registers battery panels in editable app code. Removing a battery removes its contribution. Apps can omit Admin entirely, extend it or replace any panel.
 - Admin owns navigation, search, stage and tenant selection, permissions, confirmations and audit display. Batteries own their queries, commands and panel content.

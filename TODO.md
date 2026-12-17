@@ -12,6 +12,16 @@ contracts. The implementation plan at the end tracks delivery separately.
 
 - [x] Design APIs around convention over configuration for Alchemy
 
+- [x] DECL-01 Object-first operation declarations
+  - [x] DECL-02 Static and pure `set`, native Effect and generator `run`
+  - [~] DECL-03 Check input and output inference, diagnostics and named references
+    - [x] DECL-03.1 Direct mapping, model field lists and explicit input schemas
+    - [x] DECL-03.2 Output declarations and result inference
+    - [x] DECL-03.3 Named operation references
+    - [ ] DECL-03.4 Type errors and diagnostics
+  - [ ] DECL-04 Reconcile 05.9–05.15 and APPROVAL-01 examples, then check jobs
+    and workflows against the convention before resuming APPROVAL-01.2
+
 - [x] Route all infrastructure operations through Alchemy, including runtime provisioning
   - [ ] Verify missing bindings fail before any provider change
 
@@ -21,7 +31,7 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [x] Package-based architecture
   - [x] optional() helper
   - [ ] API registration
-  - [ ] Typed operation references
+  - [x] Typed operation references (DECL-03.3)
   - [ ] Public and internal operations
   - [ ] Authorization contracts
   - [ ] Error conventions
@@ -70,10 +80,12 @@ contracts. The implementation plan at the end tracks delivery separately.
     - [x] Bulk failures
     - [x] Bulk results
     - [x] Idempotency
-    - [x] Standalone model actions
+    - [x] 05.9 Named model actions called as instance methods
+    - [x] 05.9.1 Inline actions, extracted definitions, maps and capabilities
+    - [ ] 05.9.2 Checked capability composition and conflict diagnostics
     - [x] Custom action inputs
     - [x] 05.11 Updated record by default or a custom action reply
-    - [x] 05.12 Custom reply schemas with `output()`
+    - [x] 05.12 Custom reply schemas with `output`
     - [x] 05.13 Standalone custom queries
     - [x] 05.14 Atomic decisions with explicit `Model.ref` participants
     - [x] 05.15 Automatic model events and explicit business events
@@ -146,13 +158,13 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] OAuth
   - [ ] Magic links
   - [ ] Passkeys
-  - [ ] Multi-factor authentication
+  - [~] Multi-factor authentication (SEC-06.7 policy locked, recovery open)
   - [~] Session management (SEC-06.2)
   - [ ] Email verification
   - [ ] Password recovery
   - [ ] Account linking
-  - [ ] API keys
-  - [ ] Service identities
+  - [x] ApiKey resource with explicit ownership (SEC-06.4)
+  - [~] Service identities (SEC-06.1, SEC-06.4)
   - [x] Unified user and service actor through Effect (SEC-06.1)
 
 - [~] `@ta-sdk/tenancy`
@@ -185,11 +197,65 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Permission inspection
   - [ ] Custom authorization services
 
+- [~] `@ta-sdk/approvals`
+  - [x] APPROVAL-01 Action requirements and reusable policies, model
+    shorthand and durable Effect requests
+  - [x] APPROVAL-01.1 Approval vocabulary and domain boundaries
+  - [ ] APPROVAL-01.2 Business records and review lifecycles
+  - [ ] APPROVAL-01.3 Approval outcomes, execution and retries
+  - [ ] APPROVAL-01.4 Shared safeguards and reviewer visibility
+  - [ ] APPROVAL-02 Resolve a specific manager and scoped role reviewers
+  - [ ] APPROVAL-03 Decide review order, rejection, changes and resubmission
+  - [ ] APPROVAL-04 Shared inbox, custom interfaces and optional Admin integration
+
 ## 03. Commercial capabilities
 
 - [~] `@ta-sdk/billing`
   - [~] Billing accounts
+    - [x] BILL-01 Seller and payer relationship with billable model defaults
+    - [x] BILL-02 Beneficiaries and consumption attribution
+  - [~] Financial adjustments
+    - [x] BILL-03.1.2.2.1.2.3.2.3.1 Authorization, approval and amount limits
+      - [x] BILL-03.1.2.2.1.2.3.2.3.1.1 Absolute, percentage and cumulative limits
+        - [x] BILL-03.1.2.2.1.2.3.2.3.1.1.1 Calendar, rolling and billing-cycle windows
+        - [x] BILL-03.1.2.2.1.2.3.2.3.1.1.2 Shared allowances and rollover
+          - [x] BILL-03.1.2.2.1.2.3.2.3.1.1.2.1 Rollover caps, expiry and defaults
+          - [x] BILL-03.1.2.2.1.2.3.2.3.1.1.2.2 Consumption order and grant allocation
+          - [x] BILL-03.1.2.2.1.2.3.2.3.1.1.2.3 Plan changes and unused allowances
+          - [x] BILL-03.1.2.2.1.2.3.2.3.1.1.2.4 Pool identity and ownership
+      - [x] BILL-03.1.2.2.1.2.3.2.3.1.2 Approval thresholds and separation of duties
+        - [x] BILL-03.1.2.2.1.2.3.2.3.1.2.1 Which organization supplies reviewers?
+        - [ ] BILL-03.1.2.2.1.2.3.2.3.1.2.2 SDK safeguards, app defaults and customer overrides (deferred)
+        - [ ] BILL-03.1.2.2.1.2.3.2.3.1.2.3 Refund inbox integration (see APPROVAL-04)
+    - [ ] BILL-03.1.2.2.1.2.3.2.3.2 Credit, refund and correction allocation
   - [~] Plans and pricing
+    - [x] BILL-03 Products, prices and plans
+      - [x] BILL-03.1 Typed money, currency helpers and explicit minor units
+        - [x] BILL-03.1.1 Numeric input, decimal strings and Effect arithmetic
+        - [x] BILL-03.1.2 Exact accumulation and automatic rounding boundaries
+          - [x] BILL-03.1.2.1 Rounding modes and automatic defaults
+          - [x] BILL-03.1.2.2 Fractional remainders and carry-forward
+            - [x] BILL-03.1.2.2.1 Minimum thresholds and deferred collection
+              - [x] BILL-03.1.2.2.1.1 Early collection and spending thresholds
+              - [x] BILL-03.1.2.2.1.2 Credit limits and outstanding exposure
+                - [x] BILL-03.1.2.2.1.2.1 Grace periods and eligibility
+                - [x] BILL-03.1.2.2.1.2.2 Progressive restrictions and recovery
+                - [x] BILL-03.1.2.2.1.2.3 Payment retries and dunning
+                  - [x] BILL-03.1.2.2.1.2.3.1 Reminder recipients, channels and defaults
+                  - [x] BILL-03.1.2.2.1.2.3.2 Retry exhaustion and outstanding debt
+                    - [x] BILL-03.1.2.2.1.2.3.2.1 Future billing during suspension
+                    - [x] BILL-03.1.2.2.1.2.3.2.2 Reactivation and outstanding obligations
+                    - [x] BILL-03.1.2.2.1.2.3.2.3 Write-offs, forgiveness and adjustments
+            - [ ] BILL-03.1.2.2.2 Account closure and final settlement
+          - [ ] BILL-03.1.2.3 Precision limits and arithmetic resource safeguards
+        - [ ] BILL-03.1.3 Currency selection, exchange rates and conversion
+        - [ ] BILL-03.1.4 Storage, serialization and provider interoperability
+      - [ ] BILL-03.2 Custom intervals, billing anchors and calendar rules
+      - [ ] BILL-03.3 Trial eligibility, conversion and expiration
+      - [ ] BILL-03.4 Static and database-backed catalogs
+        - [ ] Specify agent plan creation and updates, previews and conflict handling
+      - [ ] BILL-03.5 Price versioning and grandfathering
+      - [ ] BILL-03.6 Tiered, volume and negotiated pricing
   - [~] Subscriptions
   - [~] Checkout
   - [~] Customer portal
@@ -247,7 +313,7 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Checkpoints
   - [ ] Durable timers
   - [ ] External signals
-  - [ ] Human approval steps
+  - [ ] Human approval steps (see APPROVAL-01)
   - [ ] Compensation
   - [ ] Workflow recovery
   - [ ] Workflow versioning
@@ -303,7 +369,8 @@ contracts. The implementation plan at the end tracks delivery separately.
 
 ## 06. Data and content
 
-- [?] `@ta-sdk/storage`
+- [~] `@ta-sdk/files`
+  - [x] One battery with root and transfer entry points (SEC-08.2.2.1)
   - [ ] File uploads
   - [ ] Signed URLs
   - [ ] Model attachments
@@ -315,6 +382,16 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Cloudflare R2 adapter
   - [ ] S3-compatible adapter
   - [ ] Local filesystem adapter
+  - [x] Optional battery with shared import execution (SEC-08.2.2)
+  - [ ] CSV imports
+  - [ ] Spreadsheet imports
+  - [ ] Field mapping
+  - [ ] Schema validation
+  - [ ] Duplicate detection
+  - [ ] Background processing
+  - [ ] Progress reporting
+  - [ ] Failure reports
+  - [ ] Data exports
 
 - [?] `@ta-sdk/search`
   - [ ] Searchable models
@@ -335,17 +412,6 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Request memoization
   - [ ] Distributed caching
   - [ ] Native Effect Cache interoperability
-
-- [?] `@ta-sdk/imports`
-  - [ ] CSV imports
-  - [ ] Spreadsheet imports
-  - [ ] Field mapping
-  - [ ] Schema validation
-  - [ ] Duplicate detection
-  - [ ] Background processing
-  - [ ] Progress reporting
-  - [ ] Failure reports
-  - [ ] Data exports
 
 ## 07. Product capabilities
 
@@ -446,12 +512,53 @@ before implementing the affected contracts.
     - [x] SEC-06.3.1 Provider-owned credentials, SDK events and provider feeds
     - [x] SEC-06.3.2 Application, stage and tenant selection with temporary scopes
     - [x] SEC-06.3.3 Authorize CLI operations without managing coding agents
-    - [ ] Choose Cloudflare secret binding defaults and runtime API
-    - [ ] SEC-06.3.4 Local development authentication
-  - [ ] SEC-06.4 Service identities and API keys
-  - [ ] SEC-06.5 Admin access and privilege elevation
-  - [ ] SEC-06.6 Browser origins, host validation and CSRF
-  - [ ] SEC-06.7 MFA and sensitive operation reauthentication
+    - [x] SEC-06.3.3.1 Native Alchemy providers and Cloudflare secret bindings
+    - [x] SEC-06.3.4 Real app auth by default with a local test switcher
+  - [x] SEC-06.4 Service actors and user or workspace-owned API keys
+  - [x] SEC-06.5 Scoped operator access and temporary elevation
+  - [x] SEC-06.6 Browser origins, host validation and CSRF
+  - [x] SEC-06.7 MFA and sensitive operation reauthentication
+    - [ ] Define secure MFA recovery procedures
+- [~] SEC-07 Events, retries and compensation
+  - [x] SEC-07.1 Event fields and disclosure to consumers
+  - [x] SEC-07.2 Safe errors, receipts and retention defaults
+    - [x] SEC-07.2.1 Error declaration and public disclosure
+    - [x] SEC-07.2.2 Receipt contents and storage
+    - [x] SEC-07.2.3 Balanced retention by default, overrides and retry safety
+      - [ ] Decide where applications and batteries configure retention
+    - [x] SEC-07.2.4 Sensitive data redaction and incident diagnostics
+  - [x] SEC-07.3 Retry authorization and duplicate external effects
+    - [ ] Decide retry counts, backoff, jitter and exhaustion behavior
+  - [x] SEC-07.4 Compensation authority and erased data during replay
+    - [ ] Verify Alchemy Domain replay support and choose erasure storage
+- [x] SEC-08 Relationships, queries, subscriptions and capacity limits
+  - [x] SEC-08.1 Automatic query limits, budgets and profile overrides
+    - [x] SEC-08.1.1 Balanced query defaults and context-aware limits
+    - [x] SEC-08.1.2 Relationship pagination and completeness
+  - [x] SEC-08.2 Profile-based bulk limits, automatic batching and durable imports
+    - [x] SEC-08.2.1 Context-aware write limits, model restrictions and cascades
+    - [x] SEC-08.2.2 Optional import battery with Import.into as default
+      - [x] SEC-08.2.2.1 One optional `@ta-sdk/files` battery
+  - [x] SEC-08.3 Automatic watch sharing, hierarchical limits and workload budgets
+    - [x] SEC-08.3.1 Balanced subscription capacity, weighted work and runtime protection
+  - [x] SEC-08.4 Automatic hierarchical limits and fair tenant scheduling
+    - [x] SEC-08.4.1 Contextual capacity ownership and global abuse safeguards
+    - [x] SEC-08.4.2 Equal weights by default, workload priorities and bounded bursts
+    - [x] SEC-08.4.3 Capacity configuration and billing boundaries
+  - [x] SEC-08.5 Cross-store cascade safety
+- [~] SEC-09 Billing, integration verification, replay and flag isolation
+  - [x] Composable capabilities over declarative operation requirements
+  - [x] SEC-09.1 Provider verification and webhook authentication
+    - [x] SEC-09.1.1 Secret management, rotation and stage isolation
+    - [x] SEC-09.1.2 Verification freshness and provider-specific safeguards
+  - [ ] SEC-09.2 Account mapping and tenant isolation
+  - [ ] SEC-09.3 Replay protection, deduplication and event ordering
+  - [ ] SEC-09.4 Subscription lifecycle and entitlement changes
+  - [ ] SEC-09.5 Usage metering and duplicate charge prevention
+  - [ ] SEC-09.6 Feature flag isolation and overrides
+  - [ ] SEC-09.7 Third-party integrations and outbound delivery
+  - [ ] SEC-09.8 Reconciliation, provider outages and recovery
+- [ ] SEC-10 Generators, batteries, testing and native API boundaries
 - [~] SEC-11 Incident response
   - [x] Require built-in incident handling across security-sensitive features
   - [ ] SEC-11.1 SDK and provider signals, coverage gaps and confirmation thresholds
@@ -468,6 +575,7 @@ before implementing the affected contracts.
   - [ ] Consistent recovery of shards and their placement directory
 
 - [~] `@ta-sdk/admin`
+  - [x] Include optional Admin by default and register installed battery panels
   - [~] Local administration
   - [~] Resource registration
   - [ ] Generated model CRUD
@@ -624,7 +732,7 @@ later capabilities as application requirements emerge.
   - [ ] `@ta-sdk/billing`
   - [ ] `@ta-sdk/admin`
 - [ ] Phase 3 — Application capabilities
-  - [ ] `@ta-sdk/storage`
+  - [ ] `@ta-sdk/files`
   - [ ] `@ta-sdk/notifications`
   - [ ] `@ta-sdk/flags`
   - [ ] `@ta-sdk/analytics`
