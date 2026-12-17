@@ -10,6 +10,11 @@ contracts. The implementation plan at the end tracks delivery separately.
 
 ## 01. Foundation
 
+- [x] Design APIs around convention over configuration for Alchemy
+
+- [x] Route all infrastructure operations through Alchemy, including runtime provisioning
+  - [ ] Verify missing bindings fail before any provider change
+
 - [~] `@ta-sdk/core`
   - [x] Effect-native application composition
   - [x] Alchemy Domain execution foundation
@@ -71,18 +76,45 @@ contracts. The implementation plan at the end tracks delivery separately.
     - [x] 05.12 Custom reply schemas with `output()`
     - [x] 05.13 Standalone custom queries
     - [x] 05.14 Atomic decisions with explicit `Model.ref` participants
-    - [ ] 05.15 Domain events
-    - [ ] Live queries
+    - [x] 05.15 Automatic model events and explicit business events
+    - [x] 05.15.1 Declare with `Model.event()` and emit on `.change()`
+    - [x] 05.16 Explicit record and collection subscriptions with `.watch()`
+    - [x] 05.16.1 Infer live query sources and supplement with `.dependsOn()`
+    - [x] 05.16.2 Adaptive refresh with authorized snapshot recovery
+    - [x] 05.16.3 Incremental delivery with snapshots through `.watch()`
+    - [x] 05.16.4 Emit `null` for missing records and keep watching while authorized
+    - [x] 05.16.5 Use native Effect Stream scopes for subscription cleanup
+    - [x] 05.16.6 Keep only the latest authorized snapshot for slow consumers
   - [ ] Database adapters
     - [x] Drizzle as SQL foundation
+    - [x] 05.17 Select the database through a native Effect Layer in the Alchemy stack
+    - [x] 05.17.1 Infer database capabilities and validate runtime support before writes
+    - [x] 05.17.2 Export built-in adapters from dedicated `@ta-sdk/db` subpaths
+    - [x] 05.17.3 Default to a compatible driver and allow a supported custom client
+    - [x] 05.17.4 Unify database placement through Effect
+      - [x] 05.17.4.1 Associate models by TypeScript namespace or explicit list
+      - [x] 05.17.4.2 Compose named databases with direct, sharded or isolated placement
+      - [x] 05.17.4.3 Automatic allocation with persistent placement and optional Alchemy region metadata
+        - [x] 05.17.4.3.1 Default to the eligible shard with the fewest workspaces
+        - [x] 05.17.4.3.2 Apply typed per-shard maximums to new placements
+        - [ ] Verify regional metadata per provider and test missing or conflicting evidence
+      - [x] 05.17.4.4 Preprovision by default, opt into shard expansion or workspace isolation
+        - [ ] Verify provider support, resource limits, retry safety and SQLite file isolation
+      - [x] 05.17.4.5 Adapter-managed pooling and Effect scopes for SDK-owned resources
+      - [x] 05.17.4.6 Resolve relationships automatically across databases with optional overrides
+      - [x] 05.17.4.7 Verify atomic commits across targets or require an explicit workflow
+      - [x] 05.17.4.8 Adaptive tenant migration and advisory-only rebalancing
+        - [ ] Rehearse interrupted moves, stale writes and recovery after cutover
     - [ ] Cloudflare D1
     - [ ] PostgreSQL
+      - [ ] Evaluate Kyber against the same watch tests as the fallback
     - [ ] SQLite
     - [ ] Adapter compatibility
-  - [ ] Database lifecycle
-    - [ ] Schema generation
-    - [ ] Migration generation
-    - [ ] Migration safety
+  - [~] Database lifecycle
+    - [x] 05.18.1 Automatically derive inspectable Drizzle schemas per dialect
+    - [x] 05.18.2 Local sync, inspectable drafts and explicit migration generation
+      - [ ] Verify Drizzle Kit baselines, clean replay and Alchemy deployment isolation
+    - [x] 05.18.3 Risk classification, explicit intent and optional phased migrations
     - [ ] Data backfills
     - [ ] Seeding
     - [ ] Database portability
@@ -115,13 +147,13 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Magic links
   - [ ] Passkeys
   - [ ] Multi-factor authentication
-  - [ ] Session management
+  - [~] Session management (SEC-06.2)
   - [ ] Email verification
   - [ ] Password recovery
   - [ ] Account linking
   - [ ] API keys
   - [ ] Service identities
-  - [ ] CurrentUser Effect service
+  - [x] Unified user and service actor through Effect (SEC-06.1)
 
 - [~] `@ta-sdk/tenancy`
   - [x] Workspace ownership
@@ -392,6 +424,49 @@ contracts. The implementation plan at the end tracks delivery separately.
 
 ## 09. Operations and security
 
+Review the [security findings and proposed checks](SECURITY-REVIEW.md)
+before implementing the affected contracts.
+
+- [x] Require a security pass for every SDK design decision
+- [x] SEC-01 Require explicit model placement with multiple logical databases
+- [x] SEC-02 Derive query access from read grants and authorize derived results separately
+- [x] SEC-03 Isolate connection reuse by privilege and verify cleanup
+- [x] SEC-04 Immutable execution plans, risk-based authorization and stricter app policies
+- [x] SEC-05 Recheck authority, validate revisions, react to revocation and bound leases
+  - [ ] Decide typed stream behavior after partial field loss and offline cache policy
+- [~] SEC-06 Secure browser, CLI and service access to operator actions
+  - [x] SEC-06.1 Unified identity and explicit delegation
+  - [x] SEC-06.2 Better Auth profiles with context-aware session restrictions
+    - [x] SEC-06.2.1 Balanced session timeouts by default, strict and extended profiles
+    - [x] SEC-06.2.2 Identity database by default, optional dedicated store, cookie data cache off
+    - [x] SEC-06.2.3 Session management with optional account-wide concurrency limits
+      - [ ] Decide admission behavior at a configured limit
+    - [x] SEC-06.2.4 Context-aware logout and revocation with stricter policy overrides
+  - [x] SEC-06.3 On-demand CLI authentication by resource authority
+    - [x] SEC-06.3.1 Provider-owned credentials, SDK events and provider feeds
+    - [x] SEC-06.3.2 Application, stage and tenant selection with temporary scopes
+    - [x] SEC-06.3.3 Authorize CLI operations without managing coding agents
+    - [ ] Choose Cloudflare secret binding defaults and runtime API
+    - [ ] SEC-06.3.4 Local development authentication
+  - [ ] SEC-06.4 Service identities and API keys
+  - [ ] SEC-06.5 Admin access and privilege elevation
+  - [ ] SEC-06.6 Browser origins, host validation and CSRF
+  - [ ] SEC-06.7 MFA and sensitive operation reauthentication
+- [~] SEC-11 Incident response
+  - [x] Require built-in incident handling across security-sensitive features
+  - [ ] SEC-11.1 SDK and provider signals, coverage gaps and confirmation thresholds
+  - [ ] SEC-11.2 Containment scope, approvals and partial failures
+  - [ ] SEC-11.3 Evidence access, integrity, redaction and retention
+  - [ ] SEC-11.4 Alert routing, deduplication and escalation
+  - [ ] SEC-11.5 Recovery checks and incident drills
+
+- [~] `@ta-sdk/backup`
+  - [x] Optional backup and recovery independent of stage creation
+  - [ ] Provider recovery capabilities and independent exports
+  - [ ] Scheduling, retention and restore verification
+  - [ ] Cross-stage authorization and data sanitization
+  - [ ] Consistent recovery of shards and their placement directory
+
 - [~] `@ta-sdk/admin`
   - [~] Local administration
   - [~] Resource registration
@@ -479,6 +554,10 @@ contracts. The implementation plan at the end tracks delivery separately.
 
 ## 11. Developer experience and infrastructure
 
+- [~] Environments
+  - [x] Use native Alchemy stages and stage-specific Effect Layers
+  - [ ] Verify isolation of bindings, placements, jobs and external effects
+
 - [~] `@ta-sdk/cli`
   - [ ] `ta new`
   - [ ] `ta add`
@@ -507,10 +586,10 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Environment management
 
 - [?] `@ta-sdk/codegen`
-  - [ ] Drizzle schema generation
+  - [ ] Decide whether this package owns the generator specified in 05.18.1
   - [ ] Typed client generation
   - [ ] Relationship type generation
-  - [ ] Migration generation
+  - [ ] Decide whether this package owns migration generation under 05.18.2
   - [ ] OpenAPI generation
   - [ ] Documentation generation
   - [ ] Editor integration
