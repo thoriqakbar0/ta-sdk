@@ -35,6 +35,28 @@ Cover loading, empty, failure and permission states in editable starter componen
 
 ## Architecture
 
+### API decision criteria
+
+Compare alternatives against the same ten criteria, in order of discussion.
+Use the same example and failure case for each alternative.
+
+1. Correctness
+2. Native compatibility
+3. Readability
+4. Minimalism
+5. Type safety
+6. Composability
+7. Performance
+8. Extensibility
+9. Agent experience
+10. Convention over configuration
+
+For criterion 10, show what the SDK derives from existing declarations,
+what the developer must decide and how to inspect or override a default.
+For example, a typed inventory reference can identify a transfer participant.
+The developer still specifies the quantity and the business rule for a
+shortfall. Reject ambiguous input before writing.
+
 ### Agent experience
 
 Evaluate each API from a coding agent's perspective. Starting with a call site
@@ -436,7 +458,99 @@ Verify both forms with a deal worth 1,000. Calling
 `yield* discountDeal(deal, { percentage: 10 })` should set the amount to 900.
 A percentage of 101 must fail validation without changing the record or revision.
 
-**05.11 — Open.** What should the caller receive when an action succeeds?
+**05.11 — Action results (locked).** Return a patch from the handler for the
+common case. The caller receives the updated record projected through the
+authorized output schema, including its new revision. Use `reply(changes, result)`
+when callers need a specific business result. Apply only the changes to the
+record and return only the validated result to the caller.
+
+```ts
+// Inside discountDeal, after calculating the new amount
+return reply({ amount }, { saved: deal.amount - amount, finalAmount: amount })
+```
+
+Use the native Domain reply for the committed outcome. Neither form may expose
+private fields. For a discount from 1,000 to 900, verify the custom reply reports
+100 saved and 900 final. Change the amount again and retry the original request.
+Recheck access and replay the original reply without applying a second discount.
+
+**05.12 — Custom reply schemas (locked).** Place `output(schema)` immediately
+before the handler. The marker distinguishes a reply schema from input even
+when the action takes no extra arguments. Accept a field map or native Effect
+Schema. Infer the caller's result and check the handler's reply against it.
+
+```ts
+Deal.action(handler)
+Deal.action(input, handler)
+Deal.action(input, output({ saved: integer, finalAmount: integer }), handler)
+Deal.action(output(DiscountResult), handler)
+```
+
+Without `output()`, keep the authorized record default. For the discount
+example, verify that both schema forms infer the same result. Reject a reply
+missing `saved` at type checking and validate untyped replies at runtime.
+Keep private fields out of the public reply.
+
+**05.13 — Custom queries (locked).** Export a standalone `query()` from an
+application file when a read needs a reusable Alchemy Domain query contract.
+A dashboard can span several models without belonging to any one of them.
+Use ordinary Effect functions for internal logic that needs no such contract.
+
+```ts
+import { query } from '@ta-sdk/core'
+import { Effect } from 'effect'
+import { Contact } from '~/models/contact'
+import { Deal } from '~/models/deal'
+
+export const salesDashboard = query(function* () {
+  return yield* Effect.all({
+    contacts: Contact.count(),
+    openDeals: Deal.where({ stage: 'open' }).count(),
+  })
+})
+```
+
+Use `query(handler)` or `query(input, handler)`. Either form accepts an
+optional `output(schema)` immediately before the generator. Follow 05.10 and
+05.12 for validation and inference. A query reads data without mutating it.
+Enforce access on the query and scope each underlying read independently.
+Exporting a query leaves it server-only until explicitly registered.
+
+Verify that adding an open deal in Bandung leaves the Jakarta dashboard
+unchanged. Deny the query after revoking its grant, even if the caller still
+has access to each individual model.
+
+**05.14 — Atomic multi-record writes (locked).** Declare participants with
+`Model.ref` in a standalone `decision()`. A reference identifies a record and
+its expected revision. The server resolves the authorized state. A full model
+schema still describes record data. Each `.change()` proposes a patch without
+writing it. Commit all changes in one Alchemy Domain decision or reject them all.
+
+```ts
+export const transferStock = decision(
+  { from: Inventory.ref, to: Inventory.ref, quantity: integer.min(1) },
+  function* ({ from, to, quantity }) {
+    if (from.quantity < quantity) {
+      return yield* new InsufficientStock()
+    }
+    return [
+      from.change({ quantity: from.quantity - quantity }),
+      to.change({ quantity: to.quantity + quantity }),
+    ]
+  },
+)
+```
+
+The sketch shows the stock rule. The transfer must also require the same
+workspace and product, distinct branches and permission at both ends. Derive
+participant wiring, scope resolution and revision checks from the references.
+Reject unsupported atomic execution before writing. Apply 05.8 to retries.
+
+Start with 100 units in Jakarta and 50 in Bandung. Transfer 10 and replay the
+same request. Expect 90 and 60. With a stale revision or a missing grant on
+either side, both balances must remain unchanged.
+
+**05.15 — Open.** How should developers declare and emit domain events?
 
 ### Files and conventions
 
