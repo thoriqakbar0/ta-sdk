@@ -35,6 +35,14 @@ Cover loading, empty, failure and permission states in editable starter componen
 
 ## Architecture
 
+### Agent experience
+
+Evaluate each API from a coding agent's perspective. Starting with a call site
+and the repository alone, can the agent find the contract, make a scoped change
+and verify it without relying on chat history? For example, ask it to add a
+discount action, identify the permitted reply fields and test a failed retry.
+Check whether types, examples and diagnostics lead it to the correct behavior.
+
 ### Application entry point
 
 Use native Effect wherever it already expresses the concept clearly. Introduce an
@@ -289,7 +297,146 @@ This Effect returns active contacts with at least one open deal the actor can
 read. It loads the company and leaves deals unloaded. The authorized Domain
 query uses Drizzle to filter before pagination. Apply scope, visibility and
 deletion rules inside the related query too. Multiple qualifying deals must
-not duplicate the contact. Constrained loading remains open.
+not duplicate the contact.
+
+**04.6 — Constrained loading.** Accept `where`, `orderBy`, `limit`, `select`
+and nested `with` options on a relationship. Apply limits per parent. Keep
+parents with zero matching children and return an empty collection for them.
+
+**04.7 — Named aggregates.** Support `count`, `sum`, `avg`, `min` and `max` over
+typed paths with independent filters. Aggregate authorized rows and fields in
+SQL. A limit on loaded deals must not truncate the revenue calculation.
+
+**04.8 — Field selection.** Infer the result from `.select()` and nested
+selections. Return authorized output fields by default. Include `id` and
+`revision` by default for record-based writes. Keep internal join keys private.
+
+```ts
+import { count, sum } from '@ta-sdk/db'
+import { Contact } from '~/models/contact'
+
+const dashboard = Contact
+  .select('name', 'email')
+  .with('deals', {
+    select: ['title', 'amount'],
+    where: { stage: 'open' },
+    orderBy: { amount: 'desc' },
+    limit: 5,
+  })
+  .aggregate({
+    totalDeals: count('deals'),
+    revenue: sum('deals.amount', { where: { stage: 'won' } }),
+  })
+  .list()
+```
+
+### 05 — Operations
+
+**05.1 — Standard operations.** Compose immutable queries. Reads end in
+`find`, `list`, `first`, `count` or `exists`. Writes use `create`, `update` or
+`delete`. These return native Effects. Recovery adds `restore` and `forceDelete`.
+Auditing adds `history`.
+
+**05.2 — Missing records.** On no match, `find` and `first` fail with typed
+`NotFound`. The corresponding results for `list`, `count` and `exists` are
+`[]`, `0` and `false`.
+
+**05.3 — Optional results.** Import `optional` from `@ta-sdk/core`. In
+`Contact.find(id).pipe(optional)` it converts only `NotFound` to `null`.
+Preserve all other failures and service requirements, including on custom Effects.
+
+**05.4 — Pagination and streaming.** Bound `list()` by a configurable maximum.
+Use cursor pagination by default with `paginate({ limit, after })` or select
+numbered pages with `paginate({ page, limit })`. Use the ID to break ordering
+ties. Return a native Effect Stream from `stream()` for incremental batch reads.
+Apply the same scope and authorization checks across pages and batches.
+
+**05.5 — Bulk writes.** Use `createMany(records)`, `.where(filter).updateMany(changes)`
+and `.where(filter).deleteMany()`. Reject unfiltered updates and deletions unless
+the caller selects `.all()` explicitly. Check scope, permissions, invariants,
+revision and applicable audit rules for every affected record.
+
+**05.6 — Bulk failures (locked).** Bulk creates, updates and deletes are atomic
+by default. If any record fails, commit none of the changes. If the adapter
+cannot guarantee atomicity for the whole request, reject it before writing.
+Only an explicit `{ atomic: false }` permits partial success. Apply the same
+per-record safeguards in both modes.
+
+Verify with 100 contacts where only row 73 violates a unique constraint.
+`Contact.createMany(contacts)` must leave the database unchanged.
+`Contact.createMany(contacts, { atomic: false })` must create the other 99
+and report the failure for row 73.
+
+**05.7 — Bulk results (locked).** Return counts in `succeeded` and `failed`,
+typed identifiers of successful writes in `ids` and typed failures in `errors`.
+In partial mode, identify failed creates by their original input array index
+and failed updates or deletes by record ID. Atomic failures use the Effect
+error channel.
+
+For the partial import above, expect 99 successes, 99 IDs and one failure.
+Verify that `contacts[result.errors[0].index]` selects row 73, even when
+the adapter processes the input in smaller batches.
+
+**05.8 — Idempotency (locked).** Generate a key per logical write, including
+bulk writes. Reuse it across SDK retries. A fresh submission gets a new key
+unless the caller supplies one, as in
+`Deal.create(data, { idempotencyKey: checkoutId })`.
+
+Within the same tenant, actor, scope and operation, replay the original
+outcome for the same key and payload, including partial bulk results. Reject
+a changed payload with typed `IdempotencyConflict`. Different keys represent
+independent writes. Recheck authorization before returning stored results.
+
+Simulate a lost response after commit. A retry must return the original deal
+ID and leave one deal. Revoke access and retry again. Deny the request without
+disclosing the stored result or creating another deal.
+
+**05.9 — Standalone model actions (locked).** Export a named operation with
+`Deal.action()`. The Effect generator receives the current authorized record
+and returns a proposed state change or a typed failure. Execute it through an
+Alchemy Domain command with the same scope, revision, idempotency and audit
+rules as generated writes. Keep server-managed fields protected from generic
+client writes.
+
+```ts
+// actions/win-deal.ts
+export const winDeal = Deal.action(function* (deal) {
+  if (deal.stage !== 'open') {
+    return yield* new DealNotOpen()
+  }
+  return { stage: 'won' }
+})
+```
+
+Call `yield* winDeal(deal)` and use the same reference in `role(Deal.read, winDeal)`.
+Exporting the action does not register it for clients. Verify that an authorized
+call wins an open deal. A fresh call against the current revision of a closed
+deal must fail with `DealNotOpen` and leave its state unchanged. The example
+omits timestamps and events pending their design.
+
+**05.10 — Action inputs (locked).** Use `Model.action(input, handler)` for
+additional arguments. Accept an inline field map or a reusable Effect Schema.
+Infer the caller's input, the handler's decoded argument and the Domain command
+input from that declaration. Keep `Model.action(handler)` for record-only actions.
+
+```ts
+const discount = { percentage: number.min(0).max(100) }
+
+export const discountDeal = Deal.action(
+  discount,
+  function* (deal, { percentage }) {
+    return { amount: Math.round(deal.amount * (1 - percentage / 100)) }
+  },
+)
+```
+
+Equivalently, pass `Schema.Struct(discount)` as the first argument. Validate
+before running the generator. Action inputs grant no generic field access.
+Verify both forms with a deal worth 1,000. Calling
+`yield* discountDeal(deal, { percentage: 10 })` should set the amount to 900.
+A percentage of 101 must fail validation without changing the record or revision.
+
+**05.11 — Open.** What should the caller receive when an action succeeds?
 
 ### Files and conventions
 
@@ -585,6 +732,30 @@ The default app template includes `@ta-sdk/admin` as a shared operator console. 
 The optional `@ta-sdk/analytics` battery provides shared event definitions and aggregation. Batteries define what their events mean. Distinguish evaluation, actual exposure, successful use and management changes. A current decision cannot establish historical exposure. Keep operator audits separate from product activity.
 
 Scope reports by stage, tenant and time. Deduplicate events and exclude previews, CLI checks, tests and simulations. Distinguish absent data from zero usage. Require explicit collection, retention, deletion and access policies before recording individual activity.
+
+## Testing roadmap
+
+**Locked direction.** Ship `@ta-sdk/testing` as a first-party package. Default
+model integration tests to an isolated real database. Keep production Domain
+handlers, Drizzle queries and authorization rules in the test execution path.
+The following milestones describe planned work. Helper names are illustrative.
+
+1. **Isolation.** Provide a fresh migrated database through an Effect Layer.
+   Start with in-memory SQLite for portable cases. Verify that parallel tests
+   cannot observe each other's fixtures and that failed tests release resources.
+
+2. **Fixtures and identity.** Support model factories for one or many records.
+   Supply a verified test actor and selected scope through
+   the actor and branch helpers. Check membership and grants.
+   Prove that switching branches cannot bypass authorization.
+
+3. **Unit tests.** Use `@effect/vitest`, native `Layer.mock()` for isolated
+   services and `TestClock` for deterministic time. Avoid a custom SQL emulator.
+
+4. **Adapter verification.** Run real migrations and the same contract tests on
+   local D1 and disposable PostgreSQL. Cover scoped uniqueness, stale revisions,
+   per-parent limits, aggregates, recovery, audit history and bulk failures.
+   Verify adapter-specific atomicity before claiming support.
 
 ## CLI and verification
 
