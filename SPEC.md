@@ -13,13 +13,21 @@ The reference product is a [multi-tenant CRM](https://github.com/thoriqakbar0/ta
 
 ## Convention over configuration
 
-**Generate the wiring. Declare the business decision once.** A new app starts locally with Better Auth, personal ownership, portable records, React, authenticated local Admin, fixtures and a smoke test. The starter writes editable TypeScript. `ta add` extends it without changing existing ownership, grants or data. Use `ta inspect` to trace a default to its source and `ta verify` to check an override.
+**Generate the wiring. Declare the business decision once.** A new app starts locally
+with Better Auth, personal ownership, portable records, authenticated local Admin,
+fixtures and a smoke test. The starter writes editable TypeScript. `ta add` extends it
+without changing existing ownership, grants or data. Use `ta inspect` to trace a
+default to its source and `ta verify` to check an override.
 
 Start with one model file and a page. No controller, global store or UI framework is mandatory. A generator can prepare imports, tests and registration. Only explicitly selected operations enter the public API. Never infer an operator grant, price, analytics consent, external side effect or production target from a filename. The [convention audit](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/conventions.md) lists defaults, overrides and rejection criteria across the stack.
 
 ### Laravel-style conveniences
 
-A page calls `useQuery(Contact.list)` or `useAction(Contact.create)` directly. No controller is required or generated, even with `--all`. A custom operation is a named TypeScript export. The app can extract shared functions without registering another layer.
+A page can use typed references such as `Contact.list` and `Contact.create`. No
+controller is required or generated, even with `--all`. A custom operation is a named
+TypeScript export. The app can extract shared functions without registering another
+layer.
+Cover loading, empty, failure and permission states in editable starter components.
 
 - Start with [validation, relationships and scoped reads](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/database.md#validation-and-relationships). Bind a [policy](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/crm.md#contact-policy) once when operations share a permission map.
 - Generate [editable files](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/cli.md#generators-and-tinker), seed a scenario and inspect it with local Tinker. Use [factories, assertions and isolated fakes](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/verification.md#factories-and-fakes) to reproduce a failure.
@@ -90,9 +98,12 @@ with a model and a page without writing a second set of Domain declarations.
   Recheck authority before delivery.
 
 Alchemy manages infrastructure and bindings. Storage adapters handle persistence.
-Drizzle is the proposed adapter for portable SQL records. Keep dialect choices
-in the Alchemy stack and flag native dependencies for review. The adapter can change without
-changing which Domain operation owns a fact.
+Use Drizzle ORM for SQL generation, joins and persistence, Drizzle Kit for
+migration generation and Effect SQL through Drizzle's Effect drivers for
+connectivity. Derive table definitions from the SDK models. Keep dialect choices
+in the Alchemy stack. Verify driver compatibility on D1 and PostgreSQL before
+implementation. D1 supports atomic batches but lacks interactive transactions.
+Preserve Domain ownership and atomicity on each supported adapter.
 
 The foundation is settled. How a model maps to aggregates and events, how a workflow
 resumes on each host, and how SQL changes reach a watched view still need prototypes.
@@ -105,7 +116,7 @@ resumes on each host, and how SQL changes reach a watched view still need protot
 | Model | Keep schema, queries and actions together. Generate scoped CRUD over Domain. |
 | Types | Preserve Effect success, failure and service requirements through the server boundary. Give the browser typed public references and validated results. Keep server implementations and secrets server-side. |
 | Identity and tenancy | Use Better Auth for identity. Personal apps can run without tenancy. Adding `@ta-sdk/tenancy` enables shared workspace ownership. Keep global access explicit. Resolve identity and membership on the server. Scope writes, reads, relationships, unique constraints, caches, subscriptions and background work. Deny unauthorized operations even when invoked directly. |
-| UI | Use `useQuery()` for all React reads and `useAction()` for mutations. Each model query defines how its data stays fresh. Provide typed React bindings and editable shadcn-based SaaS components. Include loading, empty, failure and permission states. Apps may use their own frontend. |
+| UI | Specify data freshness per query. Frontend bindings remain open. |
 | Runtime | Alchemy owns infrastructure, stages, secrets, bindings and deployment. Start with Cloudflare. Allow other Alchemy hosts, including Rivet for keyed durable state. |
 | Async and live data | Use explicit triggers for jobs, queues for buffered work, workflows for resumable steps and sagas for compensation. Give live reads an explicit change source and a reconnect and revocation strategy. See [runtime contracts](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/runtime.md). |
 
@@ -116,15 +127,191 @@ against native Alchemy Domain before committing to it.
 
 ## Model convention
 
-A **model** groups application data and business behavior. Use `models/` with singular filenames such as `models/contact.ts`, `models/deal.ts` and `models/subscription.ts`. Export operations by name so callers can write `import * as Contact from '~/models/contact'` and reference `Contact.create`.
+### 01 — Models as Effect schemas
 
-Use `~/` for app-root imports by default, including nested paths such as `~/rules/workspace`. Keep scoped package imports such as `@ta-sdk/react` unchanged.
+A **model** is an Effect Schema enriched with persistence metadata, relationships
+and typed operations. Export the model by name from a singular file in `models/`.
+Alchemy Domain executes its operations. The mapping from SDK models to Domain
+models remains open.
+
+```ts
+// models/contact.ts
+import { Schema } from 'effect'
+import { model, text, email, date, boolean, oneOf, belongsTo } from '@ta-sdk/db'
+import { Branch } from '~/models/branch'
+import { Company } from '~/models/company'
+
+export const Contact = model({
+  name: text.min(2).max(100).index().editable(),
+  email: email.unique().editable(),
+  phone: text.optional().editable(),
+  birthday: date.nullable().editable(),
+  active: boolean.default(true).editable(),
+  status: oneOf('lead', 'customer', 'inactive').default('lead').readonly(),
+  company: belongsTo(Company),
+  internalNotes: text.optional(),
+  tags: Schema.Array(text),
+})
+  .unique('company', 'phone')
+  .index('company', 'name')
+  .scope(Branch)
+  .recoverable()
+  .auditable()
+
+type ContactRecord = typeof Contact.Type
+const Contacts = Schema.Array(Contact)
+const decodeContact = Schema.decodeUnknownEffect(Contact)
+```
+
+The model describes the full server record. Derive separate schemas for create
+input, update input and public output. A client must never receive private fields
+through reuse of the record schema. Validate with native Effect Schema throughout.
+
+### 02 — Fields
+
+- **02.1** Use immutable field constants. Each modifier returns a new definition.
+  Mix SDK fields with native Effect schemas in the same model.
+- **02.2** Use `text`, `integer`, `number` (finite), `boolean`, `date` (calendar day),
+  `datetime` (instant), `email`, `url` and `oneOf(...)` (literal choices).
+- **02.3** Use inclusive `.min()` and `.max()` for text length or numeric value.
+  Text also supports `.length()` and `.pattern()`. Use `.check()` for native
+  Effect checks.
+- **02.4** Fields are required by default. `.optional()` permits omission and
+  `.nullable()` permits explicit null. Combine them for both. `.default(value)`
+  supplies an omitted value on creation only. An omitted update leaves the stored
+  value unchanged.
+- **02.5** Fields are server-only by default. `.readonly()` allows client reads.
+  `.editable()` allows client reads and writes. Both require operation access.
+- **02.6** Declare single-field `.unique()` and `.index()` on fields and composite
+  constraints on the model. Prefix both kinds of database keys with `ownerId`
+  for personal records, `workspaceId` for workspace records, or both `workspaceId`
+  and the child key for child scopes. The database enforces uniqueness. Two
+  branches can therefore store the same contact email independently.
+
+### 03 — Persistence (locked)
+
+**03.1 — System fields.** Every persisted model receives an Effect-branded
+`id` such as `Id<typeof Contact>`, plus `createdAt` and `updatedAt` as `Date`
+values. Derive ownership keys from the verified scope. A branch contact carries
+typed `workspaceId` and `branchId` values. Clients cannot set or overwrite system
+fields. A contact ID passed to `Deal.find` must fail type checking.
+
+**03.2 — Identifier generation.** Default to configurable Stripe-style IDs with
+a stable model prefix, an underscore and a generated suffix. For example,
+`contact_01JHXY8K9T4QMB7N2R5C` identifies a contact. Derive the initial prefix
+from the model and preserve it across renames. Apps can override the ID strategy.
+Every strategy must preserve model-specific types, runtime validation and access
+checks. The suffix algorithm and configuration syntax remain open.
+
+**03.3 — Deletion.** Delete records permanently by default. Opt into soft
+deletion with `.recoverable()`. It adds a server-managed `deletedAt` timestamp.
+Ordinary reads exclude deleted records. Preserve links on soft deletion.
+Authorize deletion, restoration and permanent removal independently. Historical
+events and backups follow their own retention rules.
+
+**03.4 — Uniqueness after deletion.** By default, only active records reserve
+unique values. Use `text.unique({ includeDeleted: true })` to keep a value
+reserved until permanent deletion. Support the same option for composite keys.
+Enforce uniqueness atomically within the owning scope. If another active record
+has claimed the value, restoration returns a typed uniqueness error and leaves
+the original record deleted.
+
+**03.5 — Permanent deletion of a referenced record.** A `belongsTo` relationship
+defaults to `restrict`. Block deletion while dependent records exist. Opt into
+`.onDelete('cascade')` to delete dependents or `.nullable().onDelete('setNull')`
+to clear their reference. Reject `setNull` on a non-nullable relationship.
+Enforce scope boundaries and business rules throughout the operation.
+
+**03.6 — Audit history.** Opt into `.auditable()` independently of recovery.
+Record the verified actor, timestamp and changes. Derive history from Domain
+events where they contain enough information. Exclude sensitive fields by
+default. Give `Contact.history(id)` its own permission and retention rules.
+When both capabilities are enabled, record deletions and restorations too.
+
+**03.7 — Optimistic concurrency.** Every persisted record has a server-managed
+numeric `revision`. Pass the record to supply its ID and expected revision, or
+pass the ID with an explicit expected revision. These are alternative updates
+using the same original snapshot.
+
+```ts
+const updateFromRecord = Contact.update(contact, { name: 'Sarah' })
+const updateFromId = Contact.update(
+  contact.id,
+  { name: 'Sarah' },
+  { revision: contact.revision },
+)
+```
+
+The Domain command checks the expected revision and advances it atomically
+with the write. If two authorized writers submit changes against the same
+revision, only one succeeds. The other receives a typed `Conflict` error and
+the first writer's changes remain intact.
+
+### 04 — Relationships
+
+**04.1 — Declaration.** Infer the inverse when unambiguous. A contact's
+`company: belongsTo(Company)` gives the company many contacts. A unique
+`Profile.user` reference gives the user one profile. Infer the other side of
+`belongsToMany(Tag)` too. Require explicit names for ambiguous inverses, such
+as `belongsTo(Company).inverse('purchases')` for the buyer on a deal and
+`.inverse('sales')` for the seller. Keep relationships private by default.
+
+**04.2 — Foreign keys.** Store a typed `companyId` on the contact. Include
+`contact.company` only when loaded. Accept either `{ companyId: company.id }`
+or `{ company }` on authorized writes. Reject conflicting inputs and verify
+scope and permissions for both forms.
+
+**04.3 — Loading.** Use `.with('company', 'deals.activities')` for explicit,
+batched loading. Check paths at compile time and reflect loaded relationships
+in result types. Enforce scope and authorization at each step. Avoid a separate
+query per parent.
+
+**04.4 — Many-to-many links.** Manage the intermediate table automatically,
+including scoped keys and uniqueness. Use
+`belongsToMany(Course).through(Enrollment)` when the link carries business data.
+Make `Contact.tags.attach(contact, tag)` and `Contact.tags.detach(contact, tag)`
+idempotent. Apply `Contact.tags.sync(contact, tags)` atomically with an expected
+revision. Check access to both ends.
+
+**04.5 — Filtering.** Use the same fluent `.where()` with object conditions
+for fields and relationships. A to-one condition matches the related record.
+A to-many condition requires at least one visible related record that satisfies
+all conditions in that object. A filter alone never loads a relationship.
+
+```ts
+const matchingContacts = Contact
+  .where({ active: true, deals: { stage: 'open' } })
+  .with('company')
+  .list()
+```
+
+This Effect returns active contacts with at least one open deal the actor can
+read. It loads the company and leaves deals unloaded. The authorized Domain
+query uses Drizzle to filter before pagination. Apply scope, visibility and
+deletion rules inside the related query too. Multiple qualifying deals must
+not duplicate the contact. Constrained loading remains open.
+
+### Files and conventions
+
+Use `~/` for app-root imports by default, including nested paths such as
+`~/rules/workspace`. Keep scoped package imports such as `@ta-sdk/db` unchanged.
 
 When a model grows, split it into `models/contact/` and preserve its public exports through `index.ts`. Keep `Domain` for native Alchemy Domain concepts and imports such as `@alchemy.run/domain`. The planned generator is `ta make:model Contact`.
 
-Accept model names case-insensitively in the CLI. Use singular camelCase for the canonical key (`salesLead`), kebab-case for generated file and directory names (`models/sales-lead.ts` or `models/sales-lead/index.ts`) and PascalCase for the TypeScript namespace (`SalesLead.create`). Keep import paths exact. See [model name resolution](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/cli.md#model-name-resolution).
+Accept model names case-insensitively in the CLI. Use singular camelCase for the
+canonical key (`salesLead`), kebab-case for generated files and directories
+(`models/sales-lead.ts` or `models/sales-lead/index.ts`) and PascalCase for the
+exported model (`SalesLead.create`). Keep import paths exact. See
+[model name resolution](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/cli.md#model-name-resolution).
 
-For [personal records](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/database.md#smallest-personal-model), omit the scope to use the authenticated owner. A workspace model selects its scope and permission names once. Every field is [private by default](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/database.md#field-access). Use `.readonly()` for authorized reads or `.editable()` for authorized reads and writes. Operations can narrow these permissions. A new column cannot silently change a client contract. Use the same scoped operation from UI, CLI, Admin or a job, with the caller's own credentials.
+For [personal records](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/database.md#smallest-personal-model),
+omit the scope to use the authenticated owner. A workspace model declares its scope
+once. Every field is
+[private by default](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/database.md#field-access).
+Use `.readonly()` for authorized reads or `.editable()` for authorized reads and
+writes. Operations can narrow these permissions. A new column cannot silently change a
+client contract. Use the same scoped operation from UI, CLI, Admin or a job, with the
+caller's own credentials.
 
 Treat a change of database engine as a [populated migration](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/database.md#moving-a-populated-app). Check compatibility, copy and reconcile separately from deploying a new binding. A portable operation must retain its types and behavior across verified adapters.
 
@@ -132,7 +319,10 @@ Treat a change of database engine as a [populated migration](https://github.com/
 
 Distribute batteries as independently installable scoped packages. First-party packages use `@ta-sdk/*`. Third-party packages such as `@acme/referrals` use the same extension contract. The default app template selects batteries, while core stays independent of them.
 
-**Packages own reusable mechanisms. Apps own business decisions.** A battery can generate editable models, rules, migrations, UI, Admin registration and tests. Use singular filenames in `models/` and `rules/`. A generated rule is the single place to change a product permission. A model references that permission by name.
+**Packages own reusable mechanisms. Apps own business decisions.** A battery can
+generate editable models, rules, migrations, UI, Admin registration and tests. Use
+singular filenames in `models/` and `rules/`. A generated rule is the single place to
+change a product permission. Roles reference typed model permissions.
 
 For example, `ta add tenancy` installs `@ta-sdk/tenancy` and scaffolds `models/workspace.ts`, `models/membership.ts` and `rules/workspace.ts`. The package supplies tenant resolution, scope enforcement, query integration and fixtures. Reuse an existing membership authority. Require an explicit ownership mapping before moving existing data. See the [package map, lifecycle and third-party contract](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/batteries.md).
 
@@ -160,12 +350,11 @@ following signatures and role names are proposals.
 
 ```ts
 // rules/workspace.ts
-import { roles } from '@ta-sdk/tenancy'
+import { role } from '@ta-sdk/tenancy'
+import { Document } from '~/models/document'
 
-export const permissions = roles({
-  viewer: ['documents.read'],
-  editor: ['documents.read', 'documents.create'],
-})
+export const viewer = role(Document.read)
+export const editor = role(Document.read, Document.create)
 ```
 
 ```ts
@@ -174,12 +363,9 @@ import { api } from '@ta-sdk/core'
 import { model, text } from '@ta-sdk/db'
 import { workspace } from '@ta-sdk/tenancy'
 
-const Document = model({
-  title: text().editable(),
-}).scope(workspace).policy({
-  read: 'documents.read',
-  create: 'documents.create',
-})
+export const Document = model({
+  title: text.editable(),
+}).scope(workspace)
 
 export const documents = api({
   list: Document.list,
@@ -188,7 +374,7 @@ export const documents = api({
 ```
 
 The starter binds the app's permission map to the membership lookup once. Scope selects
-the records, policy decides what the caller may do, and `api()` selects client-callable
+the records, typed role grants determine access, and `api()` selects client-callable
 operations. Registering an operation grants no permission. Deny an operation without a
 matching grant. Workspace roles confer no implicit billing or operator rights.
 
@@ -245,12 +431,12 @@ during registration.
 import { belongsTo, integer, model, text } from '@ta-sdk/db'
 import { workspace } from '@ta-sdk/tenancy'
 
-export const Branch = model({ name: text().editable() }).scope(workspace)
-export const Product = model({ name: text().editable() }).scope(workspace)
+export const Branch = model({ name: text.editable() }).scope(workspace)
+export const Product = model({ name: text.editable() }).scope(workspace)
 
 export const Inventory = model({
   product: belongsTo(Product),
-  quantity: integer().default(0).readonly(),
+  quantity: integer.default(0).readonly(),
 }).scope(Branch)
 ```
 
