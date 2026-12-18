@@ -1,0 +1,117 @@
+types:
+  Party:
+    required:
+    - name
+    - status
+    status_enum:
+    - draft
+  BillingAccount:
+    required:
+    - name
+    - status
+    status_enum:
+    - draft
+  Meter:
+    required:
+    - unit
+    - status
+    status_enum:
+    - draft
+  Price:
+    required:
+    - usd_per_million
+    - status
+    status_enum:
+    - draft
+  Usage:
+    required:
+    - quantity
+    - business_id
+    - status
+    status_enum:
+    - draft
+  Charge:
+    required:
+    - usd
+    - status
+    status_enum:
+    - draft
+  Plan:
+    required:
+    - name
+    - status
+    status_enum:
+    - draft
+  Entitlement:
+    required:
+    - feature
+    - status
+    status_enum:
+    - draft
+relations:
+  payer:
+    from_types:
+    - BillingAccount
+    to_types:
+    - Party
+    cardinality: many_to_one
+  seller:
+    from_types:
+    - BillingAccount
+    to_types:
+    - Party
+    cardinality: many_to_one
+  benefits:
+    from_types:
+    - BillingAccount
+    to_types:
+    - Party
+    cardinality: many_to_many
+  subscribes_to:
+    from_types:
+    - BillingAccount
+    to_types:
+    - Plan
+    cardinality: many_to_one
+  grants:
+    from_types:
+    - Plan
+    to_types:
+    - Entitlement
+    cardinality: many_to_one
+  consumed_by:
+    from_types:
+    - Usage
+    to_types:
+    - Party
+    cardinality: many_to_one
+  measured_by:
+    from_types:
+    - Usage
+    to_types:
+    - Meter
+    cardinality: many_to_one
+  prices:
+    from_types:
+    - Price
+    to_types:
+    - Meter
+    cardinality: many_to_one
+  for_usage:
+    from_types:
+    - Charge
+    to_types:
+    - Usage
+    cardinality: many_to_one
+  at_price:
+    from_types:
+    - Charge
+    to_types:
+    - Price
+    cardinality: many_to_one
+  billed_to:
+    from_types:
+    - Charge
+    to_types:
+    - BillingAccount
+    cardinality: many_to_one
