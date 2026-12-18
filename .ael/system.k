@@ -51,6 +51,18 @@ ael.Decision("incident_response") {
     ]
 }
 
+ael.Decision("native_observability") {
+    title = "PKG-01.10 Observability through Effect"
+    statement = "Instrument SDK operations automatically with native Effect telemetry."
+    rationale = "Apps need safe local diagnostics without installing an exporter."
+    description = """
+    Configure optional exporters through Effect Layers. Filter before export
+    under SEC-07.2.4. Preserve audit and security evidence independently.
+    Never retry a business operation because telemetry delivery failed.
+    """
+    governs = [ref.component("core"), ref.component("batteries")]
+}
+
 ael.Decision("security_by_default") {
     title = "Mandatory security criterion"
     statement = "Reject designs that cannot enforce authorization before execution."
@@ -59,6 +71,21 @@ ael.Decision("security_by_default") {
     governs = [
         ref.component("core"), ref.component("db"), ref.component("batteries"),
         ref.component("cli"), ref.component("admin"), ref.component("react")
+    ]
+}
+
+ael.Decision("authorization_ownership") {
+    title = "PKG-01.4 Authorization ownership"
+    statement = "Core composes and enforces requirements. Capabilities supply rules."
+    rationale = "Server-only actions need the same checks without optional packages."
+    description = """
+    Core owns permissions, roles and the authorization service contract.
+    Apps grant access. Use Effect Layers to supply evidence and apply SEC-09
+    to direct and queued execution. Deny missing or revoked authority.
+    """
+    governs = [
+        ref.component("core"), ref.component("db"),
+        ref.component("tenancy"), ref.component("batteries")
     ]
 }
 
@@ -84,12 +111,38 @@ ael.Decision("alchemy_infrastructure") {
     ]
 }
 
+ael.Decision("cloudflare_adapters") {
+    title = "PKG-01.1 Cloudflare adapters stay with their capabilities"
+    statement = "Defer @ta-sdk/cloudflare. Keep runtime adapters in their capability packages."
+    rationale = "Alchemy owns infrastructure. Revisit when adapters share runtime logic."
+    description = """
+    Cloudflare remains the first host. A Worker using @ta-sdk/db/d1 must run
+    without a provider package and reject missing bindings before provider changes.
+    """
+    governs = [
+        ref.component("core"), ref.component("db"),
+        ref.component("batteries"), ref.component("cli")
+    ]
+}
+
 ael.Decision("native_secrets") {
     title = "SEC-06.3.3.1 Native Alchemy secrets"
     statement = "Use native Alchemy providers and Cloudflare secret bindings."
     description = "Separate deploy-time values from live Secrets Store reads."
     rationale = "One configuration path keeps secret sources traceable."
     governs = [ref.component("core"), ref.component("cli")]
+}
+
+ael.Decision("integration_webhooks") {
+    title = "PKG-01.7 Integrations and webhooks"
+    statement = "Group outbound webhooks and provider connections in @ta-sdk/integrations."
+    rationale = "Share delivery history and replay checks without requiring OAuth."
+    description = """
+    Use independent subpaths. Keep SEC-09.1 verification in core so billing
+    can receive events without integrations. Scope outbound receipts and
+    replay authority to the account. Recheck access under SEC-07.3.
+    """
+    governs = [ref.component("core"), ref.component("batteries")]
 }
 
 ael.Decision("webhook_verification") {
@@ -114,6 +167,19 @@ ael.Decision("webhook_freshness") {
     description = "Confirm sensitive changes when delivery freshness is uncertain."
     rationale = "A fresh retry can carry an old event. A signature alone can recur."
     governs = [ref.component("core"), ref.component("batteries"), ref.component("cli")]
+}
+
+ael.Decision("billing_exports") {
+    title = "PKG-01.2 Billing exports"
+    statement = "Ship entitlements and metering together in @ta-sdk/billing."
+    rationale = "One version keeps related APIs compatible and easy to discover."
+    description = """
+    Export common primitives at the root and specialized operations from
+    @ta-sdk/billing/entitlements and @ta-sdk/billing/metering. Imports never
+    initialize providers. Allow free grants and usage without collection.
+    Keep permissions and rollout checks independent of entitlements.
+    """
+    governs = [ref.component("batteries")]
 }
 
 ael.Decision("billing_account_relationship") {
@@ -694,6 +760,31 @@ ael.Decision("approval_operation_result") {
     governs = [ref.component("batteries")]
 }
 
+ael.Decision("notification_channels") {
+    title = "PKG-01.5 Independent notification channels"
+    statement = "Expose independent channels as subpaths of @ta-sdk/notifications."
+    rationale = "Apps can add channels while keeping standalone mail lightweight."
+    description = """
+    Compose channels at the root. Keep @ta-sdk/notifications/mail usable
+    without React, inbox storage or other channels. Bind providers explicitly.
+    Check access and applicable preferences at delivery. Retry per channel
+    under SEC-07.3. Billing works without notifications.
+    """
+    governs = [ref.component("batteries")]
+}
+
+ael.Decision("execution_exports") {
+    title = "PKG-01.6 Core declarations and optional runtime adapters"
+    statement = "Export job and workflow from core and queue and step from @ta-sdk/core/execution."
+    rationale = "Keep declarations together without loading execution drivers in CRUD apps."
+    description = """
+    Declarations provision nothing. Bind runtime adapters through Alchemy.
+    Reject missing bindings before dispatch. Leave adapter packaging open.
+    Evaluate native Domain events before adding an SDK event abstraction.
+    """
+    governs = [ref.component("core"), ref.component("batteries")]
+}
+
 ael.Decision("job_queue_selection") {
     title = "EXEC-01 Job dispatch and queue selection"
     statement = "Dispatch through jobs with a default queue and optional shared queues."
@@ -703,7 +794,7 @@ ael.Decision("job_queue_selection") {
     Provision and bind infrastructure through Alchemy.
     """
     rationale = "Moving work to a separate queue should preserve call sites."
-    governs = [ref.component("batteries")]
+    governs = [ref.component("core"), ref.component("batteries")]
 }
 
 ael.Decision("effect_visibility") {
@@ -715,7 +806,7 @@ ael.Decision("effect_visibility") {
     Keep direct async handlers deferred.
     """
     rationale = "Keep business steps easy to read without requiring runtime setup."
-    governs = [ref.component("batteries")]
+    governs = [ref.component("core"), ref.component("batteries")]
 }
 
 ael.Decision("durable_step_boundaries") {
@@ -727,7 +818,7 @@ ael.Decision("durable_step_boundaries") {
     external writes before retrying, including inside named steps.
     """
     rationale = "Keep routine workflows readable while preserving safe replay."
-    governs = [ref.component("batteries")]
+    governs = [ref.component("core"), ref.component("batteries")]
 }
 
 ael.Decision("stages_and_backup") {
@@ -762,6 +853,45 @@ ael.Component("cli") {
     title = "Developer CLI"
     statement = "The CLI previews battery changes, preserves local edits and invokes management operations with the caller's credentials."
     preserves = [ref.invariant("decision_parity"), ref.invariant("repeat_install")]
+}
+
+ael.Decision("server_independence") {
+    title = "PKG-01.9 Server independence during client and frontend deferral"
+    statement = "Server execution, HTTP and OpenAPI require no client or UI packages."
+    rationale = "Server-only apps must run without a generated client or UI framework."
+    description = """
+    Defer client, React, forms and UI packages together with client generation.
+    Preserve public operation boundaries for future browser clients.
+    """
+    governs = [
+        ref.component("core"), ref.component("cli"), ref.component("react")
+    ]
+}
+
+ael.Decision("interop_interfaces") {
+    title = "PKG-01.8.1 Application interoperability"
+    statement = "Group generated application CLIs and MCP servers in @ta-sdk/interop."
+    rationale = "Share typed operations while allowing either interface to run alone."
+    description = """
+    Select operations explicitly for @ta-sdk/interop/cli and @ta-sdk/interop/mcp.
+    Keep ta as the generator host. Require no AI provider or agent runtime.
+    Recheck authority on every invocation through either interface.
+    """
+    governs = [ref.component("core"), ref.component("cli")]
+}
+
+ael.Decision("generator_ownership") {
+    title = "PKG-01.3 Generator ownership"
+    statement = "Packages own generators. The CLI discovers and runs them."
+    rationale = "Optional generators should not impose dependencies on unrelated apps."
+    description = """
+    Use the same extension contract for first-party and third-party generators.
+    The CLI scaffolds apps. Database generators follow 05.18.1 and 05.18.2.
+    Server-only apps can regenerate schemas without client or HTTP packages.
+    """
+    governs = [
+        ref.component("cli"), ref.component("db"), ref.component("batteries")
+    ]
 }
 
 ael.Decision("explicit_registration") {

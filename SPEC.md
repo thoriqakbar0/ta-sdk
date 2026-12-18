@@ -467,6 +467,12 @@ execution before mutation. Test that backup creation alone cannot restore.
 
 ### Package and runtime contracts
 
+PKG-01.9 defers `@ta-sdk/client`, `@ta-sdk/react`, `@ta-sdk/forms` and
+`@ta-sdk/ui`, including typed client generation under PKG-01.3. Preserve
+the browser contracts below for future work. Verify that a server-only
+app builds and runs an authorized operation without any of these packages.
+Optional HTTP and OpenAPI support must work independently of them.
+
 | Area | Product contract |
 | --- | --- |
 | App structure | Start with ordinary TypeScript files and named exports. Generators write editable code. Explicit registration determines what runs and which operations are public. No mandatory app factory. |
@@ -477,7 +483,7 @@ execution before mutation. Test that backup creation alone cannot restore.
 | Runtime | Alchemy owns infrastructure, stages, secrets, bindings and deployment. Start with Cloudflare. Allow other Alchemy hosts, including Rivet for keyed durable state. |
 | Async and live data | Use explicit triggers for jobs, queues for buffered work, workflows for resumable steps and sagas for compensation. Give live reads an explicit change source and a reconnect and revocation strategy. See [runtime contracts](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/runtime.md). |
 
-The proposed `@ta-sdk/core` vocabulary includes `query`, `action`, `job` and `workflow`.
+Core exports `job` and `workflow` (PKG-01.6) alongside the proposed `query` and `action` helpers.
 The default starter adds `model` and field helpers from `@ta-sdk/db`. Core can run
 without the SQL package. The exact signatures remain experimental. Test shorthand
 against native Alchemy Domain before committing to it.
@@ -1606,7 +1612,7 @@ following signatures and role names are proposals.
 
 ```ts
 // rules/workspace.ts
-import { role } from '@ta-sdk/tenancy'
+import { role } from '@ta-sdk/core'
 import { Document } from '~/models/document'
 
 export const viewer = role(Document.read)
@@ -2168,6 +2174,25 @@ payment. Verify neither reaches local output nor a test exporter. Enable
 diagnostics for Acme, verify Globex is unaffected and advance the clock
 to confirm collection returns to the baseline.
 
+### PKG-01.10 — Observability through Effect (locked)
+
+Instrument SDK operations automatically using native Effect logging,
+tracing and metrics. Apps get local diagnostics without installing a
+separate observability package. Record approved operational metadata
+under SEC-07.2.4 and measure operation counts, duration and failures.
+Keep runtime health checks with the host.
+
+Applications explicitly configure external exporters through Effect
+Layers. Apply filtering before export. Keep durable audit history and
+SEC-11 security evidence independent of telemetry delivery. Export
+failures must never cause a business operation to retry.
+
+In a default build, verify no exporter dependencies load. Follow a failed
+invoice payment through a job retry and provider webhook using stable
+operation and delivery identifiers. Repeat with a failing test exporter.
+Expect the same payment attempts, redacted local diagnostics and intact
+security evidence. Verify no private payload reaches either destination.
+
 ### SEC-07.3 — Retry authorization and duplicate external effects (locked)
 
 Default user-requested work to the requesting user's authority. An app
@@ -2601,6 +2626,32 @@ no events and changes neither store. Interrupt explicit erasure after a
 batch, retry without duplicate effects and revoke access before the next
 batch. Verify new links stay blocked and the company remains pending.
 
+### PKG-01.4 — Authorization ownership (locked)
+
+Core owns permissions, roles, requirement composition, enforcement and
+the contract for custom authorization services. Every execution path needs
+these checks, including a server-only app with no optional packages.
+Use Effect Layers to supply or replace services. Keep the exact helper
+names and service signatures open.
+
+Applications decide who receives a grant. Auth verifies identities and
+sessions. Tenancy resolves workspace membership and scoped assignments.
+The database package enforces record ownership and field rules. The billing
+package checks entitlements. The approvals package checks consent. Each
+capability contributes its checks through the core contract. Core imports
+none of those packages.
+
+For example, an app can use core’s `role(Article.publish)` to define an
+editor role and assign it in one workspace. Verify that publishing in
+another workspace is denied even when the action is registered publicly.
+Registration grants no permission.
+
+Separately, run a standalone action without auth, tenancy or db installed.
+Provide verified permission evidence through a test Layer and expect one
+successful call. Remove that evidence and verify the handler never runs.
+Revoke the grant between enqueueing and execution and expect the same
+denial under SEC-09.
+
 ### SEC-09 — Composable operation requirements (locked)
 
 Declare requirements on the operation. Keep one-off requirements inline
@@ -2631,6 +2682,25 @@ grant permission and a redirect cannot prove payment. Apply SEC-08.4
 capacity limits independently. Disabling a rollout must leave security
 checks in force. Revoke any one requirement after enqueueing and verify
 the worker produces no export.
+
+### PKG-01.7 — Integrations and webhooks (locked)
+
+Group provider connections, OAuth, synchronization and outbound webhook
+delivery in `@ta-sdk/integrations`. Independent subpaths let an app send
+signed events without configuring OAuth. Share account mapping, delivery
+history and replay checks across providers. Keep subpath names open.
+
+Core owns the inbound verification contract under SEC-09.1. Built-in
+batteries and third-party adapters use that contract directly. Verify
+billing can receive a valid provider event without installing integrations.
+Deliver it twice and expect one committed change. A tampered event must
+fail before dispatch.
+
+For example, explicitly bind a customer endpoint and signing credentials
+for `invoice.paid`. Verify a signed delivery with no OAuth connection.
+Scope delivery identities, receipts and replay authority to the account.
+Apply SEC-07.3 on retries and reconcile uncertain outcomes. Revoke access
+before a retry or manual replay and verify no request leaves the app.
 
 ### SEC-09.1 — Provider verification and webhook authentication (locked)
 
@@ -3023,6 +3093,30 @@ before deciding which parts of this contract belong across the SDK.
 
 ## Background execution
 
+### PKG-01.6 — Core declarations and optional runtime adapters (locked)
+
+Keep everyday declarations together. Import shared queue policies and
+explicit steps from the execution subpath when needed.
+
+```ts
+import { job, workflow } from '@ta-sdk/core'
+import { queue, step } from '@ta-sdk/core/execution'
+```
+
+For example, start with the default queue for Welcome in EXEC-02.1.
+To share a delivery limit, supply a named queue as in EXEC-01. Keep
+`Welcome.dispatch(input)` unchanged. Use explicit steps under EXEC-02.2
+when the runtime cannot safely infer a checkpoint.
+
+A CRUD app must build and run without queue or workflow drivers. Verify
+that importing core and declaring a job provision nothing. Bind optional
+runtime adapters through Alchemy. Reject a missing binding before dispatch
+or provider changes and identify the job and binding in the diagnostic.
+
+Leave adapter packaging and repeated step identity (EXEC-02.3) open.
+Test native Alchemy Domain subscriptions, delivery, replay, versioning
+and outbox needs before adding an SDK event API or package.
+
 ### EXEC-01 — Job dispatch and queue selection (locked)
 
 Dispatch through the job. Derive a default queue when the developer
@@ -3113,6 +3207,30 @@ identity and repeated calls open under EXEC-02.3.
 ## Billing, subscriptions and usage
 
 `@ta-sdk/billing` should let an app answer three questions for a personal account or workspace. What plan is active? What does it allow? Which verified change explains the answer?
+
+### PKG-01.2 — Billing exports (locked)
+
+Ship entitlements and metering in `@ta-sdk/billing` so developers can
+discover common primitives together and install one compatible version.
+Export common primitives at the root. Put specialized operations under
+`@ta-sdk/billing/entitlements` and `@ta-sdk/billing/metering`.
+
+For example, an app can declare a free plan at the root, issue a custom
+grant through the entitlements subpath and reconcile usage through the
+metering subpath. The following names are illustrative.
+
+```ts
+import { plan, entitlement, meter } from '@ta-sdk/billing'
+import { grant } from '@ta-sdk/billing/entitlements'
+import { reconcile } from '@ta-sdk/billing/metering'
+```
+
+Keep each capability usable independently. Imports must never initialize
+a payment provider. Verify the example type-checks without a provider and
+a free grant works without checkout. Record usage without collection and
+replay the same event. Expect one ledger entry and no charge. Deny an
+export when the caller lacks permission or a required rollout flag is off,
+even with an active entitlement.
 
 ### BILL-01 — Billing accounts and billable models (locked)
 
@@ -3936,6 +4054,24 @@ The [capability backlog](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a
 | AI and rate limits | Declare provider, account budget, request window and metering unit. Apply rate limits independently of plan capacity. | Interrupt a stream and reconcile actual usage once. Distinguish a temporary rate limit from exhausted paid capacity. |
 | Audit and observability | Trace an operation through its jobs, retries and provider receipts using stable IDs. Redact secrets and private payloads. Preserve authorized management history independently of optional analytics. | Follow a failed renewal through recovery without exposing another account's data or counting a replay as product activity. |
 
+### PKG-01.5 — Independent notification channels (locked)
+
+Ship email, SMS, push, WhatsApp and in-app delivery as independently
+usable subpaths of `@ta-sdk/notifications`. The root composes channels.
+First-party and third-party channels use the same extension contract.
+This lets a team add channels without replacing its existing mail setup.
+
+For example, send a password reset through `@ta-sdk/notifications/mail`
+with an explicitly bound provider. Verify the app can build and send
+through a test adapter without React, other channel SDKs, an inbox or
+a preference store. Missing provider configuration must block delivery.
+Installing the package alone enables no external sends.
+
+For invoice reminders, evaluate current access and applicable preferences
+at delivery. If email succeeds and push fails, retry only push. Reconcile
+unknown outcomes before resending under SEC-07.3. Verify billing can run
+without the notifications package. Provider paths and method names remain open.
+
 ## Admin is included by default
 
 The default app template includes `@ta-sdk/admin` as a shared operator console. Headless apps can omit it. **Local Admin starts by default. Shared and production routes stay unmounted until the app explicitly enables them and configures operator access.** Local access requires an authenticated session on loopback. Workspace ownership alone never grants operator privileges.
@@ -3997,6 +4133,46 @@ The [CLI spec](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d
 Use strict type checks, Domain stories, deterministic simulation testing (DST), local integration tests, direct HTTP checks, browser flows and offline Alchemy resource inspection. Report the source, environment, provider mode, result and rerun command. Missing coverage must be visible. See the [verification plan](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/verification.md).
 
 Run [throughput benchmarks](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/benchmarks.md) explicitly with `ta bench`. Measure durable commits alongside latency and correctness. The primary report is [Markdown](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/benchmark-report.md), with a JSON summary for automation. Routine verification never generates load.
+
+### PKG-01.3 — Generator ownership (locked)
+
+Each package supplies the generators for its own artifacts. The CLI owns
+application scaffolding and runs generators contributed through the same
+extension contract by first-party and third-party packages. This keeps
+optional dependencies with their capabilities. Apps need neither a separate
+`@ta-sdk/codegen` installation nor a hand-maintained generator registry.
+
+The database package owns schemas, relationship types and migrations
+(05.18.1–05.18.2). The client owns typed client generation, the HTTP
+adapter owns OpenAPI generation and each battery owns its scaffolding.
+Exact discovery APIs and additional command names remain open.
+
+For example, run `ta dev` in a server-only database app without client
+or HTTP packages. It refreshes required schemas automatically. Regenerate
+twice from unchanged inputs and expect identical output with no client
+artifacts. Schema generation alone must leave the database and finalized
+migrations untouched. Only `ta migrate generate` finalizes a migration.
+Verify that adding a third-party battery makes its generator available
+without a CLI change and removing it leaves database commands working.
+
+### PKG-01.8.1 — Application interoperability (locked)
+
+Use `@ta-sdk/interop/cli` for generated application commands and
+`@ta-sdk/interop/mcp` for MCP servers. Both derive schemas from explicitly
+selected operation references (DECL-03.3). Select exposure separately for
+each interface. Neither registration grants authority. Apply the same
+server-side validation, permissions, approval and audit rules to both.
+
+The SDK CLI (`ta`) runs the generator under PKG-01.3. The generated CLI
+runs independently of an MCP server. Neither interface requires an AI
+provider or agent runtime. Keep helper names and generator syntax open.
+
+For example, expose customer search on both interfaces and leave archive
+private. Verify an agent can discover the command with `acme customers
+search --help`, inspect inputs and receive structured results or errors
+with meaningful exit codes. Run the same search via MCP without installing
+the app CLI. Confirm neither interface exposes archive, both deny access
+after revocation and the noninteractive CLI respects SEC-06.3.3.
 
 ### Verify the Domain execution path
 

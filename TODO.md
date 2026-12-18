@@ -8,6 +8,7 @@ work. The implementation plan at the end tracks delivery separately.
 - `[~]` Partially designed
 - `[ ]` Pending
 - `[?]` Proposed package or undecided boundary
+- `[D]` Deferred decision or package
 
 ## 01. Foundation
 
@@ -35,7 +36,19 @@ work. The implementation plan at the end tracks delivery separately.
   - [x] Explicitly select public operations. Keep other exports internal.
   - [ ] Decide registration syntax and package configuration
   - [x] Typed operation references (DECL-03.3)
-  - [~] Authorization contracts (DECL-04.1, SEC-09)
+  - [x] PKG-01.4 Core owns authorization primitives and enforcement.
+    Capabilities supply rules and evidence under DECL-04.1 and SEC-09.
+    - [~] Authorization rules (SEC-09)
+    - [ ] Permission composition
+    - [ ] Role composition
+    - [~] Resource ownership (workspace and personal scopes)
+    - [~] Field-level authorization (SEC-02)
+    - [~] Contextual authorization (SEC-06.1)
+    - [ ] Permission inspection
+    - [ ] Custom authorization services
+    - [ ] Verify a server-only action with a custom Effect Layer and no
+      auth, tenancy or db packages. Deny missing evidence and revoked
+      grants at execution, including after enqueueing.
   - [~] Error conventions (SEC-07.2.1)
   - [~] Request context (request-local actor and scope)
   - [ ] Middleware
@@ -44,6 +57,8 @@ work. The implementation plan at the end tracks delivery separately.
   - [~] Package extension contracts (shared battery conventions)
 
 - [~] `@ta-sdk/db`
+  - [ ] Verify record ownership and field-level authorization through
+    core requirements (PKG-01.4).
   - [x] 01 — Model
     - [x] Effect Schema compatibility
     - [x] Native type inference
@@ -180,7 +195,7 @@ work. The implementation plan at the end tracks delivery separately.
   - [x] Model-defined child scopes
   - [x] Branch isolation
   - [x] Scoped role assignments
-  - [x] Typed permission references
+  - [x] Use core permission references for workspace grants (PKG-01.4)
   - [~] Memberships
   - [~] Invitations
   - [ ] Workspace lifecycle
@@ -192,17 +207,6 @@ work. The implementation plan at the end tracks delivery separately.
   - [ ] Cross-scope operations
   - [ ] Tenant data portability
   - [ ] Tenant deletion
-
-- [?] `@ta-sdk/access`
-  - [ ] Decide whether this belongs in core
-  - [~] Authorization rules (SEC-09)
-  - [ ] Permission composition
-  - [ ] Role composition
-  - [~] Resource ownership (workspace and personal scopes)
-  - [~] Field-level authorization (SEC-02)
-  - [~] Contextual authorization (SEC-06.1)
-  - [ ] Permission inspection
-  - [ ] Custom authorization services
 
 - [~] `@ta-sdk/approvals`
   - [x] APPROVAL-01 Action requirements and reusable policies, model
@@ -272,7 +276,26 @@ work. The implementation plan at the end tracks delivery separately.
   - [~] Checkout
   - [~] Customer portal
   - [~] Provider reconciliation
-  - [~] Usage metering
+  - [x] PKG-01.2 Keep entitlements and metering in `@ta-sdk/billing`.
+    Use root exports for common primitives and subpaths for specialist tools.
+    Preserve BILL-01 independence and the usage identity rules in SPEC.md.
+    - [ ] Verify root and subpath imports without a payment provider.
+      Check a free grant and replay one usage event. Expect one entry,
+      no charge and no access for a caller without permission.
+  - [~] Entitlements (`@ta-sdk/billing/entitlements`)
+    - [~] Feature entitlements (SEC-09)
+    - [~] Plan-based restrictions (SEC-09)
+    - [ ] Custom grants
+    - [ ] Expiration
+    - [~] Usage limits (SEC-08.4.3)
+    - [ ] Entitlement inspection
+  - [~] Usage metering (`@ta-sdk/billing/metering`)
+    - [~] Usage events (stable identity and corrections)
+    - [~] Consumption tracking (BILL-02)
+    - [~] Quotas (atomic seat admission)
+    - [~] Reservations (pending invitations)
+    - [ ] Aggregation
+    - [~] Meter reconciliation (provider acknowledgements and invoice quantities)
   - [~] Capacity limits
   - [ ] Trials
   - [~] Upgrades and downgrades (effective dates and reduced limits)
@@ -286,25 +309,15 @@ work. The implementation plan at the end tracks delivery separately.
   - [ ] Stripe adapter
   - [ ] Additional provider adapters
 
-- [?] `@ta-sdk/entitlements`
-  - [ ] Decide whether to keep inside billing
-  - [~] Feature entitlements (SEC-09)
-  - [~] Plan-based restrictions (SEC-09)
-  - [ ] Custom grants
-  - [ ] Expiration
-  - [~] Usage limits (SEC-08.4.3)
-  - [ ] Entitlement inspection
-
-- [?] `@ta-sdk/metering`
-  - [ ] Decide whether to keep inside billing
-  - [~] Usage events (stable identity and corrections)
-  - [~] Consumption tracking (BILL-02)
-  - [~] Quotas (atomic seat admission)
-  - [~] Reservations (pending invitations)
-  - [ ] Aggregation
-  - [~] Meter reconciliation (provider acknowledgements and invoice quantities)
-
 ## 04. Background execution
+
+- [x] PKG-01.6 Core exports `job` and `workflow`. Use
+  `@ta-sdk/core/execution` for `queue` and `step` (EXEC-01, EXEC-02).
+  - [ ] Build a CRUD app without execution drivers. Expect no queue
+    resources. Declare a job without provisioning anything.
+  - [ ] Verify missing bindings stop dispatch with a diagnostic naming
+    the job and binding before any provider change.
+  - [ ] Prototype optional adapters before deciding their packaging.
 
 - [x] EXEC-01 Dispatch through jobs with a default queue and optional
   shared queues. Verify two jobs share a limit without caller changes.
@@ -319,7 +332,7 @@ work. The implementation plan at the end tracks delivery separately.
     across retries (05.8, SEC-07.3).
     Reorder recipients on replay and verify each intended delivery once.
 
-- [?] `@ta-sdk/jobs`
+- [ ] Job runtime and adapters
   - [~] Background jobs (EXEC-01, EXEC-02.1)
   - [x] Default and shared queue dispatch (EXEC-01)
   - [ ] Decide physical queue layout and provider mappings (EXEC-01)
@@ -333,7 +346,7 @@ work. The implementation plan at the end tracks delivery separately.
   - [~] Tenant context propagation (recheck current access before delivery)
   - [ ] Job inspection
 
-- [?] `@ta-sdk/workflows`
+- [ ] Workflow runtime and adapters
   - [~] Durable workflows (EXEC-02.1, EXEC-02.2)
   - [~] Multi-step operations (EXEC-02.2)
   - [x] Automatic and explicit checkpoints (EXEC-02.2)
@@ -344,7 +357,7 @@ work. The implementation plan at the end tracks delivery separately.
   - [~] Workflow recovery (EXEC-02.2, EXEC-02.3)
   - [ ] Workflow versioning
 
-- [?] `@ta-sdk/events`
+- [ ] Evaluate native Domain events before adding SDK abstractions
   - [ ] Decide whether native Alchemy Domain is sufficient
   - [ ] Domain event subscriptions
   - [ ] Event handlers
@@ -355,19 +368,24 @@ work. The implementation plan at the end tracks delivery separately.
 
 ## 05. Communication and integrations
 
-- [?] `@ta-sdk/mail`
-  - [ ] Email delivery
-  - [ ] Templates
-  - [ ] React Email integration
-  - [ ] Attachments
-  - [ ] Provider adapters
-  - [ ] Delivery tracking
-  - [ ] Bounce handling
-  - [ ] Local mail preview
-
-- [?] `@ta-sdk/notifications`
+- [~] `@ta-sdk/notifications`
+  - [x] PKG-01.5 One package with independent channel subpaths.
+    Use the battery extension contract and SEC-07.3 delivery safeguards.
+    - [ ] Build a mail-only app without React, inbox storage or other
+      channel SDKs. Verify a missing provider blocks delivery.
+    - [ ] Send an invoice reminder by email and push. Fail push and
+      verify only push retries. Reconcile uncertain sends before retry.
+    - [ ] Verify billing works without notifications installed.
+  - [ ] Email channel (`@ta-sdk/notifications/mail`)
+    - [ ] Email delivery
+    - [ ] Templates
+    - [ ] React Email integration
+    - [ ] Attachments
+    - [ ] Provider adapters
+    - [ ] Delivery tracking
+    - [ ] Bounce handling
+    - [ ] Local mail preview
   - [ ] In-app notifications
-  - [ ] Email channel
   - [ ] SMS channel
   - [ ] Push notifications
   - [ ] WhatsApp channel
@@ -376,7 +394,13 @@ work. The implementation plan at the end tracks delivery separately.
   - [ ] Scheduled notifications
   - [ ] Digests
 
-- [~] Webhooks (SEC-09.1 requires no separate package)
+- [~] `@ta-sdk/integrations`
+  - [x] PKG-01.7 Group outbound webhooks and provider connections in one
+    package. Keep inbound verification in core under SEC-09.1.
+    - [ ] Exercise billing without integrations. Deliver a valid event
+      twice and expect one committed change. Reject a tampered event.
+    - [ ] Send a signed webhook without OAuth. Revoke access and verify
+      retry and replay deliver nothing (SEC-07.3).
   - [~] Incoming webhooks (SEC-09.1)
   - [ ] Outgoing webhooks
   - [x] Provider-specific signature and freshness checks (SEC-09.1)
@@ -384,8 +408,6 @@ work. The implementation plan at the end tracks delivery separately.
   - [~] Idempotency (receipt checks under SEC-09.1.2, ordering open under SEC-09.3)
   - [ ] Delivery history
   - [~] Replay (authenticated delivery evidence under SEC-09.1.2)
-
-- [?] `@ta-sdk/integrations`
   - [ ] OAuth connections
   - [ ] Credential management
   - [ ] Token refresh
@@ -484,9 +506,12 @@ work. The implementation plan at the end tracks delivery separately.
   - [ ] Time zones
   - [ ] Localized validation errors
 
-## 08. AI
+## 08. AI and interoperability
 
-- [?] `@ta-sdk/ai`
+**PKG-01.8 (deferred)** Revisit whether AI and agents share a package
+when work on those capabilities resumes. Interop is independent of both.
+
+- [D] `@ta-sdk/ai`
   - [ ] Model providers
   - [ ] Structured generation through Effect Schema
   - [ ] Streaming responses
@@ -499,7 +524,7 @@ work. The implementation plan at the end tracks delivery separately.
   - [ ] Rate limits
   - [ ] Evaluation
 
-- [?] `@ta-sdk/agents`
+- [D] `@ta-sdk/agents`
   - [ ] Agent definitions
   - [ ] Authorized application tools
   - [ ] Agent memory
@@ -508,7 +533,20 @@ work. The implementation plan at the end tracks delivery separately.
   - [ ] Agent tracing
   - [ ] Evaluation
 
-- [?] `@ta-sdk/mcp`
+- [~] `@ta-sdk/interop`
+  - [x] PKG-01.8.1 Expose independent `@ta-sdk/interop/cli` and
+    `@ta-sdk/interop/mcp` entry points for application operations.
+  - [ ] Generate an app CLI that agents can use independently of an MCP
+    server. Keep `ta` as the SDK CLI that runs the generator (PKG-01.3).
+    Derive commands and tools from explicitly selected typed operations
+    (DECL-03.3). Keep exposure explicit for each interface.
+  - [ ] Verify an agent can discover a command with `--help`, inspect its
+    input, and get structured results or errors with meaningful exit codes.
+    Test the same operation through MCP. Deny revoked access on both paths
+    and reject remote CLI calls that rely on a developer login (SEC-06.3.3).
+  - [ ] Prototype an MCP server without AI or agent packages or model
+    credentials. Expose one typed operation and verify that revoking
+    access blocks the next call before execution (PKG-01.4).
   - [ ] MCP server generation
   - [ ] Operation-to-tool mapping
   - [ ] Resources
@@ -631,7 +669,12 @@ before implementing the affected contracts.
   - [ ] Audit exports
   - [ ] Compliance reporting
 
-- [?] `@ta-sdk/observability`
+- [x] PKG-01.10 Use native Effect telemetry with automatic SDK
+  instrumentation and optional exporter Layers (SEC-07.2.4, SEC-11).
+  - [ ] Trace a payment across a retry and webhook without an exporter.
+    Verify redaction and preserve security evidence if export fails.
+  - [ ] Confirm a failing exporter never repeats a payment and a default
+    build loads no exporter dependencies.
   - [ ] Structured logging
   - [ ] Native Effect tracing
   - [ ] OpenTelemetry integration
@@ -651,7 +694,11 @@ before implementing the affected contracts.
 
 ## 10. Client and frontend
 
-- [?] `@ta-sdk/client`
+**PKG-01.9 (deferred)** Revisit package boundaries when an application
+needs a typed client or frontend bindings. Keep the tasks below as backlog.
+Server work and optional HTTP and OpenAPI support can proceed independently.
+
+- [D] `@ta-sdk/client`
   - [ ] Typed client generation
   - [ ] Authentication transport
   - [ ] Query execution
@@ -662,7 +709,7 @@ before implementing the affected contracts.
   - [ ] Request cancellation
   - [ ] Native Domain client interoperability
 
-- [?] `@ta-sdk/react`
+- [D] `@ta-sdk/react`
   - [ ] Decide frontend architecture
   - [ ] Query hooks
   - [ ] Action hooks
@@ -674,7 +721,7 @@ before implementing the affected contracts.
   - [ ] Permission checks
   - [ ] TanStack integration decision
 
-- [?] `@ta-sdk/forms`
+- [D] `@ta-sdk/forms`
   - [ ] Schema-derived forms
   - [ ] Client validation
   - [ ] Server validation
@@ -682,7 +729,7 @@ before implementing the affected contracts.
   - [ ] Relationship selectors
   - [ ] File inputs
 
-- [?] `@ta-sdk/ui`
+- [D] `@ta-sdk/ui`
   - [ ] Editable UI components
   - [ ] Data tables
   - [ ] Resource forms
@@ -699,6 +746,18 @@ before implementing the affected contracts.
   - [ ] Verify isolation of bindings, placements, jobs and external effects
 
 - [~] `@ta-sdk/cli`
+  - [x] PKG-01.3 Each capability owns its generators. The CLI discovers
+    and runs them through the package extension contract (05.18.1–05.18.2).
+    - [ ] CLI application scaffolding and battery-provided scaffolding
+    - [ ] Database schema, relationship type and migration generation in db
+    - [D] Typed client generation in the client package (PKG-01.9)
+    - [ ] OpenAPI generation in the HTTP adapter
+    - [ ] Documentation generation
+    - [ ] Editor integration
+    - [ ] Regenerate a server-only app twice without client or HTTP packages.
+      Expect identical schemas, unchanged migration history and no client output.
+    - [ ] Verify a third-party battery contributes a generator without
+      modifying the CLI or requiring a manual registry.
   - [x] Share management operations and authorization with Admin and direct callers
   - [x] Preserve edits, data and one registration per contribution on reinstall
   - [ ] `ta new`
@@ -718,25 +777,15 @@ before implementing the affected contracts.
   - [ ] `ta remove`
   - [ ] `ta doctor`
 
-- [?] `@ta-sdk/cloudflare`
-  - [ ] Alchemy bindings
-  - [ ] Workers
-  - [ ] D1
-  - [ ] R2
-  - [ ] KV
-  - [ ] Queues
-  - [ ] Durable Objects
-  - [ ] Workflows
-  - [ ] Environment management
-
-- [?] `@ta-sdk/codegen`
-  - [ ] Decide whether this package owns the generator specified in 05.18.1
-  - [ ] Typed client generation
-  - [ ] Relationship type generation
-  - [ ] Decide whether this package owns migration generation under 05.18.2
-  - [ ] OpenAPI generation
-  - [ ] Documentation generation
-  - [ ] Editor integration
+- [D] PKG-01.1 Does Cloudflare need a separate `@ta-sdk/cloudflare` package?
+  Keep Cloudflare as the first host. Alchemy owns infrastructure, stages
+  and bindings. Each capability owns its runtime adapter, as in 05.17.2.
+  Revisit when multiple adapters need the same Cloudflare runtime logic.
+  - [ ] Verify a Worker using `@ta-sdk/db/d1` starts without
+    `@ta-sdk/cloudflare`. Remove the D1 binding and expect validation to
+    fail before any provider change.
+  - [ ] Check R2, KV, Queues, Durable Objects and Workflows against the
+    same boundary as their adapters are designed.
 
 - [ ] Documentation
   - [ ] Getting started
@@ -776,17 +825,17 @@ later capabilities as application requirements emerge.
 - [ ] Phase 4 — Background execution
   - [ ] Jobs
   - [ ] Workflows
-  - [ ] Events
-  - [ ] Integrations
-  - [ ] Webhooks
-- [ ] Phase 5 — Client experience
-  - [ ] Typed client
-  - [ ] React
-  - [ ] Forms
-  - [ ] UI
+  - [ ] Verify native Domain event coverage (PKG-01.6)
+  - [ ] Integrations and outbound webhooks (PKG-01.7)
+  - [ ] Inbound webhook verification through core (SEC-09.1)
+- [D] Phase 5 — Client experience (PKG-01.9)
+  - [D] Typed client
+  - [D] React
+  - [D] Forms
+  - [D] UI
 - [ ] Phase 6 — Advanced capabilities
-  - [ ] AI
-  - [ ] Agents
-  - [ ] MCP
+  - [D] AI (PKG-01.8)
+  - [D] Agents (PKG-01.8)
+  - [ ] Interop (generated application CLI and MCP server)
   - [ ] Search
   - [ ] Additional adapters
