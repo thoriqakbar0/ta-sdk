@@ -308,8 +308,10 @@ contracts. The implementation plan at the end tracks delivery separately.
   and duplicate delivery before sharing operation contracts.
   - [x] EXEC-02.1 Effect visibility (DECL-02). Compare a direct handler
     and a generator with the same result, failure and service types.
-  - [~] EXEC-02.2 Which workflow steps need explicit names? Check replay
-    after registration and before welcome dispatch, including repeated calls.
+  - [x] EXEC-02.2 Automatic checkpoints for supported operations and
+    explicit inline or reusable steps. Verify recovery before dispatch.
+  - [~] EXEC-02.3 Identify repeated steps across retries (05.8, SEC-07.3).
+    Reorder recipients on replay and verify each intended delivery once.
 
 - [?] `@ta-sdk/jobs`
   - [ ] Background jobs

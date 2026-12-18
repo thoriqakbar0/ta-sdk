@@ -3078,6 +3078,38 @@ only the handler when its public contract stays the same. Exercise both
 forms with the same typed failure and required service. Check that a
 failure in registration prevents welcome dispatch.
 
+### EXEC-02.2 — Durable workflow steps (locked)
+
+Automatically checkpoint supported SDK operations when the runtime can
+identify the invocation across retries and safely recover its result.
+Keep routine calls readable. In Onboard, a registered customer command
+and the welcome dispatch can each supply their own durable boundary.
+A plain function name or a `yield*` expression alone is insufficient.
+
+Allow an explicit named step even for a supported operation. Use inline
+steps for one-off integrations and reusable steps for shared behavior.
+Both follow the same recovery rules. Illustrative alternatives follow.
+
+```ts
+yield* step('sync-hubspot', () => hubspot.sync(customer))
+```
+
+```ts
+const SyncHubspot = step({ run: syncContact })
+yield* SyncHubspot(customer)
+```
+
+Leave deterministic calculations free of checkpoints. Require explicit
+identity where inference is ambiguous. For external effects, require a
+safe retry or reconciliation contract under SEC-07.3. A step name alone
+cannot establish whether a remote write succeeded.
+
+Restart Onboard after registration and before dispatch. Verify one
+customer and one logical welcome delivery. Lose an acknowledgement
+after a remote write in each explicit form. Verify reconciliation or
+a visible unresolved outcome without blind replay. Keep invocation
+identity and repeated calls open under EXEC-02.3.
+
 ## Billing, subscriptions and usage
 
 `@ta-sdk/billing` should let an app answer three questions for a personal account or workspace. What plan is active? What does it allow? Which verified change explains the answer?
