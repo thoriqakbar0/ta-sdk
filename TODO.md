@@ -14,13 +14,14 @@ contracts. The implementation plan at the end tracks delivery separately.
 
 - [x] DECL-01 Object-first operation declarations
   - [x] DECL-02 Static and pure `set`, native Effect and generator `run`
-  - [~] DECL-03 Check input and output inference, diagnostics and named references
+  - [x] DECL-03 Check input and output inference, diagnostics and named references
     - [x] DECL-03.1 Direct mapping, model field lists and explicit input schemas
     - [x] DECL-03.2 Output declarations and result inference
     - [x] DECL-03.3 Named operation references
-    - [~] DECL-03.4 Type errors and diagnostics
-  - [ ] DECL-04 Reconcile 05.9–05.15 and APPROVAL-01 examples, then check jobs
-    and workflows against the convention before resuming APPROVAL-01.2
+    - [x] DECL-03.4 Type errors and diagnostics
+  - [x] DECL-04 Reconcile model, approval, job and workflow declarations
+    - [x] DECL-04.1 Keep requires independent and gate approval on .use(approvable)
+    - [x] DECL-04.2 Shared properties and restrictions by operation type
 
 - [x] Route all infrastructure operations through Alchemy, including runtime provisioning
   - [ ] Verify missing bindings fail before any provider change
@@ -84,6 +85,7 @@ contracts. The implementation plan at the end tracks delivery separately.
     - [x] 05.9.1 Inline actions, extracted definitions, maps and capabilities
     - [x] 05.9.2 Checked capability composition and conflict diagnostics
     - [x] 05.9.3 Typed behaviors, configurable factories and nested composition
+    - [x] 05.9.4 Pass default behaviors directly and call them with arguments
     - [x] Custom action inputs
     - [x] 05.11 Updated record by default or a custom action reply
     - [x] 05.12 Custom reply schemas with `output`
@@ -202,8 +204,12 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [x] APPROVAL-01 Action requirements and reusable policies, model
     shorthand and durable Effect requests
   - [x] APPROVAL-01.1 Approval vocabulary and domain boundaries
-  - [ ] APPROVAL-01.2 Business records and review lifecycles
-  - [ ] APPROVAL-01.3 Approval outcomes, execution and retries
+  - [x] APPROVAL-01.2 Business records and review lifecycles
+  - [x] APPROVAL-01.3 Approval outcomes, execution and retries
+    - [x] APPROVAL-01.3.1 Caller result during review and execution
+      (DECL-03.2). Verify pending and completed calls with output disabled.
+    - [~] APPROVAL-01.3.2 Compare operation results across jobs and
+      workflows (01.3.1). Check a restart between approval and job dispatch.
   - [ ] APPROVAL-01.4 Shared safeguards and reviewer visibility
   - [ ] APPROVAL-02 Resolve a specific manager and scoped role reviewers
   - [ ] APPROVAL-03 Decide review order, rejection, changes and resubmission
@@ -294,6 +300,16 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Meter reconciliation
 
 ## 04. Background execution
+
+- [x] EXEC-01 Dispatch through jobs with a default queue and optional
+  shared queues. Verify two jobs share a limit without caller changes.
+- [~] EXEC-02 Map native Alchemy Domain and Effect capabilities to EXEC-01
+  and APPROVAL-01.3.1. Verify restart after consent, durable dispatch
+  and duplicate delivery before sharing operation contracts.
+  - [x] EXEC-02.1 Effect visibility (DECL-02). Compare a direct handler
+    and a generator with the same result, failure and service types.
+  - [~] EXEC-02.2 Which workflow steps need explicit names? Check replay
+    after registration and before welcome dispatch, including repeated calls.
 
 - [?] `@ta-sdk/jobs`
   - [ ] Background jobs
@@ -591,7 +607,7 @@ before implementing the affected contracts.
   - [ ] Production access controls
 
 - [?] `@ta-sdk/audit`
-  - [x] Model-level .auditable() convention
+  - [x] Model-level .use(auditable) convention
   - [ ] Audit event storage
   - [ ] Actor attribution
   - [ ] Change history
@@ -676,6 +692,7 @@ before implementing the affected contracts.
   - [ ] `ta seed`
   - [ ] `ta test`
   - [ ] `ta inspect`
+  - [ ] Implement `ta check` and `ta check --json` (DECL-03.4)
   - [ ] `ta verify`
   - [ ] `ta tinker`
   - [ ] `ta deploy`

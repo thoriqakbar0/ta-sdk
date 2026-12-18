@@ -35,8 +35,8 @@ decisions, jobs and workflows. Name the applicable inputs, outputs,
 requirements and behavior together so adding a rule leaves callers
 unchanged. Preserve typed instance calls, authorization, explicit client
 registration and native Effect composition. See DECL-02 for handler forms.
-See DECL-03.1 for inputs and DECL-03.2 for outputs. Earlier positional
-and chained examples await reconciliation in DECL-04.
+See DECL-03.1 for inputs and DECL-03.2 for outputs. DECL-04 reviews
+consistency across operation kinds.
 
 Try a CRM discount and a leave request. Add an approval rule to each
 without changing callers. Check whether the handler stays readable and
@@ -164,6 +164,91 @@ existing model members at declaration time and name the conflicting key.
 Verify that the alias and `Article.publish` identify the same command.
 Register only publish and confirm rename stays private. Deny an unauthorized
 call through either name. Reject a custom action shadowing `Article.find`.
+
+### DECL-03.4 — Type errors and diagnostics (locked)
+
+Keep native TypeScript checking and inference. Add targeted type hints
+where generic errors obscure the offending field, handler or contribution.
+Require no compiler fork, editor plugin or manual setup. Check declarations
+at registration too, including untyped inputs. Report problems at the
+earliest reliable point. Keep runtime validation and typed failures intact.
+
+Share SDK diagnostics across automatic development checks in `ta dev`,
+human-readable `ta check` and machine-readable `ta check --json` for agents
+and CI. Run local declaration checks without starting the application or
+requiring deployment credentials. Return a failing exit code for errors.
+Give each SDK diagnostic a stable code, severity, affected declaration,
+cause and corrective action. Include source locations and related origins
+when available. Preserve native compiler diagnostics without depending on
+their wording. Redact sensitive data in every format under SEC-07.2.4.
+
+Verify a misspelled field and duplicate action in imported contributions.
+Check both mistakes appear together, identify the offending members and
+suggest a correction. Match SDK codes across text and JSON. Repeat with
+an untyped duplicate, then fix both issues and verify a clean run. Ensure
+sample secrets never appear in the output.
+
+### DECL-04.1 — Requirements and approval (locked)
+
+Use `requires` for prerequisites such as permissions and entitlements.
+Only models composed with `.use(approvable)` expose `approval` on actions.
+Apply the capability before declaring protected actions. Installing the
+package alone enables nothing. Enabling the capability alone selects no
+reviewer. Keep `requires` available independently.
+
+Use `approval` for additional consent. Normalize a direct reviewer or
+relationship selector into a policy with a `by` requirement. Accept an
+inline policy or a reusable policy under the same property. This keeps
+review visible when a rule grows from one reviewer to a shared policy.
+
+```ts
+const editorial = approval({ by: Editor })
+const Article = model(articleFields)
+  .use(approvable)
+  .actions({
+    publish: {
+      requires: CanPublish,
+      approval: editorial,
+      set: { published: true },
+    },
+  })
+```
+
+Remove the capability and verify TypeScript rejects the approval property.
+Reject untyped declarations at registration with a suggestion to add
+`.use(approvable)`. Never silently ignore a review rule. Apply the same
+check to extracted action maps and nested contributions.
+
+Verify that `approval: Editor`, `approval: { by: Editor }` and
+`approval: editorial` require equivalent consent in the same scope.
+Deny an ineligible caller even with approval. An eligible caller still
+needs the required consent before the protected change can proceed.
+Preserve the existing billing threshold shorthand and SEC-04 checks.
+Reviewer resolution and business lifecycle rules remain separate.
+
+### DECL-04.2 — Shared properties and capability extensions (locked)
+
+Actions, queries, decisions, jobs and workflows share `input`, `output`,
+`requires` and `run` with the semantics of their operation kind. Only
+record mutations may replace `run` with `set`. Keep queries read-only,
+decisions atomic and workflow review steps explicit.
+
+Model capabilities can extend the action declaration itself. Expose only
+properties contributed by the composition at the point of declaration.
+Use the same public behavior contract for SDK, application and third-party
+extensions. For example, only `.use(approvable)` supplies `approval`.
+This keeps autocomplete relevant and makes a property's origin inspectable.
+
+Reject missing capabilities, unsupported properties and conflicting
+contributions at registration and statically where known. Extensions
+cannot override built-in semantics, bypass validation or grant authority.
+Specific custom property names and execution hooks remain separate decisions.
+
+Verify that a custom behavior makes its typed property available only on
+composed models. Reject the same action on a bare model, including through
+an imported map. Reject `set` on a query, decision, job or workflow.
+Verify a job and workflow can declare `input` and `run` without model
+capabilities. Check diagnostics identify the unsupported property.
 
 ### Laravel-style conveniences
 
@@ -409,7 +494,7 @@ models remains open.
 ```ts
 // models/contact.ts
 import { Schema } from 'effect'
-import { model, text, email, date, boolean, oneOf, belongsTo } from '@ta-sdk/db'
+import { model, text, email, date, boolean, oneOf, belongsTo, auditable } from '@ta-sdk/db'
 import { Branch } from '~/models/branch'
 import { Company } from '~/models/company'
 
@@ -428,7 +513,7 @@ export const Contact = model({
   .index('company', 'name')
   .scope(Branch)
   .recoverable()
-  .auditable()
+  .use(auditable)
 
 type ContactRecord = typeof Contact.Type
 const Contacts = Schema.Array(Contact)
@@ -513,7 +598,7 @@ defaults to `restrict`. Block deletion while dependent records exist. Opt into
 to clear their reference. Reject `setNull` on a non-nullable relationship.
 Enforce scope boundaries and business rules throughout the operation.
 
-**03.6 — Audit history.** Opt into `.auditable()` independently of recovery.
+**03.6 — Audit history.** Opt into `.use(auditable)` independently of recovery.
 Record the verified actor, timestamp and changes. Derive history from Domain
 events where they contain enough information. Exclude sensitive fields by
 default. Give `Contact.history(id)` its own permission and retention rules.
@@ -682,12 +767,15 @@ rules as generated writes. Keep server-managed fields protected from generic
 client writes.
 
 ```ts
-// Earlier handler syntax, pending DECL-04
-export const winDeal = Deal.action(function* (deal) {
-  if (deal.stage !== 'open') {
-    return yield* new DealNotOpen()
-  }
-  return { stage: 'won' }
+export const Deal = model(dealFields).actions({
+  win: {
+    *run(deal) {
+      if (deal.stage !== 'open') {
+        return yield* new DealNotOpen()
+      }
+      return { stage: 'won' }
+    },
+  },
 })
 ```
 
@@ -698,8 +786,8 @@ For example, `deal.win()` and its permission reference identify the same
 command. Use `Deal.win` for its reference as specified in DECL-03.3.
 Exporting the action does not register it for clients. Verify that an authorized
 call wins an open deal. A fresh call against the current revision of a closed
-deal must fail with `DealNotOpen` and leave its state unchanged. The example
-omits timestamps and events pending their design.
+deal must fail with `DealNotOpen` and leave its state unchanged. See 05.15.1
+for the same action with a business event.
 
 **05.9.1 — Model behavior and composition (locked).** Define behavior
 inline by default. Keys in `.actions({ ... })` become typed instance
@@ -729,7 +817,7 @@ Defer multiple arguments to a single call.
 ```ts
 const Article = model({ title: text(), published: boolean().default(false) })
   .actions(publishing)
-  .use(timestamps())
+  .use(timestamps)
   .actions({ rename: { set: ['title'] } })
 ```
 
@@ -777,6 +865,21 @@ Verify Contact starts with status new and archived false. Check both
 definition on another model with a different initial status and verify
 independent defaults. Reject a second contribution of archive. Check
 the plain object equivalent yields the same operations and permissions.
+
+**05.9.4 — Behavior invocation (locked).** Pass the behavior directly
+to `.use()` when its defaults suffice. Call it only to supply options
+or required arguments. Apply this convention to SDK, application and
+third-party behaviors. A factory with required arguments has no bare form.
+
+```ts
+const Article = model(articleFields).use(approvable)
+const PriorityLead = model(leadFields).use(manageable('priority'))
+```
+
+Default and configured forms use the same composition and conflict checks.
+Verify the default reference exposes its typed contributions without an
+empty call. Check a configured variant retains them and reject a missing
+required argument. Keep the descriptor implementation open.
 
 **05.10 — Action inputs (locked).** Apply DECL-03.1. Omit `input` for
 record-only handlers. The following action accepts a percentage.
@@ -870,9 +973,10 @@ schema still describes record data. Each `.change()` proposes a patch without
 writing it. Commit all changes in one Alchemy Domain decision or reject them all.
 
 ```ts
-export const transferStock = decision(
-  { from: Inventory.ref, to: Inventory.ref, quantity: integer.min(1) },
-  function* ({ from, to, quantity }) {
+export const transferStock = decision({
+  input: { from: Inventory.ref, to: Inventory.ref, quantity: integer.min(1) },
+
+  *run({ from, to, quantity }) {
     if (from.quantity < quantity) {
       return yield* new InsufficientStock()
     }
@@ -881,7 +985,7 @@ export const transferStock = decision(
       to.change({ quantity: to.quantity + quantity }),
     ]
   },
-)
+})
 ```
 
 The sketch shows the stock rule. The transfer must also require the same
@@ -897,7 +1001,7 @@ either side, both balances must remain unchanged.
 creation, updates, deletion and, on recoverable models, restoration. Apps
 declare typed business events such as `DealWon` explicitly so consumers can
 respond to business intent without comparing snapshots. Both use Alchemy
-Domain. Event recording is independent of the `.auditable()` history feature.
+Domain. Event recording is independent of the `.use(auditable)` history feature.
 
 Commit events and changes together. Associate each event with its participant.
 Apply each state change once, even when both event categories describe it.
@@ -912,16 +1016,20 @@ must record neither event and leave both balances unchanged.
 same form in a record action and on each participant in a decision.
 
 ```ts
-export const DealWon = Deal.event({ amount: integer })
+const BaseDeal = model(dealFields)
+export const DealWon = BaseDeal.event({ amount: integer })
 
-export const winDeal = Deal.action(function* (deal) {
-  if (deal.stage !== 'open') {
-    return yield* new DealNotOpen()
-  }
-
-  return deal
-    .change({ stage: 'won' })
-    .emit(DealWon, { amount: deal.amount })
+export const Deal = BaseDeal.actions({
+  win: {
+    *run(deal) {
+      if (deal.stage !== 'open') {
+        return yield* new DealNotOpen()
+      }
+      return deal
+        .change({ stage: 'won' })
+        .emit(DealWon, { amount: deal.amount })
+    },
+  },
 })
 ```
 
@@ -2749,23 +2857,30 @@ Admin. Attach review to a named action (05.9) so each operation can declare
 its own requirement. A reusable policy expresses the same requirement
 across actions. Keep the operation and its review rule visible together.
 
-Proposed signatures for a direct requirement and a reusable policy:
+Use DECL-04.1 for a direct reviewer selector and a reusable policy.
+The application chooses the business states under APPROVAL-01.2.
 
 ```ts
-export const submitLeave = Leave.action(function* () {
-  return { status: 'approved' }
-}).approveBy(leave => leave.employee.manager)
+const Leave = model(leaveFields).use(approvable).actions({
+  schedule: {
+    approval: leave => leave.employee.manager,
+    set: { status: 'scheduled' },
+  },
+})
 
 const purchasing = approval({ by: DepartmentHead })
-export const issueOrder = Order.action(function* () {
-  return { status: 'issued' }
-}).requires(purchasing)
+const Order = model(orderFields).use(approvable).actions({
+  issue: {
+    approval: purchasing,
+    set: { status: 'issued' },
+  },
+})
 ```
 
-Offer `approvable()` as model shorthand for generated actions using the
-same policy. Keep approval history in separate records. Applications need
-no approval columns. Preserve explicit API registration and prevent direct
-writes from bypassing review.
+Require the approvable capability for model approval behavior, including
+generated review actions. Keep history separate from application records.
+Applications need no approval columns. Preserve explicit API registration
+and prevent direct writes from bypassing review.
 
 Support `yield* Approval.request(...)` inside advanced Effect workflows.
 Persist the request and continuation through durable execution using
@@ -2808,7 +2923,160 @@ first approval, show one decision and one outstanding requirement. After
 both approve, show two decisions and a satisfied request.
 Verify the same vocabulary covers leave without a purchasing dependency.
 
-Lifecycle, execution, visibility and reviewer selection remain open.
+### APPROVAL-01.2 — Business records and review lifecycles (locked)
+
+Keep business state independent of review state. Each protected action
+defines its own business change and has its own review requests. Pending,
+rejected, withdrawn or expired requests leave that change unapplied.
+Approval permits execution after revalidation. Only successful execution
+applies the change. Preserve prior decisions through failures, reversals
+and subsequent requests. Require fresh review for material changes.
+Never let a generic update bypass a protected action.
+
+Use `.use(approvable)` for explicit action policies. Configure a default
+submission with `.use(approvable({ by }))` to supply submit and withdraw
+without requiring a business status field. Both forms support action-specific
+rules. Keep the default review independent of reviews for other actions.
+
+```ts
+const Leave = model(leaveFields)
+  .use(approvable({ by: leave => leave.employee.manager }))
+  .actions({
+    extend: { approval: HR, set: ['end'] },
+  })
+```
+
+Expose singular `leave.approval` only for an unambiguous default review.
+Derive its status and timestamps from that process. Show draft before
+submission. Support pending, approved, rejected, withdrawn and expired
+review states. Use `leave.approvals` for authorized pending requests,
+history and operation-specific lookup by typed reference such as
+`Leave.extend`. An extension must never replace the default review.
+
+Verify that scheduling leave and then requesting cancellation keeps leave
+scheduled throughout cancellation review. Reject cancellation and confirm
+the original approval remains intact. Approve a new cancellation request
+and execute it successfully. Expect cancelled leave and all three reviews
+in history. Repeat a default submission on a model without a status field.
+
+### APPROVAL-01.3 — Approval outcomes, execution and retries (locked)
+
+Automatically resume the protected operation once all required consent
+is recorded and current checks pass. Allow an action to require an
+authorized manual release instead. Keep the same checks in both modes.
+For example, issuing an order resumes after Finance approves by default.
+With manual release the order waits for an authorized start.
+
+Track approval and execution independently. Use the shared durable runtime
+and Alchemy Domain continuation for attempts, recovery and audit. Reuse
+the logical operation key and receipts under 05.8 and SEC-07.3. Allow
+action-specific or reusable retry policies within those safeguards.
+This keeps ordinary actions free of custom orchestration.
+
+Recheck authority, inputs, revision, business conditions and approval
+validity on resume and before irreversible steps under SEC-04. Stop on
+denial. Require fresh consent when the approved intent changes materially
+or required consent expires or becomes invalid. A transient failure alone
+does not require another vote. Preserve the decision even if execution
+fails. Allow authorized inspection of attempts and safe manual retries.
+
+Verify a restart after a transient pre-dispatch failure resumes once
+without another vote. Race two manual starts and expect one issuance.
+Lose the supplier response after dispatch and reconcile before retrying.
+If safe recovery cannot be established, show an unresolved execution
+and preserve approval without resending. Change the amount before
+release and verify the old approval cannot issue the order.
+
+### APPROVAL-01.3.1 — Caller result during review and execution (locked)
+
+Infer `Operation<T>` from an action that declares approval, even when
+a conditional rule skips review. Ordinary actions still return `T`.
+Derive `T` from DECL-03.2, including authorized projections, custom
+results and void. This keeps the call site stable across policy outcomes.
+
+Return promptly with an operation identity and authorized review and
+execution information. Use a discriminated union with narrowing helpers.
+Distinguish pending review, approved work awaiting release or execution,
+unresolved execution and terminal outcomes. Only successful completion
+exposes the business result. Preserve typed failures independently.
+
+```ts
+const result = yield* article.publish()
+if (result.pending) return result.approval
+if (result.completed) return result.value
+```
+
+Inside a durable workflow, explicitly await completion with
+`const published = yield* result.wait()`. Resume by operation identity
+after restart. Recheck access before returning the result. Rejection,
+withdrawal, expiry and terminal execution failure yield typed failures.
+Keep unresolved dispatch visible until reconciled.
+
+Verify a conditional refund returns the same operation type above and
+below the review threshold. Reject access to the value while pending.
+With `output: false`, verify the operation remains inspectable and a
+successful wait returns void. Restart during review and verify the next
+workflow step runs only after successful execution.
+
+APPROVAL-01.3.2 remains open. Compare queued jobs and durable workflows
+before deciding which parts of this contract belong across the SDK.
+
+## Background execution
+
+### EXEC-01 — Job dispatch and queue selection (locked)
+
+Dispatch through the job. Derive a default queue when the developer
+omits one. Allow multiple jobs to reference a named queue to share
+delivery, retry and concurrency policies within SDK safeguards.
+Keep Alchemy responsible for provisioning and binding infrastructure.
+Applications can isolate workloads without changing their callers.
+
+```ts
+const SendEmail = job({ run: sendEmail })
+yield* SendEmail.dispatch(input)
+```
+
+To share a queue, change only the declarations.
+
+```ts
+const Emails = queue({ concurrency: 50, retries: 3 })
+const SendEmail = job({ queue: Emails, run: sendEmail })
+const SendInvoice = job({ queue: Emails, run: sendInvoice })
+```
+
+Verify dispatch without queue configuration. Move both jobs to Emails
+and confirm the same calls respect one shared concurrency limit across
+both handlers. Preserve tenant scope and delivery identity on retries.
+The example values are application choices. Physical queue layout,
+provider mappings and result contracts remain open.
+
+### EXEC-02.1 — Effect visibility in jobs and workflows (locked)
+
+Keep everyday handlers enjoyable to read and write. Pass an existing
+Effect-returning function directly to `run` for a single operation.
+Use `*run` and `yield*` by default to compose operations. Allow native
+Effect functions and combinators wherever they make the behavior clearer.
+A simple handler needs no explicit Effect import or runtime setup.
+
+```ts
+const Welcome = job({ run: sendWelcome })
+
+const Onboard = workflow({
+  *run(input) {
+    const user = yield* registerUser(input)
+    yield* Welcome.dispatch({ userId: user.id })
+  },
+})
+```
+
+Use the same DECL-02 execution contract throughout. Preserve inferred
+inputs, results, typed failures and service requirements. Keep direct
+async handlers deferred. Generator syntax alone gives no replay guarantee.
+
+Verify a developer or coding agent can add a second operation by changing
+only the handler when its public contract stays the same. Exercise both
+forms with the same typed failure and required service. Check that a
+failure in registration prevents welcome dispatch.
 
 ## Billing, subscriptions and usage
 
@@ -2829,7 +3097,7 @@ Require an explicit authorized choice when the relationship is ambiguous.
 ```ts
 import { billable } from '@ta-sdk/billing'
 
-const Workspace = model({ name: text() }).use(billable())
+const Workspace = model({ name: text() }).use(billable)
 ```
 
 This declaration alone grants no billing authority, records no usage and
