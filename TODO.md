@@ -1,7 +1,8 @@
 # @ta-sdk — Master TODO
 
 This checklist tracks design decisions. See [SPEC.md](SPEC.md) for the current
-contracts. The implementation plan at the end tracks delivery separately.
+contracts. A locked decision can still have open details or verification
+work. The implementation plan at the end tracks delivery separately.
 
 - `[x]` Design locked
 - `[~]` Partially designed
@@ -31,16 +32,16 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [x] Alchemy Domain execution foundation
   - [x] Package-based architecture
   - [x] optional() helper
-  - [ ] API registration
+  - [x] Explicitly select public operations. Keep other exports internal.
+  - [ ] Decide registration syntax and package configuration
   - [x] Typed operation references (DECL-03.3)
-  - [ ] Public and internal operations
-  - [ ] Authorization contracts
-  - [ ] Error conventions
-  - [ ] Request context
+  - [~] Authorization contracts (DECL-04.1, SEC-09)
+  - [~] Error conventions (SEC-07.2.1)
+  - [~] Request context (request-local actor and scope)
   - [ ] Middleware
-  - [ ] Service composition
+  - [x] Compose services with native Effect Layers
   - [ ] Runtime bootstrap
-  - [ ] Package extension contracts
+  - [~] Package extension contracts (shared battery conventions)
 
 - [~] `@ta-sdk/db`
   - [x] 01 — Model
@@ -48,6 +49,7 @@ contracts. The implementation plan at the end tracks delivery separately.
     - [x] Native type inference
     - [x] Schema composition
     - [x] Separate input and output schemas
+    - [ ] Define how SDK models map to Alchemy Domain models
   - [x] 02 — Fields
     - [x] Immutable field constants
     - [x] Primitive field vocabulary
@@ -58,6 +60,7 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [x] 03 — Persistence
     - [x] Automatic system fields
     - [x] Configurable prefixed IDs
+      - [ ] Choose the suffix algorithm and configuration syntax (03.2)
     - [x] Recoverable records
     - [x] Active-record uniqueness
     - [x] Referential integrity
@@ -73,20 +76,20 @@ contracts. The implementation plan at the end tracks delivery separately.
     - [x] Named aggregates
     - [x] Field selection
   - [~] 05 — Operations
-    - [x] Standard CRUD
-    - [x] Missing records
-    - [x] Optional results
-    - [x] Pagination and streaming
-    - [x] Bulk writes
-    - [x] Bulk failures
-    - [x] Bulk results
-    - [x] Idempotency
+    - [x] 05.1 Standard CRUD
+    - [x] 05.2 Missing records
+    - [x] 05.3 Optional results
+    - [x] 05.4 Pagination and streaming
+    - [x] 05.5 Bulk writes
+    - [x] 05.6 Bulk failures
+    - [x] 05.7 Bulk results
+    - [x] 05.8 Idempotency
     - [x] 05.9 Named model actions called as instance methods
     - [x] 05.9.1 Inline actions, extracted definitions, maps and capabilities
     - [x] 05.9.2 Checked capability composition and conflict diagnostics
     - [x] 05.9.3 Typed behaviors, configurable factories and nested composition
     - [x] 05.9.4 Pass default behaviors directly and call them with arguments
-    - [x] Custom action inputs
+    - [x] 05.10 Custom action inputs
     - [x] 05.11 Updated record by default or a custom action reply
     - [x] 05.12 Custom reply schemas with `output`
     - [x] 05.13 Standalone custom queries
@@ -100,7 +103,7 @@ contracts. The implementation plan at the end tracks delivery separately.
     - [x] 05.16.4 Emit `null` for missing records and keep watching while authorized
     - [x] 05.16.5 Use native Effect Stream scopes for subscription cleanup
     - [x] 05.16.6 Keep only the latest authorized snapshot for slow consumers
-  - [ ] Database adapters
+  - [~] Database adapters
     - [x] Drizzle as SQL foundation
     - [x] 05.17 Select the database through a native Effect Layer in the Alchemy stack
     - [x] 05.17.1 Infer database capabilities and validate runtime support before writes
@@ -125,14 +128,15 @@ contracts. The implementation plan at the end tracks delivery separately.
       - [ ] Evaluate Kyber against the same watch tests as the fallback
     - [ ] SQLite
     - [ ] Adapter compatibility
-  - [~] Database lifecycle
+  - [~] 05.18 Database lifecycle
     - [x] 05.18.1 Automatically derive inspectable Drizzle schemas per dialect
     - [x] 05.18.2 Local sync, inspectable drafts and explicit migration generation
       - [ ] Verify Drizzle Kit baselines, clean replay and Alchemy deployment isolation
     - [x] 05.18.3 Risk classification, explicit intent and optional phased migrations
-    - [ ] Data backfills
+    - [ ] Decide migration intent and phased workflow syntax (05.18.3)
+    - [~] Data backfills (resume and reconcile concurrent writes)
     - [ ] Seeding
-    - [ ] Database portability
+    - [~] Database portability (adapter checks and populated migrations)
 
 - [~] `@ta-sdk/testing`
   - [x] Real isolated database strategy
@@ -180,23 +184,23 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [~] Memberships
   - [~] Invitations
   - [ ] Workspace lifecycle
-  - [ ] Workspace switching
-  - [ ] Scoped context services
+  - [~] Workspace switching (discard stale results and detach old watches)
+  - [~] Scoped context services (verified actor and workspace through Effect)
   - [ ] Role assignment API
-  - [ ] Permission resolution
-  - [ ] Membership revocation
+  - [~] Permission resolution (current membership and scoped grants)
+  - [~] Membership revocation (SEC-05)
   - [ ] Cross-scope operations
   - [ ] Tenant data portability
   - [ ] Tenant deletion
 
 - [?] `@ta-sdk/access`
   - [ ] Decide whether this belongs in core
-  - [ ] Authorization rules
+  - [~] Authorization rules (SEC-09)
   - [ ] Permission composition
   - [ ] Role composition
-  - [ ] Resource ownership
-  - [ ] Field-level authorization
-  - [ ] Contextual authorization
+  - [~] Resource ownership (workspace and personal scopes)
+  - [~] Field-level authorization (SEC-02)
+  - [~] Contextual authorization (SEC-06.1)
   - [ ] Permission inspection
   - [ ] Custom authorization services
 
@@ -220,6 +224,7 @@ contracts. The implementation plan at the end tracks delivery separately.
 - [~] `@ta-sdk/billing`
   - [~] Billing accounts
     - [x] BILL-01 Seller and payer relationship with billable model defaults
+    - [ ] Define the explicit seller and payer relationship API (BILL-01)
     - [x] BILL-02 Beneficiaries and consumption attribution
   - [~] Financial adjustments
     - [x] BILL-03.1.2.2.1.2.3.2.3.1 Authorization, approval and amount limits
@@ -270,34 +275,34 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [~] Usage metering
   - [~] Capacity limits
   - [ ] Trials
-  - [ ] Upgrades and downgrades
-  - [ ] Cancellation
-  - [ ] Invoices
+  - [~] Upgrades and downgrades (effective dates and reduced limits)
+  - [~] Cancellation (scheduled cancellation and current access)
+  - [~] Invoices (reconciliation against metered usage)
   - [ ] Payment methods
-  - [ ] Refunds
+  - [~] Refunds (approval scope locked, allocation open)
   - [ ] Discounts and coupons
   - [ ] Tax handling
-  - [ ] Failed payment recovery
+  - [~] Failed payment recovery (dunning and reactivation rules locked above)
   - [ ] Stripe adapter
   - [ ] Additional provider adapters
 
 - [?] `@ta-sdk/entitlements`
   - [ ] Decide whether to keep inside billing
-  - [ ] Feature entitlements
-  - [ ] Plan-based restrictions
+  - [~] Feature entitlements (SEC-09)
+  - [~] Plan-based restrictions (SEC-09)
   - [ ] Custom grants
   - [ ] Expiration
-  - [ ] Usage limits
+  - [~] Usage limits (SEC-08.4.3)
   - [ ] Entitlement inspection
 
 - [?] `@ta-sdk/metering`
   - [ ] Decide whether to keep inside billing
-  - [ ] Usage events
-  - [ ] Consumption tracking
-  - [ ] Quotas
-  - [ ] Reservations
+  - [~] Usage events (stable identity and corrections)
+  - [~] Consumption tracking (BILL-02)
+  - [~] Quotas (atomic seat admission)
+  - [~] Reservations (pending invitations)
   - [ ] Aggregation
-  - [ ] Meter reconciliation
+  - [~] Meter reconciliation (provider acknowledgements and invoice quantities)
 
 ## 04. Background execution
 
@@ -310,31 +315,33 @@ contracts. The implementation plan at the end tracks delivery separately.
     and a generator with the same result, failure and service types.
   - [x] EXEC-02.2 Automatic checkpoints for supported operations and
     explicit inline or reusable steps. Verify recovery before dispatch.
-  - [~] EXEC-02.3 Identify repeated steps across retries (05.8, SEC-07.3).
+  - [~] EXEC-02.3 Decide how to identify repeated calls to the same step
+    across retries (05.8, SEC-07.3).
     Reorder recipients on replay and verify each intended delivery once.
 
 - [?] `@ta-sdk/jobs`
-  - [ ] Background jobs
-  - [ ] Queue dispatch
+  - [~] Background jobs (EXEC-01, EXEC-02.1)
+  - [x] Default and shared queue dispatch (EXEC-01)
+  - [ ] Decide physical queue layout and provider mappings (EXEC-01)
   - [ ] Delayed execution
   - [ ] Scheduled jobs
-  - [ ] Retry policies
-  - [ ] Idempotency
+  - [~] Retry policies (SEC-07.3)
+  - [~] Idempotency (preserve delivery identity on retries)
   - [ ] Dead-letter handling
-  - [ ] Concurrency limits
+  - [~] Concurrency limits (shared queues under EXEC-01)
   - [ ] Job cancellation
-  - [ ] Tenant context propagation
+  - [~] Tenant context propagation (recheck current access before delivery)
   - [ ] Job inspection
 
 - [?] `@ta-sdk/workflows`
-  - [ ] Durable workflows
-  - [ ] Multi-step operations
-  - [ ] Checkpoints
+  - [~] Durable workflows (EXEC-02.1, EXEC-02.2)
+  - [~] Multi-step operations (EXEC-02.2)
+  - [x] Automatic and explicit checkpoints (EXEC-02.2)
   - [ ] Durable timers
   - [ ] External signals
-  - [ ] Human approval steps (see APPROVAL-01)
-  - [ ] Compensation
-  - [ ] Workflow recovery
+  - [~] Human approval steps (APPROVAL-01.3.1)
+  - [~] Compensation (SEC-07.4)
+  - [~] Workflow recovery (EXEC-02.2, EXEC-02.3)
   - [ ] Workflow versioning
 
 - [?] `@ta-sdk/events`
@@ -342,7 +349,7 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Domain event subscriptions
   - [ ] Event handlers
   - [ ] Event delivery guarantees
-  - [ ] Event replay
+  - [~] Event replay (SEC-07.4)
   - [ ] Event versioning
   - [ ] Transactional outbox
 
@@ -369,14 +376,14 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Scheduled notifications
   - [ ] Digests
 
-- [?] `@ta-sdk/webhooks`
-  - [ ] Incoming webhooks
+- [~] Webhooks (SEC-09.1 requires no separate package)
+  - [~] Incoming webhooks (SEC-09.1)
   - [ ] Outgoing webhooks
-  - [ ] Signature verification
+  - [x] Provider-specific signature and freshness checks (SEC-09.1)
   - [ ] Delivery retries
-  - [ ] Idempotency
+  - [~] Idempotency (receipt checks under SEC-09.1.2, ordering open under SEC-09.3)
   - [ ] Delivery history
-  - [ ] Replay
+  - [~] Replay (authenticated delivery evidence under SEC-09.1.2)
 
 - [?] `@ta-sdk/integrations`
   - [ ] OAuth connections
@@ -395,8 +402,8 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Model attachments
   - [ ] Private and public files
   - [ ] Multipart uploads
-  - [ ] File validation
-  - [ ] Tenant isolation
+  - [~] File validation (import safeguards under SEC-08.2.2)
+  - [~] Tenant isolation (scoped file access)
   - [ ] Storage quotas
   - [ ] Cloudflare R2 adapter
   - [ ] S3-compatible adapter
@@ -404,13 +411,13 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [x] Optional battery with shared import execution (SEC-08.2.2)
   - [ ] CSV imports
   - [ ] Spreadsheet imports
-  - [ ] Field mapping
-  - [ ] Schema validation
-  - [ ] Duplicate detection
-  - [ ] Background processing
+  - [~] Field mapping (writable fields only)
+  - [~] Schema validation (model rules)
+  - [~] Duplicate detection (tenant-scoped matching)
+  - [~] Background processing (durable imports under SEC-08.2)
   - [ ] Progress reporting
-  - [ ] Failure reports
-  - [ ] Data exports
+  - [~] Failure reports (access and retention)
+  - [~] Data exports (separate export permission)
 
 - [?] `@ta-sdk/search`
   - [ ] Searchable models
@@ -419,7 +426,7 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Filtering
   - [ ] Ranking
   - [ ] Facets
-  - [ ] Authorization-aware results
+  - [~] Authorization-aware results (recheck source access)
   - [ ] Vector search
   - [ ] Reindexing
 
@@ -435,6 +442,7 @@ contracts. The implementation plan at the end tracks delivery separately.
 ## 07. Product capabilities
 
 - [~] `@ta-sdk/flags`
+  - [x] Use flags as the first battery, independent of permissions and entitlements
   - [~] Feature definitions
   - [~] Percentage rollouts
   - [~] Stable cohorts
@@ -443,7 +451,9 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Environment targeting
   - [ ] Kill switches
   - [ ] Experiments
-  - [ ] Decision inspection
+  - [x] Explain the same decision in CLI and Admin without recording exposure
+  - [x] Reject stale rollout edits and audit authorized changes
+  - [ ] Choose the rollout state store
 
 - [~] `@ta-sdk/analytics`
   - [~] Product events
@@ -454,7 +464,7 @@ contracts. The implementation plan at the end tracks delivery separately.
   - [ ] Funnels
   - [ ] Retention
   - [ ] Provider adapters
-  - [ ] Privacy controls
+  - [~] Privacy controls (collection, retention, deletion and access policies)
 
 - [?] `@ta-sdk/settings`
   - [ ] Typed application settings
@@ -515,6 +525,7 @@ before implementing the affected contracts.
 - [x] Require a security pass for every SDK design decision
 - [x] SEC-01 Require explicit model placement with multiple logical databases
 - [x] SEC-02 Derive query access from read grants and authorize derived results separately
+  - [ ] Decide how apps declare narrower query restrictions
 - [x] SEC-03 Isolate connection reuse by privilege and verify cleanup
 - [x] SEC-04 Immutable execution plans, risk-based authorization and stricter app policies
 - [x] SEC-05 Recheck authority, validate revisions, react to revocation and bound leases
@@ -565,10 +576,11 @@ before implementing the affected contracts.
     - [x] SEC-08.4.2 Equal weights by default, workload priorities and bounded bursts
     - [x] SEC-08.4.3 Capacity configuration and billing boundaries
   - [x] SEC-08.5 Cross-store cascade safety
-- [~] SEC-09 Billing, integration verification, replay and flag isolation
-  - [x] Composable capabilities over declarative operation requirements
+- [~] Billing, integration verification, replay and flag isolation
+  - [x] SEC-09 Composable capabilities over declarative operation requirements
   - [x] SEC-09.1 Provider verification and webhook authentication
     - [x] SEC-09.1.1 Secret management, rotation and stage isolation
+      - [ ] Decide rotation command names and unattended scheduling
     - [x] SEC-09.1.2 Verification freshness and provider-specific safeguards
   - [ ] SEC-09.2 Account mapping and tenant isolation
   - [ ] SEC-09.3 Replay protection, deduplication and event ordering
@@ -578,8 +590,8 @@ before implementing the affected contracts.
   - [ ] SEC-09.7 Third-party integrations and outbound delivery
   - [ ] SEC-09.8 Reconciliation, provider outages and recovery
 - [ ] SEC-10 Generators, batteries, testing and native API boundaries
-- [~] SEC-11 Incident response
-  - [x] Require built-in incident handling across security-sensitive features
+- [~] Incident response
+  - [x] SEC-11 Require built-in incident handling across security-sensitive features
   - [ ] SEC-11.1 SDK and provider signals, coverage gaps and confirmation thresholds
   - [ ] SEC-11.2 Containment scope, approvals and partial failures
   - [ ] SEC-11.3 Evidence access, integrity, redaction and retention
@@ -590,7 +602,7 @@ before implementing the affected contracts.
   - [x] Optional backup and recovery independent of stage creation
   - [ ] Provider recovery capabilities and independent exports
   - [ ] Scheduling, retention and restore verification
-  - [ ] Cross-stage authorization and data sanitization
+  - [~] Cross-stage authorization and data sanitization (SEC-04)
   - [ ] Consistent recovery of shards and their placement directory
 
 - [~] `@ta-sdk/admin`
@@ -604,16 +616,17 @@ before implementing the affected contracts.
   - [ ] Billing management
   - [ ] Job dashboard
   - [ ] Feature flag management
-  - [ ] Audit viewer
+  - [~] Audit viewer (authorized management history)
   - [ ] Custom panels
-  - [ ] Production access controls
+  - [x] Keep deployed Admin routes disabled until operator access is configured
+  - [ ] Choose the production Admin hosting model
 
 - [?] `@ta-sdk/audit`
   - [x] Model-level .use(auditable) convention
   - [ ] Audit event storage
   - [ ] Actor attribution
   - [ ] Change history
-  - [ ] Sensitive field redaction
+  - [~] Sensitive field redaction (SEC-07.2.4)
   - [ ] Retention policies
   - [ ] Audit exports
   - [ ] Compliance reporting
@@ -624,7 +637,7 @@ before implementing the affected contracts.
   - [ ] OpenTelemetry integration
   - [ ] Metrics
   - [ ] Error reporting
-  - [ ] Request correlation
+  - [~] Request correlation (operation, job and provider receipt IDs)
   - [ ] Health checks
   - [ ] Performance monitoring
 
@@ -643,8 +656,8 @@ before implementing the affected contracts.
   - [ ] Authentication transport
   - [ ] Query execution
   - [ ] Action execution
-  - [ ] Live subscriptions
-  - [ ] Reconnection
+  - [~] Live subscriptions (05.16)
+  - [~] Reconnection (SEC-05)
   - [ ] Error handling
   - [ ] Request cancellation
   - [ ] Native Domain client interoperability
@@ -686,6 +699,8 @@ before implementing the affected contracts.
   - [ ] Verify isolation of bindings, placements, jobs and external effects
 
 - [~] `@ta-sdk/cli`
+  - [x] Share management operations and authorization with Admin and direct callers
+  - [x] Preserve edits, data and one registration per contribution on reinstall
   - [ ] `ta new`
   - [ ] `ta add`
   - [ ] `ta dev`
@@ -696,6 +711,7 @@ before implementing the affected contracts.
   - [ ] `ta inspect`
   - [ ] Implement `ta check` and `ta check --json` (DECL-03.4)
   - [ ] `ta verify`
+  - [ ] `ta bench` (explicit runs only, Markdown report and JSON summary)
   - [ ] `ta tinker`
   - [ ] `ta deploy`
   - [ ] `ta update`
