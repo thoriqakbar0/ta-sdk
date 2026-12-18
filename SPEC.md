@@ -712,7 +712,7 @@ relationships, actions, queries and events. Application and SDK capabilities
 use the same contract. Preserve inferred types and expose the origin of each
 member for inspection. Reject incompatible requirements and conflicting
 members visible to the SDK. Ordinary object spread can erase duplicate keys
-before registration. Decide checked composition syntax separately. Never
+before registration. Use separate calls for checked composition. Never
 grant permissions or publish an API through composition.
 
 Verify that an inline publish action, an extracted definition, a shared
@@ -720,6 +720,63 @@ action map and a publishing capability each support `yield* article.publish()`
 with equivalent authorization and command identity on the same model.
 Reject incompatible field types and duplicate capability members. Verify
 a capability introduces no publicly callable operation by itself.
+
+**05.9.2 — Checked composition (locked).** Accept one action map per
+`.actions()` call. A single map works on its own. Chain calls and mix
+them with `.use()` to preserve the boundaries between contributions.
+Defer multiple arguments to a single call.
+
+```ts
+const Article = model({ title: text(), published: boolean().default(false) })
+  .actions(publishing)
+  .use(timestamps())
+  .actions({ rename: { set: ['title'] } })
+```
+
+Each call returns a progressively typed definition retaining prior fields,
+relationships, capabilities, methods and references. Use `.actions()` for
+methods on the existing shape. Use `.use()` for reusable capabilities
+that can supply their own fields, relationships, methods and events.
+
+Verify the example retains the timestamp fields, `article.publish()`,
+`article.rename({ title })` and `Article.publish`. Add another publish
+action through either method. Reject known duplicates at type checking
+and all visible conflicts at registration, including untyped extensions.
+Name the conflict and suggest a fix. Never silently replace a member.
+
+**05.9.3 — Authoring model behaviors (locked).** Use `behavior()` from
+`@ta-sdk/db` for contextual typing and composition. Accept compatible plain
+objects through the same contract. Configure a behavior with an ordinary
+TypeScript function returning a definition. Compose behaviors with
+`.use()` and `.actions()` before attaching them to a model.
+
+```ts
+const archivable = behavior({
+  fields: { archived: boolean().default(false) },
+  actions: {
+    archive: { set: { archived: true } },
+    unarchive: { set: { archived: false } },
+  },
+})
+
+const manageable = (initial: string) =>
+  behavior({ fields: { status: text().default(initial) } })
+    .use(archivable)
+    .actions({ qualify: { set: { status: 'qualified' } } })
+
+const Contact = model({ name: text() }).use(manageable('new'))
+```
+
+Use the same authoring contract for application, SDK and third-party
+behaviors so sharing capabilities requires no separate plugin registry.
+Preserve 05.9.2 conflict checks across nested contributions. Attaching
+a behavior grants no permissions and exposes no client operations.
+
+Verify Contact starts with status new and archived false. Check both
+`contact.archive()` and `contact.qualify()` are inferred. Reuse the
+definition on another model with a different initial status and verify
+independent defaults. Reject a second contribution of archive. Check
+the plain object equivalent yields the same operations and permissions.
 
 **05.10 — Action inputs (locked).** Apply DECL-03.1. Omit `input` for
 record-only handlers. The following action accepts a percentage.

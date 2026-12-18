@@ -18,7 +18,7 @@ contracts. The implementation plan at the end tracks delivery separately.
     - [x] DECL-03.1 Direct mapping, model field lists and explicit input schemas
     - [x] DECL-03.2 Output declarations and result inference
     - [x] DECL-03.3 Named operation references
-    - [ ] DECL-03.4 Type errors and diagnostics
+    - [~] DECL-03.4 Type errors and diagnostics
   - [ ] DECL-04 Reconcile 05.9–05.15 and APPROVAL-01 examples, then check jobs
     and workflows against the convention before resuming APPROVAL-01.2
 
@@ -82,7 +82,8 @@ contracts. The implementation plan at the end tracks delivery separately.
     - [x] Idempotency
     - [x] 05.9 Named model actions called as instance methods
     - [x] 05.9.1 Inline actions, extracted definitions, maps and capabilities
-    - [ ] 05.9.2 Checked capability composition and conflict diagnostics
+    - [x] 05.9.2 Checked capability composition and conflict diagnostics
+    - [x] 05.9.3 Typed behaviors, configurable factories and nested composition
     - [x] Custom action inputs
     - [x] 05.11 Updated record by default or a custom action reply
     - [x] 05.12 Custom reply schemas with `output`
