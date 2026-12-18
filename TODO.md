@@ -124,14 +124,41 @@ work. The implementation plan at the end tracks delivery separately.
     - [x] 05.17.1 Infer database capabilities and validate runtime support before writes
     - [x] 05.17.2 Export built-in adapters from dedicated `@ta-sdk/db` subpaths
     - [x] 05.17.3 Default to a compatible driver and allow a supported custom client
+      - [x] 05.17.3.1 Infer adapters for unambiguous Alchemy resources.
+        Preserve explicit Layers and custom clients (05.17.1–05.17.3).
+        - [ ] Prototype resource bindings and compare capabilities and
+          scoped reads with explicit Layers. Check D1 bundle isolation.
+        - [ ] Reject ambiguity before provisioning or writing. Verify no
+          duplicate pool or change to existing workspace assignments.
+      - [x] 05.17.3.2 Prefer direct Alchemy resource imports in stack code
+        and support explicit injection under 05.17.3.1.
+        - [ ] Verify inert imports and isolated runtime bundles per provider.
+          Reject missing bindings before provider changes and check rename
+          diagnostics. Test injected resources without deployment.
     - [x] 05.17.4 Unify database placement through Effect
       - [x] 05.17.4.1 Associate models by TypeScript namespace or explicit list
       - [x] 05.17.4.2 Compose named databases with direct, sharded or isolated placement
       - [x] 05.17.4.3 Automatic allocation with persistent placement and optional Alchemy region metadata
         - [x] 05.17.4.3.1 Default to the eligible shard with the fewest workspaces
         - [x] 05.17.4.3.2 Apply typed per-shard maximums to new placements
+        - [x] 05.17.4.3.3 Prefer declarative conditions and support typed
+          allocation functions. Compose predicates with core all, any and not.
+          - [ ] Verify equivalent eligibility under 05.17.4.3.1–2. Reject
+            unknown keys and missing evidence, including under negation.
+        - [x] 05.17.4.3.4 Intersect matching rules from 05.17.4.3.3.
+          - [ ] Reverse two matches and expect identical candidates.
+            Verify omission keeps permitted targets. Reject missing evidence,
+            no match and disjoint rules without reservation or provisioning.
         - [ ] Verify regional metadata per provider and test missing or conflicting evidence
       - [x] 05.17.4.4 Preprovision by default, opt into shard expansion or workspace isolation
+        - [x] 05.17.4.4.1 Support inline and reusable typed shard pools.
+          Expand only with explicit authority under 05.17.4.3.4 and 05.17.4.4.
+          - [ ] Verify equivalent pool forms, fixed Free and bounded Pro.
+            Race two requests and retry after interruption. Expect one new
+            eligible target and no routing until migrations and checks pass.
+        - [D] 05.17.4.4.2 How do database and pool capacity rules combine?
+          Under 05.17.4.3.2 and 05.17.4.4.1, test a repeated workspace
+          limit and an omitted record limit in both pool forms.
         - [ ] Verify provider support, resource limits, retry safety and SQLite file isolation
       - [x] 05.17.4.5 Adapter-managed pooling and Effect scopes for SDK-owned resources
       - [x] 05.17.4.6 Resolve relationships automatically across databases with optional overrides

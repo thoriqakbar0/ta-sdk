@@ -352,6 +352,30 @@ ael.Decision("database_driver_selection") {
     governs = [ref.component("db")]
 }
 
+ael.Decision("database_adapter_inference") {
+    title = "05.17.3.1 Database adapter inference"
+    statement = "Infer an adapter only for a recognized, unambiguous Alchemy resource."
+    rationale = "Avoid repeated wiring while preserving driver isolation and overrides."
+    description = """
+    Derive runtime bindings through Alchemy. Preserve explicit Effect Layers
+    and supported custom clients. Show the selection source. Reject ambiguity
+    or incompatibility before provisioning or writing. Never guess from names.
+    """
+    governs = [ref.component("db"), ref.component("cli")]
+}
+
+ael.Decision("database_resource_wiring") {
+    title = "05.17.3.2 Database resource wiring"
+    statement = "Prefer direct resource imports in stacks and support explicit injection."
+    rationale = "Trace resources through TypeScript while keeping tests independent."
+    description = """
+    Apply 05.17.3.1 to both paths. Importing a declaration provisions nothing.
+    Keep management clients and deployment credentials out of runtime bundles.
+    Use injection for dynamic stacks or when safe imports remain unverified.
+    """
+    governs = [ref.component("db"), ref.component("cli")]
+}
+
 ael.Decision("database_placement") {
     title = "05.17.4 Unified database placement"
     statement = "Resolve logical databases through one Effect service contract."
@@ -408,11 +432,50 @@ ael.Decision("shard_capacity") {
     governs = [ref.component("db"), ref.component("tenancy")]
 }
 
+ael.Decision("shard_allocation_conditions") {
+    title = "05.17.4.3.3 Composable allocation rules"
+    statement = "Prefer declarative when rules and accept typed allocation functions."
+    rationale = "Share placement logic across plans without coupling storage to billing."
+    description = """
+    Compose conditions and typed predicates with all, any and not from core.
+    Negation cannot turn unavailable evidence into a match. Validate shard keys.
+    Enforce placement, residency and capacity constraints for both forms.
+    Keep saved assignments until explicit migration.
+    """
+    governs = [ref.component("core"), ref.component("db"), ref.component("tenancy")]
+}
+
+ael.Decision("shard_rule_intersection") {
+    title = "05.17.4.3.4 Overlapping allocation rules"
+    statement = "Intersect all matching shard sets before capacity selection."
+    rationale = "Reordering rules must never broaden eligible placement."
+    description = """
+    Omitted rules allow all permitted targets. Reject missing evidence,
+    no match or disjoint sets before reservation or provisioning.
+    Apply mandatory residency independently. Only capacity exhaustion of
+    an eligible pool can trigger expansion. Preserve existing placements.
+    """
+    governs = [ref.component("db"), ref.component("tenancy")]
+}
+
 ael.Decision("dynamic_database_provisioning") {
     title = "05.17.4.4 Dynamic provisioning"
     statement = "Require explicit opt-in and an Alchemy binding for runtime creation."
     description = "Bound creation, retry safely and activate only ready databases."
     rationale = "Apps control the cost of shard expansion and workspace isolation."
+    governs = [ref.component("db"), ref.component("tenancy")]
+}
+
+ael.Decision("shard_pools") {
+    title = "05.17.4.4.1 Shard pools"
+    statement = "Support inline named shard pools and reusable typed pool references."
+    rationale = "A pool can gain eligible shards without rewriting allocation rules."
+    description = """
+    A plain shard map is one fixed pool by default. Expansion requires
+    explicit authority, an Alchemy binding and a resource ceiling. Enforce
+    all matching conditions and residency. Coordinate retries and activate
+    only migrated, ready targets. Preserve existing workspace assignments.
+    """
     governs = [ref.component("db"), ref.component("tenancy")]
 }
 

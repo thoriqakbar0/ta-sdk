@@ -1236,6 +1236,67 @@ Verify that supplying a client skips default client creation. Reject an
 unsupported client before writing and identify the incompatible driver.
 See 05.17.4.5 for client ownership and shutdown.
 
+**05.17.3.1 — Database adapter inference (locked).** In the Alchemy
+stack, accept a recognized resource directly when its trusted type and
+configuration identify one supported adapter. Derive the required runtime
+binding through Alchemy and provide the same Effect Layer and capabilities
+as explicit selection. This removes repeated wiring while preserving the
+driver isolation in 05.17.2. Keep placement, credentials and grants explicit.
+Never infer a dialect from a name or load drivers through the root import.
+
+For example, use a recognized PostgreSQL resource for east and an explicit
+adapter for a custom west client. The syntax is illustrative.
+
+```ts
+const shards = {
+  east: infra.east,
+  west: Postgres.layer({ client: westClient }),
+}
+```
+
+Accept compatible explicit Layers even when inference is available.
+For an ambiguous connection, require an explicit adapter such as
+`Postgres.layer(connection)`. Reject unresolved or incompatible choices
+before provisioning or writing. Report the logical database, target,
+reason and corrective action without credentials. Make inferred and
+explicit selections inspectable. Leave inspection syntax open.
+
+Prototype each resource and runtime pair before enabling inference.
+Compare inferred and explicit capabilities and scoped query results.
+Verify a D1-only bundle contains no unrelated drivers or deployment
+credentials. Check that a custom client creates no second pool, an
+ambiguous target causes no provider change, and switching to equivalent
+explicit wiring preserves existing workspace assignments.
+
+**05.17.3.2 — Database resource wiring (locked).** In stack code, prefer
+ordinary TypeScript imports of Alchemy declarations so a developer can
+trace a shard to its resource without generating bindings. Allow explicit
+injection for tests, dynamic stacks and providers that cannot safely
+separate declarations from runtime code. Both paths follow 05.17.3.1.
+
+For example, the stack can import a shard pair or supply an equivalent
+pair to a factory. These are alternative configurations.
+
+```ts
+import { east, west } from './infra'
+
+const crm = Database.shard({ by: workspace, shards: { east, west } })
+
+type Shards = { east: typeof east, west: typeof west }
+const makeCrm = (shards: Shards) => Database.shard({ by: workspace, shards })
+```
+
+Keep resource declarations in the stack. Pass only the required runtime
+bindings to the application. Enable direct imports for a provider only
+after proving that import alone provisions nothing and runtime bundles
+exclude provider management clients and deployment credentials. Otherwise
+use explicit injection and enforce the same isolation checks.
+
+Rename an export and expect a diagnostic at the import. Remove a required
+binding and expect validation to stop before any provider change. Inject
+test resources and verify the same scoped read without deployment. Switching
+wiring for equivalent targets must preserve existing workspace assignments.
+
 **05.17.4 — Unified database placement (locked).** Use one Effect service
 contract to resolve a logical database to a physical target. A single database
 needs no routing configuration. The same contract supports named databases,
@@ -1367,6 +1428,73 @@ loses to an eligible shard with 50 workspaces. Allow an existing customer
 to add a contact. With 499 assignments, two concurrent requests for the last
 slot must produce at most one new reservation.
 
+**05.17.4.3.3 — Composable allocation rules (locked).** Use declarative
+`when` rules by default. Accept a typed allocation function for custom
+selection. Both forms nominate candidates from the declared shard keys.
+The database package consumes generic conditions without importing billing.
+Core supplies `all`, `any` and `not` so apps can combine named conditions
+and typed predicates without giving condition arrays a second meaning.
+Existing `requires` lists still require every entry.
+
+```ts
+import { all, any, not } from '@ta-sdk/core'
+
+const crm = Database.shard({
+  by: workspace,
+  shards: { shared, east, west },
+  allocate: [
+    { when: any(plans.free, plans.starter), shards: ['shared'] },
+    {
+      when: all(plans.pro, not(suspended), w => w.members > 100),
+      shards: ['east', 'west'],
+    },
+  ],
+})
+```
+
+For a separate app without billing, a function such as
+`allocate: w => w.members > 100 ? ['east', 'west'] : ['shared']`
+can nominate candidates from verified workspace data. Validate keys
+statically where possible and reject unknown targets before reservation.
+An unavailable fact stays distinct from false. In particular, an unavailable
+suspension check cannot satisfy `not(suspended)`. Conditions confer no
+authority. Apply verified residency, capacity and least-assigned selection
+under 05.17.4.3 to both forms. Provisioning still requires explicit opt-in.
+
+Verify Free and Starter each select shared. For an eligible Pro workspace
+with 101 members, exclude a full east shard and select west. Repeat with
+the function and the same limits. Remove required evidence and expect no
+reservation. Retry concurrently and expect one assignment. Changing plans
+never moves an existing workspace without an explicit migration.
+
+**05.17.4.3.4 — Overlapping allocation rules (locked).** For a new
+workspace, intersect the shard sets of every matching declarative rule.
+Each match narrows eligibility, so reordering rules cannot widen access.
+Omitting `allocate` leaves all permitted shards eligible. With rules
+configured, reject missing required evidence, no match or an empty
+intersection before reservation. Distinguish these reasons and identify
+conflicting rules and candidate sets in authorized diagnostics.
+
+```ts
+const allocate = [
+  { when: plans.pro, shards: ['singapore', 'tokyo', 'london'] },
+  { when: region.asia, shards: ['singapore', 'tokyo'] },
+]
+```
+
+For a Pro workspace matching both rules, verify that either order yields
+Singapore and Tokyo. Independently enforce mandatory residency using
+verified evidence under 05.17.4.3. A rule or shard name cannot establish
+residency. Apply capacity limits, then select the least-assigned remaining
+shard and persist the assignment atomically.
+
+Replace the second set with a disjoint target or make neither rule match.
+Expect no reservation or provider change even with provisioning enabled.
+The same applies if mandatory restrictions exclude all candidates. Only
+capacity exhaustion of an otherwise eligible pool can trigger 05.17.4.4.
+Recheck the saved assignment after a plan change. It stays in place
+until an explicit migration under 05.17.4.8.
+
 **05.17.4.4 — Dynamic provisioning (locked).** Use preprovisioned databases
 by default. An explicit `provision` declaration selects a runtime capability
 supplied through Alchemy. This keeps infrastructure costs under app control.
@@ -1391,6 +1519,65 @@ Both cases must return a capacity error and create nothing. With room to
 expand, interrupt after creation and retry. Expect one database and no traffic
 until migrations and readiness checks pass. Verify that two isolated SQLite
 workspaces get distinct files on persistent storage.
+
+**05.17.4.4.1 — Shard pools (locked).** Group eligible databases in
+named pools so a new shard can join a pool without editing allocation
+rules. Declare a pool inline or extract a reusable typed pool reference.
+These pools describe placement, separate from driver connection pooling.
+A plain `shards` map describes one implicit pool, fixed by default.
+The explicit `provision` form in 05.17.4.4 opts that pool into expansion.
+
+For example, keep Free fixed and allow Pro to grow to ten total shards,
+including east and west. The following SDK syntax is illustrative.
+
+```ts
+const crm = Database.shard({
+  by: workspace,
+  pools: {
+    free: { shards: { shared } },
+    pro: {
+      shards: { east, west },
+      capacity: [limit(workspace, 500)],
+      provision: postgresProvider,
+      maxShards: 10,
+    },
+  },
+  allocate: [
+    { when: plans.free, pool: 'free' },
+    { when: plans.pro, pool: 'pro' },
+  ],
+})
+```
+
+Alternatively, reference typed pools directly in the allocation rules.
+
+```ts
+const standard = Database.pool({ shards: { shared } })
+const premium = Database.pool({
+  shards: { east, west },
+  capacity: [limit(workspace, 500)],
+  provision: postgresProvider,
+  maxShards: 10,
+})
+const allocate = [
+  { when: plans.free, pool: standard },
+  { when: plans.pro, pool: premium },
+]
+```
+
+A pool reference includes eligible new members. An explicit list of shard
+keys stays limited to those keys. Enforce every matching rule under
+05.17.4.3.4, mandatory residency and provider limits before expansion.
+Require explicit expansion authority, an Alchemy provider binding and
+a resource ceiling. Never expand to resolve a conflict. Verify the new
+target against the same constraints before activation. Keep existing
+assignments intact. Capacity inheritance is deferred under 05.17.4.4.2.
+
+Test both forms with full pools. Free returns a capacity error. Two Pro
+requests that fit on one new shard create only one. Interrupt and retry
+creation, then fail migration. Expect no duplicate database and no traffic
+until migration and readiness checks pass. At ten shards, reject expansion.
+Reject an ineligible region even when the pool has room to grow.
 
 **05.17.4.5 — Pooling and ownership (locked).** Let each adapter use the
 driver or provider's pooling facilities. Acquire resources lazily. Bound
