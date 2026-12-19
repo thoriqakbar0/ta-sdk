@@ -1156,6 +1156,13 @@ Validate revisions against authoritative state. Keep short-lived leases
 internal as a backstop. An unexpired lease never overrides revocation or
 replaces a required check. Withhold protected data if verification fails.
 
+Make the final authorization check and release of protected data one
+indivisible decision with respect to revocation. Release occurs when the
+system can no longer prevent disclosure. If revocation takes effect first,
+withhold the data even if a worker already checked access. If the system
+cannot establish that ordering, withhold the data. Apply SEC-07.3 to
+external dispatch.
+
 Observe logout, session expiry and changes to membership, roles, field grants
 and policy even without a data write. Stop affected deliveries, discard
 buffered results and clear affected SDK caches across connected clients.
@@ -1164,7 +1171,8 @@ after placement changes. Require fresh authorization before resuming.
 Recheck the permitted output before returning an idempotent result. Never
 repeat the committed write to regenerate a reply.
 
-Pause a salary watch, revoke salary access and resume before lease expiry.
+Pause a salary watch after checking access but before releasing a buffered
+update. Revoke salary access and resume before lease expiry.
 Verify no old field reaches either tab, a retry or a reconnect. Repeat with
 session expiry and no record change. Simulate a missed invalidation and an
 unavailable authority. Neither may disclose a stale result. Handling the
@@ -2393,6 +2401,14 @@ stable operation key. Recheck current authority, delegation, target and
 business state on resume, before dispatch and before disclosing results.
 Deny expired or revoked authority without falling back to broader grants.
 
+Apply SEC-05 on every attempt, including the first. Order revocation
+against the irreversible handoff to the provider. A queue reservation,
+receipt or earlier authorization check never authorizes a later send.
+If the adapter cannot enforce this ordering, reject before dispatch.
+If handoff happened first, preserve the receipt and reconcile any
+uncertain outcome without resending on revoked authority. Recheck access
+separately before disclosing the result.
+
 Coordinate concurrent attempts through durable receipts. Return authorized
 completed outcomes without repeating effects. Reconcile ambiguous dispatch
 with the provider. Reuse the same provider key and parameters only within
@@ -2401,7 +2417,11 @@ outcome unresolved and surface it for investigation. Retry only transient
 failures when safe and respect provider limits. Stop on invalid input,
 permanent failure or denial. Route suspicious retry patterns to SEC-11.
 
-Revoke Sarah's access before a queued export retries. Expect no delivery.
+Pause Sarah's export after the worker checks access but before handoff.
+Revoke access and resume. Expect zero provider calls. Repeat on a retry.
+Reverse the order by handing off first, losing the response and then
+revoking access. Verify reconciliation causes no second send and Sarah
+cannot read the result.
 Verify a separately authorized fulfillment service can still complete
 an accepted order after Sarah leaves. Drop a payment response and race
 two retries. Expect one charge or a visible unresolved outcome without
