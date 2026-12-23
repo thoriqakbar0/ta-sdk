@@ -65,6 +65,7 @@ const setup = () => {
     ana: { workspaceId: 'w1', grants: all() },
     ben: { workspaceId: 'w2', grants: all() },
     eve: { workspaceId: 'w1', grants: new Set() },
+    lee: { workspaceId: 'w1', grants: new Set(['ListContacts']) },
   }
   const calls = { insert: 0, list: 0 }
   const evidence = Layer.succeed(Evidence, {
@@ -136,6 +137,19 @@ for (const [name, store] of [
         people['ana']?.grants.clear()
         const revoked = yield* crm.CreateContact(contact('c2'), as('ana')).pipe(Effect.flip)
         expect(revoked._tag).toBe('AccessDenied')
+        // The revoked call created nothing: once access returns, the id is free.
+        people['ana']?.grants.add('CreateContact')
+        expect((yield* crm.CreateContact(contact('c2'), as('ana'))).version).toBe(1)
+      }).pipe(Effect.scoped, Effect.provide(world(store)))
+    })
+
+    it.live('a grant opens only the operation it names', () => {
+      const { world } = setup()
+      return Effect.gen(function* () {
+        const crm = yield* CrmApi.clientInProcess
+        expect(yield* crm.ListContacts({}, as('lee'))).toEqual([])
+        const create = yield* crm.CreateContact(contact('c1'), as('lee')).pipe(Effect.flip)
+        expect(create._tag).toBe('AccessDenied')
       }).pipe(Effect.scoped, Effect.provide(world(store)))
     })
 
@@ -151,6 +165,11 @@ for (const [name, store] of [
         expect(second.version).toBe(1)
         yield* Effect.sleep('200 millis')
         expect((yield* crm.ListContacts({}, as('ana'))).map(({ id }) => id)).toEqual(['c1'])
+        // Waiting for the lost row never finishes.
+        const waited = yield* crm
+          .ListContacts({}, { ...as('ana'), atLeast: second })
+          .pipe(Effect.timeoutOption('1 second'))
+        expect(waited._tag).toBe('None')
       }).pipe(Effect.scoped, Effect.provide(world(store)))
     })
 

@@ -26,7 +26,10 @@ afterwards, through a projection. Two tests record what follows:
 
 1. **Unique fields.** A duplicate email is accepted. The database then refuses
    the row in the background, so the caller sees success and the contact is
-   missing. SPEC 02.6 needs the caller to be refused.
+   missing. A read that waits for that write (`atLeast`) keeps waiting. From
+   Domain's source, durable hosts retry the refused row every 10 seconds with
+   no limit found. That was read, not run. Other contacts are not blocked.
+   SPEC 02.6 needs the caller to be refused.
 2. **Durability.** `Domain.InMemory` loses its events on restart while the rows
    stay, so an existing ID is accepted again. Domain's durable hosts are
    Cloudflare, Rivet and Effect Cluster. None is a plain Node process with a
