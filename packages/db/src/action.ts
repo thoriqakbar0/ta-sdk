@@ -58,14 +58,19 @@ type Received<F extends Fields, I> = I extends Schema.Top ? I['Type'] : Sent<F, 
 /**
  * Types each handler's `record` and `input` from the `input` beside it.
  * Results stay loose here, because a stricter shape makes TypeScript give up
- * on the literal types. `CheckedActions` checks them.
+ * on the literal types. `CheckedActions` checks them. Naming `Patch` beside
+ * `object` allows nothing more, but keeps `'lead'` from widening to `string`.
  */
 export type ActionHandlers<F extends Fields, Inputs> = {
   readonly [K in keyof Inputs]: {
     readonly input?: Inputs[K]
     readonly errors?: ReadonlyArray<ActionError>
-    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object>
-    readonly run?: Handler<F, Received<F, Inputs[K]>, object>
+    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object | Patch<F>>
+    readonly run?: Handler<
+      F,
+      Received<F, Inputs[K]>,
+      object | Effect.Effect<Patch<F>, any, any> | Generator<any, Patch<F>, any>
+    >
   }
 }
 
@@ -141,11 +146,20 @@ export type ActionArguments<F extends Fields, A> = A extends { readonly input: i
 
 type Values = Readonly<Record<string, unknown>>
 
+/** Where an action's new values come from. */
+export type ActionChanges =
+  | { readonly to: Values }
+  | { readonly fromInput: ReadonlyArray<string> }
+  | { readonly decidedBy: 'set' | 'run' }
+
 /** An action checked against its model and ready to run. */
 export interface PreparedAction extends ActionReference {
   readonly key: string
   readonly input: Schema.Codec<object, unknown>
   readonly errors: ReadonlyArray<ErrorClass>
+  /** What the caller passes, as the author wrote it, for `inspect`. */
+  readonly takes: Fields | Schema.Top
+  readonly changes: ActionChanges
   /** The new values, decoded. Fails with a listed error, or when the model refuses the values. */
   readonly change: (record: object, input: object) => Effect.Effect<Values, unknown, CurrentActor>
 }
@@ -153,7 +167,8 @@ export interface PreparedAction extends ActionReference {
 /** An empty struct would accept any object, so this refuses every key. */
 const nothing: Schema.Codec<object> = Schema.Record(Schema.String, Schema.Never)
 
-const strict = { onExcessProperty: 'error' } as const
+/** Refuses anything an input does not name. */
+export const strict = { onExcessProperty: 'error' } as const
 
 /** The code callers match on. An error's identifier can differ from it. */
 export const tagOf = (error: ErrorClass): string =>
@@ -185,10 +200,10 @@ const struct = (entries: ReadonlyArray<readonly [string, AnyField]>) =>
     ) as Record<string, Schema.Codec<unknown>>,
   )
 
-/** The model's own fields, as a caller supplies them. */
-const selected = (at: string, fields: Fields, keys: ReadonlyArray<string>) => {
+/** The model's own fields that a list names. */
+const selected = (at: string, fields: Fields, keys: ReadonlyArray<string>): Fields => {
   if (keys.length === 0) throw new TypeError(`${at} selects no fields.`)
-  return struct(
+  return Object.fromEntries(
     keys.map((key) => {
       const field = Object.hasOwn(fields, key) ? fields[key] : undefined
       if (!field) throw new TypeError(`${at} selects ${key}, which the model lacks.`)
@@ -197,9 +212,9 @@ const selected = (at: string, fields: Fields, keys: ReadonlyArray<string>) => {
   )
 }
 
-const inputSchema = (at: string, fields: Fields, input: unknown): Schema.Codec<object, unknown> => {
-  if (input === undefined) return nothing
-  if (Schema.isSchema(input)) return input as Schema.Codec<object, unknown>
+const inputOf = (at: string, fields: Fields, input: unknown): Fields | Schema.Top => {
+  if (input === undefined) return {}
+  if (Schema.isSchema(input)) return input
   if (Array.isArray(input)) return selected(at, fields, input)
   if (!isPlainObject(input) || Object.keys(input).length === 0) {
     throw new TypeError(`${at} has an empty \`input\`. Leave it out, or list fields.`)
@@ -209,7 +224,13 @@ const inputSchema = (at: string, fields: Fields, input: unknown): Schema.Codec<o
       throw new TypeError(`${at} gives input ${key} a default, which would be ignored.`)
     }
   }
-  return struct(Object.entries(input as Fields))
+  return input as Fields
+}
+
+const inputSchema = (takes: Fields | Schema.Top): Schema.Codec<object, unknown> => {
+  if (Schema.isSchema(takes)) return takes as Schema.Codec<object, unknown>
+  const entries = Object.entries(takes)
+  return entries.length === 0 ? nothing : struct(entries)
 }
 
 export const prepareAction = (
@@ -274,19 +295,29 @@ export const prepareAction = (
             ),
       )
     }
+    const takes = inputOf(at, fields, input)
     return {
       ...reference,
-      input: inputSchema(at, fields, input),
+      takes,
+      input: inputSchema(takes),
+      changes: { decidedBy: run ? 'run' : 'set' },
       change: (record, given) =>
-        Effect.suspend(() => handle({ ...record }, given)).pipe(Effect.flatMap(decodePatch)),
+        // A full copy, so a handler that changes a `Date` in it cannot change the stored state.
+        Effect.suspend(() => handle(structuredClone(record), given)).pipe(Effect.flatMap(decodePatch)),
     }
   }
 
   if (Array.isArray(set)) {
-    const schema = selected(at, fields, set)
+    const takes = selected(at, fields, set)
     const closed = set.find((field) => fields[field]?.settings.access !== 'editable')
     if (closed) throw new TypeError(`${at} selects ${closed}, which callers may not set. Make it editable.`)
-    return { ...reference, input: schema, change: (_, given) => Effect.succeed(given as Values) }
+    return {
+      ...reference,
+      takes,
+      input: inputSchema(takes),
+      changes: { fromInput: set },
+      change: (_, given) => Effect.succeed(given as Values),
+    }
   }
 
   if (!isPlainObject(set) || Object.keys(set).length === 0) {
@@ -294,9 +325,15 @@ export const prepareAction = (
   }
   let values: Values
   try {
-    values = Schema.decodeUnknownSync(patch, strict)(set)
+    values = Schema.decodeUnknownSync(patch, strict)(structuredClone(set))
   } catch (cause) {
     throw new TypeError(`${at} sets values ${model} does not allow: ${String(cause)}`, { cause })
   }
-  return { ...reference, input: nothing, change: () => Effect.succeed(values) }
+  return {
+    ...reference,
+    takes: {},
+    input: nothing,
+    changes: { to: values },
+    change: () => Effect.succeed(values),
+  }
 }
