@@ -64,6 +64,33 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   there is none. Unique values are unique within that scope.
 - **Fields.** Private by default. `.readonly()` lets callers read a field.
   `.editable()` lets them set it too.
+
+  | Field | Value |
+  | --- | --- |
+  | `text`, `email` | text |
+  | `url` | text holding a full `http` or `https` address |
+  | `integer` | a whole number JavaScript holds exactly |
+  | `number` | any finite number |
+  | `boolean` | `true` or `false` |
+  | `date` | a calendar day as text, such as `'2026-12-23'` |
+  | `datetime` | one moment, as a `Date` |
+  | `oneOf('lead', 'customer')` | one of these texts |
+
+  `.min()` and `.max()` count characters in `text`, `email` and `url`, and
+  bound the value of `integer` and `number`. Both ends are allowed. A limit or
+  default that cannot work throws where you declare it.
+- **Empty fields.** A create must give every editable field, unless you say
+  otherwise:
+
+  | Declared | On create | When empty it reads as | Cleared with |
+  | --- | --- | --- | --- |
+  | `text` | required | never empty | |
+  | `text.optional()` | may be left out | missing from the record | not built yet |
+  | `text.nullable()` | required, `null` allowed | `null` | `null` |
+  | `text.nullable().optional()` | may be left out | `null` | `null` |
+
+  `.default(value)` fills in a field that a create leaves out. Any number of
+  records may leave a unique field empty.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
@@ -93,7 +120,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 ## Not built yet
 
-Custom action results, soft deletion and restore, clearing an optional field,
-erasure, filters, pagination, relationships, migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
-policies and views. `list` returns at most 1000 records. `createTables` fills an
-empty database for tests and local use.
+Custom action results, soft deletion and restore, clearing an `.optional()` field
+that is not `.nullable()`, erasure, filters, pagination, relationships, migrations,
+PostgreSQL, live reads, scheduled commands and Domain projections, policies and
+views. `list` returns at most 1000 records. `createTables` fills an empty database
+for tests and local use.
