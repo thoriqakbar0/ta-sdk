@@ -592,8 +592,8 @@ cached results and retries without repeating a committed write.
 
 ### 03 — Persistence (locked)
 
-**03.1 — System fields.** Every persisted model receives an Effect-branded
-`id` such as `Id<typeof Contact>`, plus `createdAt` and `updatedAt` as `Date`
+**03.1 — System fields.** Every persisted model receives a typed
+`id` such as `Id<typeof Contact>`, which reads as `contact_${string}`, plus `createdAt` and `updatedAt` as `Date`
 values. Derive ownership keys from the verified scope. A branch contact carries
 typed `workspaceId` and `branchId` values. Clients cannot set or overwrite system
 fields. A contact ID passed to `Deal.find` must fail type checking.

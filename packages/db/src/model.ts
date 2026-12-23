@@ -12,7 +12,7 @@ import type {
 } from './action.ts'
 import { define, type Definition, systemFields, Version } from './definition.ts'
 import { type Conflict, InvalidInput, type NotUnique } from './errors.ts'
-import type { Changes, CreateInput, Fields, PublicRecord } from './fields.ts'
+import type { Changes, CreateInput, Fields, IdOf, PublicRecord } from './fields.ts'
 
 /** Runs a named operation through the app's Domain Api, so every call is checked for access. */
 export class Operations extends Context.Service<
@@ -23,52 +23,61 @@ export class Operations extends Context.Service<
 type WriteError = AccessDenied | InvalidInput | NotFound | Conflict
 
 /** What a caller reads, with the model's actions as methods. */
-export type ModelRecord<F extends Fields, A = {}> = PublicRecord<F> & {
+export type ModelRecord<Name extends string, F extends Fields, A = {}> = PublicRecord<F, Name> & {
   /** Runs on the revision this record was read at. Returns the changed record. */
   readonly [K in keyof A]: (...input: ActionArguments<F, A[K]>) => UpdateResult<
+    Name,
     F,
     A,
     ActionErrors<A[K]>
   >
 }
 
-type UpdateResult<F extends Fields, A, E = never> = Effect.Effect<
-  ModelRecord<F, A>,
+type UpdateResult<Name extends string, F extends Fields, A, E = never> = Effect.Effect<
+  ModelRecord<Name, F, A>,
   WriteError | NotUnique | E,
   Operations
 >
+/** A record as the caller last read it. */
+type Read<Name extends string> = Version & { readonly id: IdOf<Name> }
+
 type DeleteResult = Effect.Effect<void, WriteError, Operations>
 
-interface ModelMembers<F extends Fields, A> {
+interface ModelMembers<Name extends string, F extends Fields, A> {
   readonly fields: F
   readonly definition: Definition
   /** Creates a record in the caller's scope. Needs the grant `Create<Model>`. */
   readonly create: (
     input: CreateInput<F>,
-  ) => Effect.Effect<ModelRecord<F, A>, AccessDenied | InvalidInput | NotUnique, Operations>
+  ) => Effect.Effect<ModelRecord<Name, F, A>, AccessDenied | InvalidInput | NotUnique, Operations>
   /**
    * Changes the fields given and leaves the rest. Pass the record you read, or
    * its ID with the revision you read. Fails with `Conflict` when the record
    * has changed since. Needs the grant `Update<Model>`.
    */
   readonly update: {
-    (record: Version, changes: Changes<F>): UpdateResult<F, A>
-    (id: string, changes: Changes<F>, expected: Pick<Version, 'revision'>): UpdateResult<F, A>
+    (record: Read<Name>, changes: Changes<F>): UpdateResult<Name, F, A>
+    (id: IdOf<Name>, changes: Changes<F>, expected: Pick<Version, 'revision'>): UpdateResult<Name, F, A>
   }
   /**
    * Deletes a record permanently. Takes the same record or ID and revision as
    * `update`. The event log keeps its past values. Needs the grant `Delete<Model>`.
    */
   readonly delete: {
-    (record: Version): DeleteResult
-    (id: string, expected: Pick<Version, 'revision'>): DeleteResult
+    (record: Read<Name>): DeleteResult
+    (id: IdOf<Name>, expected: Pick<Version, 'revision'>): DeleteResult
   }
   /** Finds one record in the caller's scope. Needs the grant `Find<Model>`. */
   readonly find: (
-    id: string,
-  ) => Effect.Effect<ModelRecord<F, A>, AccessDenied | NotFound, Operations>
+    id: IdOf<Name>,
+  ) => Effect.Effect<ModelRecord<Name, F, A>, AccessDenied | NotFound, Operations>
+  /**
+   * Tells whether text, such as part of a URL, is one of this model's IDs. It
+   * does not look the record up.
+   */
+  readonly isId: (value: unknown) => value is IdOf<Name>
   /** Lists the caller's records, oldest first. Needs the grant `List<Model>`. */
-  readonly list: () => Effect.Effect<ReadonlyArray<ModelRecord<F, A>>, AccessDenied, Operations>
+  readonly list: () => Effect.Effect<ReadonlyArray<ModelRecord<Name, F, A>>, AccessDenied, Operations>
   /**
    * Adds named changes that callers run on a record, as in `contact.archive()`.
    * Each needs its own grant, such as `ArchiveContact`. Call it again to add more.
@@ -77,18 +86,25 @@ interface ModelMembers<F extends Fields, A> {
     const Inputs extends Readonly<Record<string, unknown>>,
     const Added extends CheckedActions<F, Added, keyof F | keyof A | Reserved>,
   >(
-    added: ActionHandlers<F, Inputs> & Added,
-  ) => Model<F, A & Added>
+    added: ActionHandlers<Name, F, Inputs> & Added,
+  ) => Model<Name, F, A & Added>
 }
 
-type Reserved = (typeof systemFields)[number] | keyof ModelMembers<any, any>
+type Reserved = (typeof systemFields)[number] | keyof ModelMembers<any, any, any>
 
-export type Model<F extends Fields, A = {}> = ModelMembers<F, A> & {
+export type Model<Name extends string, F extends Fields, A = {}> = ModelMembers<Name, F, A> & {
   readonly [K in keyof A]: ActionReference
 }
 
+/** The ID type of a model, as in `Id<typeof Contact>`. */
+export type Id<M extends { readonly isId: (value: any) => boolean }> = M['isId'] extends (
+  value: any,
+) => value is infer I
+  ? I
+  : never
+
 /** Any model, whatever its fields and actions. */
-export type AnyModel = Pick<Model<Fields>, 'definition'>
+export type AnyModel = Pick<Model<string, Fields>, 'definition'>
 
 /** Suffix algorithm is open in SPEC 03.2. */
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`
@@ -98,7 +114,11 @@ const calledByJavaScript = ['then', 'toJSON']
 
 const strict = { onExcessProperty: 'error' } as const
 
-const build = <F extends Fields, A>(name: string, fields: F, actions: Actions<F>): Model<F, A> => {
+const build = <Name extends string, F extends Fields, A>(
+  name: Name,
+  fields: F,
+  actions: Actions<F>,
+): Model<Name, F, A> => {
   const definition = define(name, fields, actions)
   const call = (operation: string, input: unknown) =>
     Effect.flatMap(Operations, (operations) => operations.call(operation, input))
@@ -137,10 +157,10 @@ const build = <F extends Fields, A>(name: string, fields: F, actions: Actions<F>
       }),
     ),
   )
-  const withMethods = (data: object): ModelRecord<F, A> =>
+  const withMethods = (data: object): ModelRecord<Name, F, A> =>
     Object.assign(Object.create(methods), data)
 
-  const members: ModelMembers<F, A> = {
+  const members: ModelMembers<Name, F, A> = {
     fields,
     definition,
     create: (input) =>
@@ -162,6 +182,8 @@ const build = <F extends Fields, A>(name: string, fields: F, actions: Actions<F>
         Effect.asVoid,
       ),
     find: (id) => Effect.map(call(`Find${name}`, { id }), withMethods),
+    isId: (value): value is IdOf<Name> =>
+      typeof value === 'string' && value.startsWith(`${definition.prefix}_`),
     list: () =>
       Effect.map(call(`List${name}`, {}), (records: ReadonlyArray<object>) =>
         records.map(withMethods),
@@ -180,7 +202,7 @@ const build = <F extends Fields, A>(name: string, fields: F, actions: Actions<F>
   const references = Object.fromEntries(
     definition.actions.map(({ key, model, operation }) => [key, Object.freeze({ model, operation })]),
   )
-  const result = { ...members, ...references } as Model<F, A>
+  const result = { ...members, ...references } as Model<Name, F, A>
   return result
 }
 
@@ -189,5 +211,7 @@ const build = <F extends Fields, A>(name: string, fields: F, actions: Actions<F>
  *
  * @experimental
  */
-export const model = <const F extends Fields>(name: string, fields: F): Model<F> =>
-  build(name, fields, {})
+export const model = <const Name extends string, const F extends Fields>(
+  name: Name,
+  fields: F,
+): Model<Name, F> => build(name, fields, {})

@@ -127,10 +127,13 @@ export type Selected<F extends Fields, K> = Flat<
   }
 >
 
+/** The ID of one model's records, such as `contact_1f0c`. Another model's ID does not fit. */
+export type IdOf<Name extends string> = `${Uncapitalize<Name>}_${string}`
+
 /** What a caller may read: system fields, and fields marked readonly or editable. */
-export type PublicRecord<F extends Fields> = Flat<
+export type PublicRecord<F extends Fields, Name extends string = string> = Flat<
   {
-    readonly id: string
+    readonly id: IdOf<Name>
     readonly revision: number
     readonly createdAt: Date
     readonly updatedAt: Date

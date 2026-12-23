@@ -1,5 +1,15 @@
 import { AccessEvidence } from '@ta-sdk/core'
-import { boolean, createTables, Database, email, model, models, RequestHeaders, text } from '@ta-sdk/db'
+import {
+  boolean,
+  createTables,
+  Database,
+  email,
+  type Id,
+  model,
+  models,
+  RequestHeaders,
+  text,
+} from '@ta-sdk/db'
 import { describe, expect, expectTypeOf, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -282,4 +292,22 @@ it('infers what callers send and read', () => {
 it('rejects declarations that cannot work', () => {
   expect(() => model('Bad', { id: text.editable() })).toThrow('managed by the SDK')
   expect(() => model('Bad', { secret: text })).toThrow('can never be set')
+})
+
+it('gives each model its own ID type', () => {
+  const Deal = model('Deal', { title: text.editable() })
+  type ContactId = Id<typeof Contact>
+  type DealId = Id<typeof Deal>
+  expectTypeOf<ContactId>().toEqualTypeOf<`contact_${string}`>()
+  expectTypeOf<Effect.Success<ReturnType<typeof Deal.find>>['id']>().toEqualTypeOf<DealId>()
+  expectTypeOf<ContactId>().not.toExtend<Parameters<typeof Deal.find>[0]>()
+  expectTypeOf<string>().not.toExtend<Parameters<typeof Deal.find>[0]>()
+  const updateDeal: (deal: Effect.Success<ReturnType<typeof Deal.find>>) => unknown = (deal) =>
+    // @ts-expect-error a deal is not a contact
+    Contact.update(deal, {})
+  expect(updateDeal).toBeTypeOf('function')
+
+  const fromUrl: string = 'contact_1'
+  if (Contact.isId(fromUrl)) expectTypeOf(fromUrl).toEqualTypeOf<ContactId>()
+  expect([fromUrl, 'deal_1', 'contact', undefined].map(Contact.isId)).toEqual([true, false, false, false])
 })

@@ -13,7 +13,10 @@ export type ActionError = ErrorClass | { readonly schema: ErrorClass }
 /** What an action asks of its caller: fields of the model, new fields, or an Effect Schema. */
 type InputShape = ReadonlyArray<PropertyKey> | Readonly<Record<string, AnyField>> | Schema.Top
 
-type Handler<F extends Fields, Input, Result> = (record: PublicRecord<F>, input: Input) => Result
+type Handler<F extends Fields, Input, Result, Name extends string = string> = (
+  record: PublicRecord<F, Name>,
+  input: Input,
+) => Result
 
 /**
  * A named change to one record. It has either `set` or `run`.
@@ -60,12 +63,12 @@ type Received<F extends Fields, I> = I extends Schema.Top ? I['Type'] : Sent<F, 
  * Results stay loose here, because a stricter shape makes TypeScript give up
  * on the literal types. `CheckedActions` checks them.
  */
-export type ActionHandlers<F extends Fields, Inputs> = {
+export type ActionHandlers<Name extends string, F extends Fields, Inputs> = {
   readonly [K in keyof Inputs]: {
     readonly input?: Inputs[K]
     readonly errors?: ReadonlyArray<ActionError>
-    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object>
-    readonly run?: Handler<F, Received<F, Inputs[K]>, object>
+    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object, Name>
+    readonly run?: Handler<F, Received<F, Inputs[K]>, object, Name>
   }
 }
 

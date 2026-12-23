@@ -62,6 +62,9 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `DeleteContact`, `FindContact` or `ListContact`. Pass the request's headers with `RequestHeaders`.
 - **Scope.** Records belong to the caller's workspace, or to the caller when
   there is none. Unique values are unique within that scope.
+- **IDs.** Each model has its own ID type, `Id<typeof Contact>`, written
+  `contact_…`. A deal's ID passed to `Contact.find` is a type error. Check text
+  from outside, such as a URL, with `Contact.isId(text)`.
 - **Fields.** Private by default. `.readonly()` lets callers read a field.
   `.editable()` lets them set it too.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
