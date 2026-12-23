@@ -11,8 +11,22 @@ import type {
   CheckedActions,
 } from './action.ts'
 import { define, type Definition, systemFields, Version } from './definition.ts'
-import { type Conflict, InvalidInput, type NotUnique } from './errors.ts'
-import type { Changes, CreateInput, Fields, IdOf, PublicRecord } from './fields.ts'
+import {
+  type Conflict,
+  InvalidInput,
+  type MissingReference,
+  type NotUnique,
+  type StillReferenced,
+} from './errors.ts'
+import {
+  type Changes,
+  type CreateInput,
+  type Fields,
+  type IdOf,
+  type PublicRecord,
+  type Stored,
+  stored,
+} from './fields.ts'
 
 /** Runs a named operation through the app's Domain Api, so every call is checked for access. */
 export class Operations extends Context.Service<
@@ -35,13 +49,13 @@ export type ModelRecord<Name extends string, F extends Fields, A = {}> = PublicR
 
 type UpdateResult<Name extends string, F extends Fields, A, E = never> = Effect.Effect<
   ModelRecord<Name, F, A>,
-  WriteError | NotUnique | E,
+  WriteError | NotUnique | MissingReference | E,
   Operations
 >
 /** A record as the caller last read it. */
 type Read<Name extends string> = Version & { readonly id: IdOf<Name> }
 
-type DeleteResult = Effect.Effect<void, WriteError, Operations>
+type DeleteResult = Effect.Effect<void, WriteError | StillReferenced, Operations>
 
 interface ModelMembers<Name extends string, F extends Fields, A> {
   readonly fields: F
@@ -49,7 +63,7 @@ interface ModelMembers<Name extends string, F extends Fields, A> {
   /** Creates a record in the caller's scope. Needs the grant `Create<Model>`. */
   readonly create: (
     input: CreateInput<F>,
-  ) => Effect.Effect<ModelRecord<Name, F, A>, AccessDenied | InvalidInput | NotUnique, Operations>
+  ) => Effect.Effect<ModelRecord<Name, F, A>, AccessDenied | InvalidInput | NotUnique | MissingReference, Operations>
   /**
    * Changes the fields given and leaves the rest. Pass the record you read, or
    * its ID with the revision you read. Fails with `Conflict` when the record
@@ -61,7 +75,8 @@ interface ModelMembers<Name extends string, F extends Fields, A> {
   }
   /**
    * Deletes a record permanently. Takes the same record or ID and revision as
-   * `update`. The event log keeps its past values. Needs the grant `Delete<Model>`.
+   * `update`. Fails with `StillReferenced` while other records point to it. The
+   * event log keeps its past values. Needs the grant `Delete<Model>`.
    */
   readonly delete: {
     (record: Read<Name>): DeleteResult
@@ -95,13 +110,6 @@ type Reserved = (typeof systemFields)[number] | keyof ModelMembers<any, any, any
 export type Model<Name extends string, F extends Fields, A = {}> = ModelMembers<Name, F, A> & {
   readonly [K in keyof A]: ActionReference
 }
-
-/** The ID type of a model, as in `Id<typeof Contact>`. */
-export type Id<M extends { readonly isId: (value: any) => boolean }> = M['isId'] extends (
-  value: any,
-) => value is infer I
-  ? I
-  : never
 
 /** Any model, whatever its fields and actions. */
 export type AnyModel = Pick<Model<string, Fields>, 'definition'>
@@ -214,4 +222,4 @@ const build = <Name extends string, F extends Fields, A>(
 export const model = <const Name extends string, const F extends Fields>(
   name: Name,
   fields: F,
-): Model<Name, F> => build(name, fields, {})
+): Model<Name, Stored<F>> => build(name, stored(name, fields), {})

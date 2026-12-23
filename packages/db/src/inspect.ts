@@ -8,6 +8,8 @@ import type { AnyModel } from './model.ts'
 /** What values a field takes. `min` and `max` count characters. */
 interface FieldRules {
   readonly type: string
+  /** The model an `id` belongs to. */
+  readonly of?: string
   readonly min?: number
   readonly max?: number
 }
@@ -51,8 +53,9 @@ export interface Inspection {
   readonly operations: Readonly<Record<string, InspectedOperation>>
 }
 
-const rulesOf = ({ settings: { type, min, max } }: AnyField): FieldRules => ({
+const rulesOf = ({ settings: { type, target, min, max } }: AnyField): FieldRules => ({
   type,
+  ...(target ? { of: target.name } : {}),
   ...(min === undefined ? {} : { min }),
   ...(max === undefined ? {} : { max }),
 })
@@ -82,7 +85,8 @@ const inspectFailure = (error: ErrorClass): InspectedFailure => {
 
 const plural = (count: number) => `${count} character${count === 1 ? '' : 's'}`
 
-const rulesText = ({ type, min, max }: FieldRules) => {
+const rulesText = ({ type, of, min, max }: FieldRules) => {
+  if (of) return `${of} ID`
   if (min !== undefined && max !== undefined) return `${type} of ${min} to ${plural(max)}`
   if (min !== undefined) return `${type} of at least ${plural(min)}`
   if (max !== undefined) return `${type} of at most ${plural(max)}`
@@ -191,7 +195,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
       delete: operation(`Delete${name}`, { onRecord: true, input: {} }),
       find: operation(`Find${name}`, {
         onRecord: false,
-        input: { id: { type: 'text', required: true } },
+        input: { id: { type: 'id', of: name, required: true } },
       }),
       list: operation(`List${name}`, { onRecord: false, input: {} }),
       ...Object.fromEntries(

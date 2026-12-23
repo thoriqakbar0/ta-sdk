@@ -2,7 +2,14 @@ import type * as Domain from '@alchemy.run/domain'
 import type { CurrentActor } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
-import { Conflict, InvalidChange, InvalidInput, NotUnique } from './errors.ts'
+import {
+  Conflict,
+  InvalidChange,
+  InvalidInput,
+  MissingReference,
+  NotUnique,
+  StillReferenced,
+} from './errors.ts'
 import type { AnyField, EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
 
 export type ErrorClass = Domain.Command.Any['rejects'][number]
@@ -175,7 +182,9 @@ const ownErrors = [
   Conflict.name,
   InvalidChange.name,
   InvalidInput.name,
+  MissingReference.name,
   NotUnique.name,
+  StillReferenced.name,
 ]
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {

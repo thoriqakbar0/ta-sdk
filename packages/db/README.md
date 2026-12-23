@@ -67,6 +67,11 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   from outside, such as a URL, with `Contact.isId(text)`.
 - **Fields.** Private by default. `.readonly()` lets callers read a field.
   `.editable()` lets them set it too.
+- **Relationships.** `company: belongsTo(Company)` stores and reads a
+  `companyId`, which callers pass as `{ companyId: company.id }`. It has the same
+  modifiers as other fields. An ID that is not in the caller's scope fails with
+  `MissingReference`. Deleting a record that others point to fails with
+  `StillReferenced`. The database enforces both.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
@@ -97,6 +102,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 ## Not built yet
 
 Custom action results, soft deletion and restore, clearing an optional field,
-erasure, filters, pagination, relationships, migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
+erasure, filters, pagination, loading related records, cascading deletes,
+links from a model to itself, migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
 policies and views. `list` returns at most 1000 records. `createTables` fills an
 empty database for tests and local use.

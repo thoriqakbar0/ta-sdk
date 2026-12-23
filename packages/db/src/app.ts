@@ -31,6 +31,14 @@ export const models = (
     if (seen.has(operation)) throw new TypeError(`Two operations are named ${operation}. Rename one.`)
     seen.add(operation)
   }
+  for (const { name: from, links } of definitions) {
+    for (const { field, target } of links) {
+      if (definitions.some((definition) => definition.name === target.name)) continue
+      throw new TypeError(
+        `${from}.${field} points to ${target.name}, which ${name} does not list. Add it to models().`,
+      )
+    }
+  }
   const Hosted = Domain.Model(name, {
     aggregates: definitions.map(({ aggregate }) => aggregate),
     queries: definitions.flatMap(({ queries }) => queries),
@@ -64,7 +72,9 @@ export const models = (
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`
 
 const createStatements = (table: SQLiteTable): ReadonlyArray<string> => {
-  const { name, columns, primaryKeys, indexes } = getTableConfig(table)
+  const { name, columns, primaryKeys, foreignKeys, indexes } = getTableConfig(table)
+  const list = (columns: ReadonlyArray<{ readonly name: string }>) =>
+    columns.map((column) => quoted(column.name)).join(', ')
   const lines = [
     ...columns.map((column) =>
       [
@@ -76,13 +86,19 @@ const createStatements = (table: SQLiteTable): ReadonlyArray<string> => {
         .filter(Boolean)
         .join(' '),
     ),
-    ...primaryKeys.map((key) => `PRIMARY KEY (${key.columns.map((c) => quoted(c.name)).join(', ')})`),
+    ...primaryKeys.map((key) => `PRIMARY KEY (${list(key.columns)})`),
+    ...foreignKeys.map((key) => {
+      const { columns, foreignColumns, foreignTable } = key.reference()
+      const target = `${quoted(getTableConfig(foreignTable).name)} (${list(foreignColumns)})`
+      return `FOREIGN KEY (${list(columns)}) REFERENCES ${target} ON DELETE ${key.onDelete}`
+    }),
   ]
   return [
     `CREATE TABLE ${quoted(name)} (${lines.join(', ')})`,
     ...indexes.map(({ config }) => {
-      const on = config.columns.map((column) => quoted((column as { name: string }).name))
-      return `CREATE UNIQUE INDEX ${quoted(config.name ?? '')} ON ${quoted(name)} (${on.join(', ')})`
+      const on = list(config.columns as Array<{ name: string }>)
+      const kind = config.unique ? 'UNIQUE INDEX' : 'INDEX'
+      return `CREATE ${kind} ${quoted(config.name ?? '')} ON ${quoted(name)} (${on})`
     }),
   ]
 }

@@ -659,9 +659,9 @@ as `belongsTo(Company).inverse('purchases')` for the buyer on a deal and
 `.inverse('sales')` for the seller. Keep relationships private by default.
 
 **04.2 — Foreign keys.** Store a typed `companyId` on the contact. Include
-`contact.company` only when loaded. Accept either `{ companyId: company.id }`
-or `{ company }` on authorized writes. Reject conflicting inputs and verify
-scope and permissions for both forms.
+`contact.company` only when loaded. Writes take `{ companyId: company.id }`, so
+the same name is written, stored and read. The database verifies that the
+company exists in the same scope.
 
 **04.3 — Loading.** Use `.with('company', 'deals.activities')` for explicit,
 batched loading. Check paths at compile time and reflect loaded relationships

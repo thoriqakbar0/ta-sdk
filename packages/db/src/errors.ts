@@ -6,6 +6,21 @@ export class NotUnique extends Schema.TaggedError<NotUnique>()('NotUnique', {
   fields: Schema.Array(Schema.String),
 }) {}
 
+/**
+ * A relationship points to a record that is not in the caller's workspace.
+ * Nothing was written. `field` is left out when it is private.
+ */
+export class MissingReference extends Schema.TaggedError<MissingReference>()('MissingReference', {
+  model: Schema.String,
+  field: Schema.optionalKey(Schema.String),
+}) {}
+
+/** Other records still point to this one, so it was not deleted. `by` names their models. */
+export class StillReferenced extends Schema.TaggedError<StillReferenced>()('StillReferenced', {
+  model: Schema.String,
+  by: Schema.Array(Schema.String),
+}) {}
+
 /** The record changed since the caller read it. Nothing was written. Read it again to retry. */
 export class Conflict extends Schema.TaggedError<Conflict>()('Conflict', {
   model: Schema.String,

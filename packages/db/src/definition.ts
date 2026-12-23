@@ -1,14 +1,28 @@
 import * as Domain from '@alchemy.run/domain'
 import { Access, CurrentActor, NotFound } from '@ta-sdk/core'
 import { and, asc, eq } from 'drizzle-orm'
-import { integer, type SQLiteTable, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import {
+  foreignKey,
+  index,
+  integer,
+  type SQLiteTable,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type Actions, prepareAction } from './action.ts'
 import { Database } from './database.ts'
-import { Conflict, InvalidChange, NotUnique } from './errors.ts'
-import type { Fields } from './fields.ts'
+import {
+  Conflict,
+  InvalidChange,
+  MissingReference,
+  NotUnique,
+  StillReferenced,
+} from './errors.ts'
+import type { Fields, Target } from './fields.ts'
 import type { RowMapping } from './host.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
@@ -28,6 +42,12 @@ export const maxList = 1000
 const scopeOf = (actor: typeof CurrentActor.Service) =>
   actor.scope === undefined ? `owner:${actor.id}` : `workspace:${actor.scope}`
 
+/** A field that points to another model. */
+export interface Link {
+  readonly field: string
+  readonly target: Target
+}
+
 /** Builds everything Domain and the database need to run one model. */
 export const define = (name: string, fields: Fields, actions: Actions<any> = {}) => {
   const prefix = name.charAt(0).toLowerCase() + name.slice(1)
@@ -44,6 +64,9 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     }
   }
 
+  const links: ReadonlyArray<Link> = entries.flatMap(([field, { settings }]) =>
+    settings.target ? [{ field, target: settings.target }] : [],
+  )
   const table: SQLiteTable & Record<string, any> = sqliteTable(
     prefix,
     {
@@ -59,10 +82,21 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         }),
       ),
     },
-    (columns: Record<string, any>) =>
-      entries
+    (columns: Record<string, any>) => [
+      ...entries
         .filter(([, { settings }]) => settings.unique)
         .map(([key]) => uniqueIndex(`${prefix}_${key}_unique`).on(columns['scope'], columns[key])),
+      // Lets other tables point to a record together with its scope.
+      uniqueIndex(`${prefix}_id_unique`).on(columns['scope'], columns['id']),
+      ...links.flatMap(({ field, target }) => [
+        // Both columns must match, so a link cannot cross into another scope.
+        foreignKey({
+          columns: [columns['scope'], columns[field]],
+          foreignColumns: [target.table['scope'], target.table['id']],
+        }).onDelete('restrict'),
+        index(`${prefix}_${field}_index`).on(columns['scope'], columns[field]),
+      ]),
+    ],
   )
 
   const input = Schema.Struct(
@@ -133,26 +167,27 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const Deleted = Domain.Event(`${name}Deleted`, { id: Schema.String })
   /** The SDK makes each new ID, so only a clash of two random IDs gives this. */
   const Exists = Domain.Rejection(`${name}Exists`)
+  const missingReference = links.length > 0 ? [MissingReference] : []
   const notUnique = entries.some(([, { settings }]) => settings.unique) ? [NotUnique] : []
   const Create = Domain.Command(`Create${name}`, {
     middleware: [Access],
     input: { id: Schema.String, fields: input },
     events: [Created],
-    rejects: [Exists, ...notUnique],
+    rejects: [Exists, ...notUnique, ...missingReference],
     reply: record.fields,
   })
   const Update = Domain.Command(`Update${name}`, {
     middleware: [Access],
     input: { ...Version.fields, changes },
     events: [Updated],
-    rejects: [NotFound, Conflict, ...notUnique],
+    rejects: [NotFound, Conflict, ...notUnique, ...missingReference],
     reply: record.fields,
   })
   const Delete = Domain.Command(`Delete${name}`, {
     middleware: [Access],
     input: Version.fields,
     events: [Deleted],
-    rejects: [NotFound, Conflict],
+    rejects: [NotFound, Conflict, StillReferenced],
   })
   const prepared = Object.entries(actions).map(([key, action]) =>
     prepareAction(name, fields, patch, key, action),
@@ -166,6 +201,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         NotFound,
         Conflict,
         ...notUnique,
+        ...missingReference,
         ...('decidedBy' in changes ? [InvalidChange] : []),
         ...errors,
       ],
@@ -290,7 +326,11 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     }),
   )
 
+  const isReadable = (key: string) => readable.some(([field]) => field === key)
   const mapping: RowMapping = {
+    links,
+    isReadable,
+    table,
     rows: (drizzle, event) => {
       const { _tag, id, scope, at, revision, ...body } = event as Record<string, any>
       const only = eq(table['id'], id)
@@ -307,7 +347,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       const [scope, ...unique] = columns.map((column) => column.replace(`${prefix}.`, ''))
       if (scope !== 'scope') return undefined
       // The names of private fields stay on the server, as their values do.
-      const shown = unique.filter((key) => readable.some(([field]) => field === key))
+      const shown = unique.filter(isReadable)
       return { _tag: 'NotUnique', model: name, fields: shown }
     },
   }
@@ -316,6 +356,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     name,
     fields,
     prefix,
+    links,
     operations: [
       ...['Create', 'Update', 'Delete', 'Find', 'List'].map((verb) => `${verb}${name}`),
       ...prepared.map(({ operation }) => operation),
