@@ -67,10 +67,10 @@ update needs the grant UpdateContact
 
 delete needs the grant DeleteContact
   takes    the record you read
-  fails    AccessDenied, InvalidInput, NotFound, Conflict
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, StillReferenced (only if another model points here)
 
 find needs the grant FindContact
-  takes    id (text)
+  takes    id (Contact ID)
   fails    AccessDenied, NotFound
 
 list needs the grant ListContact

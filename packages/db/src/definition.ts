@@ -1,14 +1,29 @@
 import * as Domain from '@alchemy.run/domain'
 import { Access, CurrentActor, NotFound } from '@ta-sdk/core'
 import { and, asc, eq } from 'drizzle-orm'
-import { integer, real, type SQLiteTable, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import {
+  foreignKey,
+  index,
+  integer,
+  real,
+  type SQLiteTable,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type Actions, type ErrorClass, prepareAction, tagOf } from './action.ts'
 import { Database } from './database.ts'
-import { Conflict, InvalidChange, NotUnique } from './errors.ts'
-import { type AnyField, type Fields, startOf } from './fields.ts'
+import {
+  Conflict,
+  InvalidChange,
+  MissingReference,
+  NotUnique,
+  StillReferenced,
+} from './errors.ts'
+import { type AnyField, type Fields, startOf, type Target } from './fields.ts'
 import type { RowMapping } from './host.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
@@ -28,6 +43,12 @@ export const maxList = 1000
 const scopeOf = (actor: typeof CurrentActor.Service) =>
   actor.scope === undefined ? `owner:${actor.id}` : `workspace:${actor.scope}`
 
+/** A field that points to another model. */
+export interface Link {
+  readonly field: string
+  readonly target: Target
+}
+
 const makeColumn = {
   text: () => text(),
   integer: () => integer(),
@@ -42,6 +63,10 @@ const inRecord = ({ schema, settings }: AnyField) =>
 
 /** Builds everything Domain and the database need to run one model. */
 export const define = (name: string, fields: Fields, actions: Actions<any> = {}) => {
+  // An underscore ends the prefix of an ID, so `Task_line` IDs would pass for `Task` ones.
+  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) {
+    throw new TypeError(`${name} cannot name a model. Use letters and digits, starting with a letter.`)
+  }
   const prefix = name.charAt(0).toLowerCase() + name.slice(1)
   const entries = Object.entries(fields)
   for (const [key, { settings }] of entries) {
@@ -56,6 +81,9 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     }
   }
 
+  const links: ReadonlyArray<Link> = entries.flatMap(([field, { settings }]) =>
+    settings.target ? [{ field, target: settings.target }] : [],
+  )
   const table: SQLiteTable & Record<string, any> = sqliteTable(
     prefix,
     {
@@ -71,10 +99,21 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         }),
       ),
     },
-    (columns: Record<string, any>) =>
-      entries
+    (columns: Record<string, any>) => [
+      ...entries
         .filter(([, { settings }]) => settings.unique)
         .map(([key]) => uniqueIndex(`${prefix}_${key}_unique`).on(columns['scope'], columns[key])),
+      // Lets other tables point to a record together with its scope.
+      uniqueIndex(`${prefix}_id_unique`).on(columns['scope'], columns['id']),
+      ...links.flatMap(({ field, target }) => [
+        // Both columns must match, so a link cannot cross into another scope.
+        foreignKey({
+          columns: [columns['scope'], columns[field]],
+          foreignColumns: [target.table['scope'], target.table['id']],
+        }).onDelete('restrict'),
+        index(`${prefix}_${field}_index`).on(columns['scope'], columns[field]),
+      ]),
+    ],
   )
 
   const input = Schema.Struct(
@@ -137,15 +176,17 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const Deleted = Domain.Event(`${name}Deleted`, { id: Schema.String })
   /** The SDK makes each new ID, so only a clash of two random IDs gives this. */
   const Exists = Domain.Rejection(`${name}Exists`)
-  /** What a write can fail with in the database, given the fields it can change. */
-  const refusals = (canChange: (key: string) => boolean) =>
-    entries.some(([key, { settings }]) => settings.unique && canChange(key)) ? [NotUnique] : []
+  /** What a write can fail with in the database, given the fields it can fill. `null` breaks no rule. */
+  const refusals = (canFill: (key: string) => boolean) => [
+    ...(entries.some(([key, { settings }]) => settings.unique && canFill(key)) ? [NotUnique] : []),
+    ...(links.some(({ field }) => canFill(field)) ? [MissingReference] : []),
+  ]
   const isEditable = (key: string) => fields[key]?.settings.access === 'editable'
   const Create = Domain.Command(`Create${name}`, {
     middleware: [Access],
     input: { id: Schema.String, fields: input },
     events: [Created],
-    rejects: [Exists, ...refusals((key) => isEditable(key) || key in defaults)],
+    rejects: [Exists, ...refusals((key) => isEditable(key) || (defaults[key] ?? null) !== null)],
     reply: record.fields,
   })
   const Update = Domain.Command(`Update${name}`, {
@@ -159,7 +200,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     middleware: [Access],
     input: Version.fields,
     events: [Deleted],
-    rejects: [NotFound, Conflict],
+    rejects: [NotFound, Conflict, StillReferenced],
   })
   const prepared = Object.entries(actions).map(([key, action]) =>
     prepareAction(name, fields, patch, key, action),
@@ -184,7 +225,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         NotFound,
         Conflict,
         ...refusals((key) => {
-          if ('to' in changes) return key in changes.to
+          if ('to' in changes) return (changes.to[key] ?? null) !== null
           return 'decidedBy' in changes || changes.fromInput.includes(key)
         }),
         ...('decidedBy' in changes ? [InvalidChange] : []),
@@ -311,7 +352,11 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     }),
   )
 
+  const isReadable = (key: string) => readable.some(([field]) => field === key)
   const mapping: RowMapping = {
+    links,
+    isReadable,
+    table,
     rows: (drizzle, event) => {
       const { _tag, id, scope, at, revision, ...body } = event as Record<string, any>
       const only = eq(table['id'], id)
@@ -328,7 +373,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       const [scope, ...unique] = columns.map((column) => column.replace(`${prefix}.`, ''))
       if (scope !== 'scope') return undefined
       // The names of private fields stay on the server, as their values do.
-      const shown = unique.filter((key) => readable.some(([field]) => field === key))
+      const shown = unique.filter(isReadable)
       return { _tag: 'NotUnique', model: name, fields: shown }
     },
   }
@@ -337,6 +382,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     name,
     fields,
     prefix,
+    links,
     operations: [
       ...['Create', 'Update', 'Delete', 'Find', 'List'].map((verb) => `${verb}${name}`),
       ...prepared.map(({ operation }) => operation),

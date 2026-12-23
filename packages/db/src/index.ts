@@ -2,14 +2,23 @@ export type { Action, ActionError, ActionReference } from './action.ts'
 export { createTables, models, RequestHeaders } from './app.ts'
 export { Database, type Query, WriteFailed, writeFailed } from './database.ts'
 export { maxList, type Version } from './definition.ts'
-export { Conflict, InvalidChange, InvalidInput, NotUnique } from './errors.ts'
 export {
+  Conflict,
+  InvalidChange,
+  InvalidInput,
+  MissingReference,
+  NotUnique,
+  StillReferenced,
+} from './errors.ts'
+export {
+  belongsTo,
   boolean,
   type Changes,
   type CreateInput,
   date,
   datetime,
   email,
+  type Id,
   integer,
   number,
   oneOf,

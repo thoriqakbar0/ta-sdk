@@ -1,7 +1,7 @@
 import { AccessDenied, publicError } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ErrorClass, strict, tagOf } from './action.ts'
-import { InvalidInput } from './errors.ts'
+import { InvalidInput, StillReferenced } from './errors.ts'
 import { type AnyField, type Fields, isNumeric, startOf } from './fields.ts'
 import type { AnyModel } from './model.ts'
 
@@ -11,6 +11,8 @@ interface FieldRules {
   readonly nullable: boolean
   /** What a `oneOf` field allows. */
   readonly choices?: ReadonlyArray<string>
+  /** The model an `id` belongs to. */
+  readonly of?: string
   readonly min?: number
   readonly max?: number
 }
@@ -32,6 +34,8 @@ export interface InspectedFailure {
   readonly code: string
   /** The message callers may see. Missing when the error declares none. */
   readonly message?: string
+  /** When it can happen, if that depends on more than this model. */
+  readonly onlyIf?: string
 }
 
 export interface InspectedOperation {
@@ -57,10 +61,11 @@ export interface Inspection {
   readonly operations: Readonly<Record<string, InspectedOperation>>
 }
 
-const rulesOf = ({ settings: { type, nullable, choices, min, max } }: AnyField): FieldRules => ({
+const rulesOf = ({ settings: { type, nullable, choices, target, min, max } }: AnyField): FieldRules => ({
   type,
   nullable,
   ...(choices === undefined ? {} : { choices: [...choices] }),
+  ...(target === undefined ? {} : { of: target.name }),
   ...(min === undefined ? {} : { min }),
   ...(max === undefined ? {} : { max }),
 })
@@ -100,7 +105,8 @@ const actionInput = (takes: Fields | Schema.Top) =>
 const inspectFailure = (error: ErrorClass): InspectedFailure => {
   // `publicError` goes by class, so an empty instance is enough.
   const { code, message } = publicError(Object.create(error.prototype))
-  return { code: tagOf(error), ...(code === undefined ? {} : { message }) }
+  const onlyIf = error === StillReferenced ? { onlyIf: 'another model points here' } : {}
+  return { code: tagOf(error), ...(code === undefined ? {} : { message }), ...onlyIf }
 }
 
 const limitsText = ({ type, min, max }: FieldRules) => {
@@ -114,13 +120,14 @@ const limitsText = ({ type, min, max }: FieldRules) => {
   return type
 }
 
-const rulesText = (rules: FieldRules) => {
-  const { choices, nullable } = rules
-  const allowed = choices
-    ? `one of ${choices.map((choice) => JSON.stringify(choice)).join(', ')}`
-    : limitsText(rules)
-  return nullable ? `${allowed} or null` : allowed
+const allowedText = (rules: FieldRules) => {
+  if (rules.of) return `${rules.of} ID`
+  if (rules.choices) return `one of ${rules.choices.map((choice) => JSON.stringify(choice)).join(', ')}`
+  return limitsText(rules)
 }
+
+const rulesText = (rules: FieldRules) =>
+  rules.nullable ? `${allowedText(rules)} or null` : allowedText(rules)
 
 const accessText = {
   editable: 'callers read and set it',
@@ -158,8 +165,14 @@ const changesText = (changes: ActionChanges) => {
     .join(', ')
 }
 
-const failureText = ({ code, message }: InspectedFailure) =>
-  message === undefined ? code : `${code} ${JSON.stringify(message)}`
+const failureText = ({ code, message, onlyIf }: InspectedFailure) =>
+  [
+    code,
+    message === undefined ? '' : JSON.stringify(message),
+    onlyIf === undefined ? '' : `(only if ${onlyIf})`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 const operationText = (name: string, operation: InspectedOperation) =>
   [
@@ -224,7 +237,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
       delete: operation(`Delete${name}`, { onRecord: true, input: {} }),
       find: operation(`Find${name}`, {
         onRecord: false,
-        input: { id: { type: 'text', nullable: false, required: true } },
+        input: { id: { type: 'id', nullable: false, of: name, required: true } },
       }),
       list: operation(`List${name}`, { onRecord: false, input: {} }),
       ...Object.fromEntries(

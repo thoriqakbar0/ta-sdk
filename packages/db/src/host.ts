@@ -3,11 +3,12 @@ import type { AggregateKit, AggregateStore, Json, SendResult } from '@alchemy.ru
 import { reusedBy, sendResultOf, storedResult } from '@alchemy.run/domain/Platform'
 import type { StoredResult } from '@alchemy.run/domain/Platform'
 import { and, asc, eq } from 'drizzle-orm'
-import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { integer, primaryKey, type SQLiteTable, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Stream from 'effect/Stream'
 import { Database, type Query } from './database.ts'
+import type { Link } from './definition.ts'
 
 const json = () => text({ mode: 'json' })
 
@@ -38,16 +39,75 @@ const receipts = sqliteTable(
 
 export const hostTables = [events, states, receipts]
 
+/**
+ * How often a delete refused for a link runs again when no model here explains it.
+ * After that, a model this app does not list must be pointing to the record.
+ */
+const maxUnexplained = 2
+
 /** Each lost race means another writer committed, so this is reached only by a fault. */
 const maxAttempts = 100
 
-/** How one model's events become rows, and what a violated unique rule means to the caller. */
+/** How one model's events become rows, and what a violated rule means to the caller. */
 export interface RowMapping {
+  readonly table: SQLiteTable & Record<string, any>
+  readonly links: ReadonlyArray<Link>
+  readonly isReadable: (field: string) => boolean
   readonly rows: (drizzle: Database['Service']['drizzle'], event: Json) => ReadonlyArray<Query>
   readonly refused: (columns: ReadonlyArray<string>) => Json | undefined
 }
 
-const storeAggregate = Effect.fn(function* (kit: AggregateKit, mapping: RowMapping) {
+type Mappings = ReadonlyMap<string, RowMapping>
+
+/**
+ * Says which link the database refused, since SQLite does not. Gives nothing
+ * when another commit has settled it since, so the write can run again. With
+ * `last`, a delete is refused even when no model here points to the record.
+ */
+const refusedLink = Effect.fn(function* (
+  drizzle: Database['Service']['drizzle'],
+  mappings: Mappings,
+  name: string,
+  scope: string,
+  event: Record<string, any>,
+  last: boolean,
+) {
+  const exists = (table: RowMapping['table'], column: string, id: string) =>
+    Effect.map(
+      drizzle
+        .select({ id: table['id'] })
+        .from(table)
+        .where(and(eq(table['scope'], scope), eq(table[column], id)))
+        .limit(1),
+      (rows) => rows.length > 0,
+    )
+  const { links, isReadable } = mappings.get(name)!
+
+  const values: Record<string, string> | undefined = event['fields'] ?? event['changes']
+  if (values) {
+    for (const { field, target } of links) {
+      const id = values[field]
+      if (!id || (yield* exists(target.table, 'id', id))) continue
+      return { _tag: 'MissingReference', model: name, ...(isReadable(field) ? { field } : {}) }
+    }
+    return undefined
+  }
+
+  const by: Array<string> = []
+  for (const [model, { table, links }] of mappings) {
+    for (const { field, target } of links) {
+      if (target.name !== name || by.includes(model)) continue
+      if (yield* exists(table, field, event['id'])) by.push(model)
+    }
+  }
+  return by.length > 0 || last ? { _tag: 'StillReferenced', model: name, by } : undefined
+})
+
+const storeAggregate = Effect.fn(function* (
+  kit: AggregateKit,
+  mapping: RowMapping,
+  mappings: Mappings,
+) {
   const { drizzle, write } = yield* Database
   const streamOf = (id: string) => `${kit.name}/${id}`
 
@@ -108,6 +168,21 @@ const storeAggregate = Effect.fn(function* (kit: AggregateKit, mapping: RowMappi
         ]).pipe(Effect.result)
         if (written._tag === 'Success') return sendResultOf(stream, receipt, decided.events)
 
+        if (written.failure.foreignKey) {
+          const { scope } = decided.state as { scope: string }
+          for (const { event } of decided.events) {
+            const rejection = yield* refusedLink(
+              drizzle,
+              mappings,
+              kit.name,
+              scope,
+              event as never,
+              maxAttempts - left >= maxUnexplained,
+            )
+            if (rejection) return { _tag: 'Rejected', rejection }
+          }
+          if (left > 1) return yield* attempt(left - 1)
+        }
         const columns = written.failure.unique
         const lostRace = columns?.[0]?.startsWith('ta_')
         if (lostRace && left > 1) return yield* attempt(left - 1)
@@ -132,7 +207,7 @@ const storeAggregate = Effect.fn(function* (kit: AggregateKit, mapping: RowMappi
 })
 
 /** Hosts every mapped model in the app's database. */
-export const databaseHost = (mappings: ReadonlyMap<string, RowMapping>) =>
+export const databaseHost = (mappings: Mappings) =>
   Layer.effect(
     Domain.Platform,
     Effect.gen(function* () {
@@ -146,7 +221,7 @@ export const databaseHost = (mappings: ReadonlyMap<string, RowMapping>) =>
             aggregate: (aggregate, kit) => {
               const mapping = mappings.get(kit.name)
               if (!mapping) return Effect.die(new Error(`No table for ${kit.name}`))
-              return Effect.provideService(storeAggregate(kit, mapping), Database, database)
+              return Effect.provideService(storeAggregate(kit, mapping, mappings), Database, database)
             },
           })),
       }

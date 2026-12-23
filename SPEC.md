@@ -592,8 +592,8 @@ cached results and retries without repeating a committed write.
 
 ### 03 — Persistence (locked)
 
-**03.1 — System fields.** Every persisted model receives an Effect-branded
-`id` such as `Id<typeof Contact>`, plus `createdAt` and `updatedAt` as `Date`
+**03.1 — System fields.** Every persisted model receives a typed
+`id` such as `Id<typeof Contact>`, which reads as `contact_${string}`, plus `createdAt` and `updatedAt` as `Date`
 values. Derive ownership keys from the verified scope. A branch contact carries
 typed `workspaceId` and `branchId` values. Clients cannot set or overwrite system
 fields. A contact ID passed to `Deal.find` must fail type checking.
@@ -659,9 +659,9 @@ as `belongsTo(Company).inverse('purchases')` for the buyer on a deal and
 `.inverse('sales')` for the seller. Keep relationships private by default.
 
 **04.2 — Foreign keys.** Store a typed `companyId` on the contact. Include
-`contact.company` only when loaded. Accept either `{ companyId: company.id }`
-or `{ company }` on authorized writes. Reject conflicting inputs and verify
-scope and permissions for both forms.
+`contact.company` only when loaded. Writes take `{ companyId: company.id }`, so
+the same name is written, stored and read. The database verifies that the
+company exists in the same scope.
 
 **04.3 — Loading.** Use `.with('company', 'deals.activities')` for explicit,
 batched loading. Check paths at compile time and reflect loaded relationships

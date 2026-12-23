@@ -11,9 +11,14 @@ export interface Query {
   readonly params: ReadonlyArray<unknown>
 }
 
-/** Nothing was written. `unique` names the columns of a violated unique rule, as `table.column`. */
+/**
+ * Nothing was written. `unique` names the columns of a violated unique rule, as
+ * `table.column`. `foreignKey` means a link points nowhere, or a record that
+ * others point to was deleted. SQLite does not say which.
+ */
 export class WriteFailed extends Schema.TaggedError<WriteFailed>()('WriteFailed', {
   unique: Schema.optionalKey(Schema.Array(Schema.String)),
+  foreignKey: Schema.optionalKey(Schema.Literal(true)),
   cause: Schema.Defect(),
 }) {}
 
@@ -44,6 +49,9 @@ export const writeFailed = (cause: unknown): WriteFailed => {
   while (at instanceof Error) {
     const columns = /UNIQUE constraint failed: ([\w., ]+)/.exec(at.message)?.[1]
     if (columns) return new WriteFailed({ unique: columns.trim().split(', '), cause })
+    if (at.message.includes('FOREIGN KEY constraint failed')) {
+      return new WriteFailed({ foreignKey: true, cause })
+    }
     at = at.cause ?? ('reason' in at ? at.reason : undefined)
   }
   return new WriteFailed({ cause })
