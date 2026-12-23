@@ -28,6 +28,24 @@ default to its source and `ta verify` to check an override.
 
 Start with one model file and a page. No controller, global store or UI framework is mandatory. A generator can prepare imports, tests and registration. Only explicitly selected operations enter the public API. Never infer an operator grant, price, analytics consent, external side effect or production target from a filename. The [convention audit](https://github.com/thoriqakbar0/ta-sdk/blob/64d14ae7d4a9b7945f35d85ea1027d42c7a001f5/docs/planning/conventions.md) lists defaults, overrides and rejection criteria across the stack.
 
+### Predictable by reading (locked)
+
+**ta-sdk helps people and agents build a theory of mind of an app.** After
+reading one declaration, a reader should predict who may run an operation, what
+it changes, how it fails and what stays hidden. Every API follows these rules:
+
+- Keep an operation's permission, input, rule and failures in its declaration,
+  or name them there.
+- Make derived behavior visible. `inspect(Contact)` and `ta inspect` report it
+  from the running definition, as text for people and as data for agents. Never
+  keep a handwritten copy.
+- Say in each error what was expected and what to do next, without private data.
+- Treat a reader's wrong prediction as a design bug. Fix the design first, the
+  name next and the documentation last.
+
+Give a fresh reader only the public code of a sample app and ask what happens in
+concrete cases. Run the same cases and compare the answers.
+
 ### DECL-01 — Object-first operation declarations (locked)
 
 Use one options object as the canonical shape for actions, queries,

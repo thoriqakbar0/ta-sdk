@@ -5,7 +5,7 @@ import * as Schema from 'effect/Schema'
 import { Conflict, InvalidChange, InvalidInput, NotUnique } from './errors.ts'
 import type { AnyField, EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
 
-type ErrorClass = Domain.Command.Any['rejects'][number]
+export type ErrorClass = Domain.Command.Any['rejects'][number]
 
 /** A failure made with `error` from `@ta-sdk/core`, or a tagged Effect error class. */
 export type ActionError = ErrorClass | { readonly schema: ErrorClass }
@@ -138,11 +138,20 @@ export type ActionArguments<F extends Fields, A> = A extends { readonly input: i
 
 type Values = Readonly<Record<string, unknown>>
 
+/** Where an action's new values come from. */
+export type ActionChanges =
+  | { readonly to: Values }
+  | { readonly fromInput: ReadonlyArray<string> }
+  | { readonly decidedBy: 'set' | 'run' }
+
 /** An action checked against its model and ready to run. */
 export interface PreparedAction extends ActionReference {
   readonly key: string
   readonly input: Schema.Codec<object, unknown>
   readonly errors: ReadonlyArray<ErrorClass>
+  /** What the caller passes, as the author wrote it, for `inspect`. */
+  readonly takes: Fields | Schema.Top
+  readonly changes: ActionChanges
   /** The new values, decoded. Fails with a listed error, or when the model refuses the values. */
   readonly change: (record: object, input: object) => Effect.Effect<Values, unknown, CurrentActor>
 }
@@ -150,7 +159,11 @@ export interface PreparedAction extends ActionReference {
 /** An empty struct would accept any object, so this refuses every key. */
 const nothing: Schema.Codec<object> = Schema.Record(Schema.String, Schema.Never)
 
-const strict = { onExcessProperty: 'error' } as const
+/** Refuses anything an input does not name. */
+export const strict = { onExcessProperty: 'error' } as const
+
+export const tagOf = (error: ErrorClass) =>
+  (error as { identifier?: string }).identifier ?? error.name
 
 /** The SDK's own failures. An action may not reuse their tags for something else. */
 const ownErrors = [
@@ -178,10 +191,10 @@ const struct = (entries: ReadonlyArray<readonly [string, AnyField]>) =>
     ) as Record<string, Schema.Codec<unknown>>,
   )
 
-/** The model's own fields, as a caller supplies them. */
-const selected = (at: string, fields: Fields, keys: ReadonlyArray<string>) => {
+/** The model's own fields that a list names. */
+const selected = (at: string, fields: Fields, keys: ReadonlyArray<string>): Fields => {
   if (keys.length === 0) throw new TypeError(`${at} selects no fields.`)
-  return struct(
+  return Object.fromEntries(
     keys.map((key) => {
       const field = Object.hasOwn(fields, key) ? fields[key] : undefined
       if (!field) throw new TypeError(`${at} selects ${key}, which the model lacks.`)
@@ -190,9 +203,9 @@ const selected = (at: string, fields: Fields, keys: ReadonlyArray<string>) => {
   )
 }
 
-const inputSchema = (at: string, fields: Fields, input: unknown): Schema.Codec<object, unknown> => {
-  if (input === undefined) return nothing
-  if (Schema.isSchema(input)) return input as Schema.Codec<object, unknown>
+const inputOf = (at: string, fields: Fields, input: unknown): Fields | Schema.Top => {
+  if (input === undefined) return {}
+  if (Schema.isSchema(input)) return input
   if (Array.isArray(input)) return selected(at, fields, input)
   if (!isPlainObject(input) || Object.keys(input).length === 0) {
     throw new TypeError(`${at} has an empty \`input\`. Leave it out, or list fields.`)
@@ -202,7 +215,13 @@ const inputSchema = (at: string, fields: Fields, input: unknown): Schema.Codec<o
       throw new TypeError(`${at} gives input ${key} a default, which would be ignored.`)
     }
   }
-  return struct(Object.entries(input as Fields))
+  return input as Fields
+}
+
+const inputSchema = (takes: Fields | Schema.Top): Schema.Codec<object, unknown> => {
+  if (Schema.isSchema(takes)) return takes as Schema.Codec<object, unknown>
+  const entries = Object.entries(takes)
+  return entries.length === 0 ? nothing : struct(entries)
 }
 
 export const prepareAction = (
@@ -233,7 +252,7 @@ export const prepareAction = (
   const reference = { model, operation, key, errors }
 
   if (typeof set === 'function' || run !== undefined) {
-    const tags = errors.map((error) => (error as { identifier?: string }).identifier ?? error.name)
+    const tags = errors.map(tagOf)
     const taken = tags.find((tag, index) => ownErrors.includes(tag) || tags.indexOf(tag) !== index)
     if (taken) throw new TypeError(`${at} lists ${taken}, which already means something else.`)
 
@@ -262,19 +281,28 @@ export const prepareAction = (
             ),
       )
     }
+    const takes = inputOf(at, fields, input)
     return {
       ...reference,
-      input: inputSchema(at, fields, input),
+      takes,
+      input: inputSchema(takes),
+      changes: { decidedBy: run ? 'run' : 'set' },
       change: (record, given) =>
         Effect.suspend(() => handle({ ...record }, given)).pipe(Effect.flatMap(decodePatch)),
     }
   }
 
   if (Array.isArray(set)) {
-    const schema = selected(at, fields, set)
+    const takes = selected(at, fields, set)
     const closed = set.find((field) => fields[field]?.settings.access !== 'editable')
     if (closed) throw new TypeError(`${at} selects ${closed}, which callers may not set. Make it editable.`)
-    return { ...reference, input: schema, change: (_, given) => Effect.succeed(given as Values) }
+    return {
+      ...reference,
+      takes,
+      input: inputSchema(takes),
+      changes: { fromInput: set },
+      change: (_, given) => Effect.succeed(given as Values),
+    }
   }
 
   if (!isPlainObject(set) || Object.keys(set).length === 0) {
@@ -286,5 +314,11 @@ export const prepareAction = (
   } catch (cause) {
     throw new TypeError(`${at} sets values ${model} does not allow: ${String(cause)}`, { cause })
   }
-  return { ...reference, input: nothing, change: () => Effect.succeed(values) }
+  return {
+    ...reference,
+    takes: {},
+    input: nothing,
+    changes: { to: values },
+    change: () => Effect.succeed(values),
+  }
 }

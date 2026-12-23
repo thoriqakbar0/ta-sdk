@@ -5,7 +5,7 @@ experimental: names and signatures may change.
 
 ```ts
 import { error } from '@ta-sdk/core'
-import { boolean, email, model, models, text } from '@ta-sdk/db'
+import { boolean, email, inspect, model, models, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
 import { Layer } from 'effect'
 
@@ -39,6 +39,22 @@ const archived = yield* renamed.archive()
 const again = yield* archived.rename({ name: 'Sam' })
 yield* Contact.delete(again)
 ```
+
+`inspect` says what a model does, from the same definition the app runs:
+
+```ts
+console.log(String(inspect(Contact)))
+```
+
+```text
+restore needs the grant RestoreContact
+  takes    the record you read
+  changes  archived to false
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique
+```
+
+It covers every field and operation. Without `String` you get the same facts as
+plain data. It names private fields, so keep it on the server.
 
 For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 

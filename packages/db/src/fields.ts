@@ -3,6 +3,10 @@ import * as Schema from 'effect/Schema'
 type Access = 'private' | 'readonly' | 'editable'
 
 interface Settings {
+  /** What the author wrote, such as `email`. Several types can share a column type. */
+  readonly type: 'text' | 'email' | 'boolean'
+  readonly min?: number
+  readonly max?: number
   readonly access: Access
   readonly unique: boolean
   readonly optional: boolean
@@ -53,23 +57,31 @@ export class Field<
   }
   /** Shortest text allowed. */
   min(this: Field<string, Optional, Defaulted, A>, length: number): Field<T, Optional, Defaulted, A> {
-    return new Field(this.column, this.schema.check(Schema.isMinLength(length)), this.settings) as never
+    const min = Math.max(length, this.settings.min ?? length)
+    return this.#with({ min }, this.schema.check(Schema.isMinLength(length)) as never)
   }
   /** Longest text allowed. */
   max(this: Field<string, Optional, Defaulted, A>, length: number): Field<T, Optional, Defaulted, A> {
-    return new Field(this.column, this.schema.check(Schema.isMaxLength(length)), this.settings) as never
+    const max = Math.min(length, this.settings.max ?? length)
+    return this.#with({ max }, this.schema.check(Schema.isMaxLength(length)) as never)
   }
 }
 
-const plain: Settings = { access: 'private', unique: false, optional: false, default: undefined }
+const plain = (type: Settings['type']): Settings => ({
+  type,
+  access: 'private',
+  unique: false,
+  optional: false,
+  default: undefined,
+})
 
-export const text = new Field('text', Schema.String, plain)
+export const text = new Field('text', Schema.String, plain('text'))
 export const email = new Field(
   'text',
   Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)),
-  plain,
+  plain('email'),
 )
-export const boolean = new Field('boolean', Schema.Boolean, plain)
+export const boolean = new Field('boolean', Schema.Boolean, plain('boolean'))
 
 export type AnyField = Field<any, boolean, boolean, Access>
 export type Fields = Readonly<Record<string, AnyField>>

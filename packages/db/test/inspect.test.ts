@@ -1,0 +1,163 @@
+import { AccessEvidence, error } from '@ta-sdk/core'
+import { boolean, createTables, email, inspect, model, models, RequestHeaders, text } from '@ta-sdk/db'
+import { expect, it } from '@effect/vitest'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
+import { databases, tagOf } from './databases.fixture.test.ts'
+
+const AlreadyArchived = error('AlreadyArchived', 'This contact is already archived.')
+const Quiet = error('Quiet', { fields: { reason: Schema.String } })
+
+const Contact = model('Contact', {
+  name: text.min(2).max(100).editable(),
+  email: email.unique().editable(),
+  note: text.optional(),
+  archived: boolean.default(false).readonly(),
+}).actions({
+  archive: {
+    errors: [AlreadyArchived, Quiet],
+    *run(contact) {
+      if (contact.archived) return yield* AlreadyArchived()
+      return { archived: true }
+    },
+  },
+  restore: { set: { archived: false } },
+  rename: { set: ['name'] },
+  remark: {
+    input: { note: text.min(1), by: text.optional() },
+    set: (_, { note }) => ({ note }),
+  },
+})
+
+it('prints what a model does', () => {
+  expect(`\n${inspect(Contact)}\n`).toBe(`
+Contact
+  name      text of 2 to 100 characters, callers read and set it
+  email     email, unique, callers read and set it
+  note      text, optional, private to the server
+  archived  boolean, starts as false, callers read it
+
+create needs the grant CreateContact
+  takes    name (text of 2 to 100 characters), email (email)
+  changes  name, email
+  fails    AccessDenied, InvalidInput, NotUnique
+
+update needs the grant UpdateContact
+  takes    the record you read, name (text of 2 to 100 characters, optional), email (email, optional)
+  changes  name, email
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique
+
+delete needs the grant DeleteContact
+  takes    the record you read
+  fails    AccessDenied, InvalidInput, NotFound, Conflict
+
+find needs the grant FindContact
+  takes    id (text)
+  fails    AccessDenied, NotFound
+
+list needs the grant ListContact
+  takes    nothing
+  fails    AccessDenied
+
+archive needs the grant ArchiveContact
+  takes    the record you read
+  changes  whatever its \`run\` function returns
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique, InvalidChange, AlreadyArchived "This contact is already archived.", Quiet
+
+restore needs the grant RestoreContact
+  takes    the record you read
+  changes  archived to false
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique
+
+rename needs the grant RenameContact
+  takes    the record you read, name (text of 2 to 100 characters)
+  changes  name
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique
+
+remark needs the grant RemarkContact
+  takes    the record you read, note (text of at least 1 character), by (text, optional)
+  changes  whatever its \`set\` function returns
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique, InvalidChange
+`)
+})
+
+it('gives the same facts as plain data', () => {
+  const { operations, ...rest } = JSON.parse(JSON.stringify(inspect(Contact)))
+  expect(rest).toMatchObject({
+    model: 'Contact',
+    fields: {
+      name: { type: 'text', min: 2, max: 100, access: 'editable', unique: false, optional: false },
+      archived: { type: 'boolean', access: 'readonly', default: false },
+    },
+  })
+  expect(operations.remark).toMatchObject({
+    grant: 'RemarkContact',
+    onRecord: true,
+    input: { note: { type: 'text', min: 1, required: true }, by: { type: 'text', required: false } },
+    changes: { decidedBy: 'set' },
+  })
+  expect(operations.archive.failures.slice(-2)).toEqual([
+    { code: 'AlreadyArchived', message: 'This contact is already archived.' },
+    { code: 'Quiet' },
+  ])
+})
+
+it('names no failure a model cannot have, and describes an Effect Schema input', () => {
+  const Note = model('Note', { body: text.min(5).min(2).editable() }).actions({
+    repeat: {
+      input: Schema.Struct({ times: Schema.NumberFromString }),
+      set: ({ body }, { times }) => ({ body: body.repeat(times) }),
+    },
+  })
+  const { fields, operations } = inspect(Note)
+  expect(fields['body']?.min).toBe(5)
+  expect(JSON.stringify(operations)).not.toContain('NotUnique')
+  expect(operations['repeat']).toMatchObject({
+    inputSchema: { properties: { times: { type: 'string' } }, additionalProperties: false },
+  })
+})
+
+it.live(
+  'names the grant each operation really checks',
+  () => {
+    const { operations } = inspect(Contact)
+    const call = {
+      create: { name: 'Sam', email: 'other@example.com' },
+      rename: { name: 'Sarah' },
+      remark: { note: 'hi' },
+    } as Record<string, object | undefined>
+    // The caller's header holds the only grant they have.
+    const evidence = Layer.succeed(AccessEvidence, {
+      resolve: (headers) =>
+        Effect.succeed({ actor: { id: 'ana' }, grants: new Set([headers['x-grant'] ?? '']) }),
+    })
+    const app = models('Crm', [Contact]).pipe(Layer.provide(evidence))
+    return Effect.gen(function* () {
+      const only = (grant: string) => Effect.provideService(RequestHeaders, { 'x-grant': grant })
+      for (const [name, { grant }] of Object.entries(operations)) {
+        const record: any = yield* Contact.create({
+          name: 'Sam',
+          email: `${name.toLowerCase()}@example.com`,
+        }).pipe(only('CreateContact'))
+        const run = (): Effect.Effect<unknown, any, any> => {
+          if (name === 'create') return Contact.create(call['create'] as never)
+          if (name === 'update') return Contact.update(record, { name: 'Sue' })
+          if (name === 'delete') return Contact.delete(record)
+          if (name === 'find') return Contact.find(record.id)
+          if (name === 'list') return Contact.list()
+          return record[name](call[name])
+        }
+        for (const { grant: other } of Object.values(operations)) {
+          if (other !== grant) expect(yield* tagOf(run().pipe(only(other)))).toBe('AccessDenied')
+        }
+        yield* run().pipe(only(grant))
+      }
+    }).pipe(
+      Effect.provide(app),
+      Effect.provide(Layer.effectDiscard(Effect.orDie(createTables([Contact])))),
+      Effect.provide(databases[0]![1]),
+    )
+  },
+  30_000,
+)

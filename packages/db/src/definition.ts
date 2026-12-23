@@ -131,19 +131,21 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     changes: patch,
   })
   const Deleted = Domain.Event(`${name}Deleted`, { id: Schema.String })
+  /** The SDK makes each new ID, so only a clash of two random IDs gives this. */
   const Exists = Domain.Rejection(`${name}Exists`)
+  const notUnique = entries.some(([, { settings }]) => settings.unique) ? [NotUnique] : []
   const Create = Domain.Command(`Create${name}`, {
     middleware: [Access],
     input: { id: Schema.String, fields: input },
     events: [Created],
-    rejects: [Exists, NotUnique],
+    rejects: [Exists, ...notUnique],
     reply: record.fields,
   })
   const Update = Domain.Command(`Update${name}`, {
     middleware: [Access],
     input: { ...Version.fields, changes },
     events: [Updated],
-    rejects: [NotFound, Conflict, NotUnique],
+    rejects: [NotFound, Conflict, ...notUnique],
     reply: record.fields,
   })
   const Delete = Domain.Command(`Delete${name}`, {
@@ -155,12 +157,18 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const prepared = Object.entries(actions).map(([key, action]) =>
     prepareAction(name, fields, patch, key, action),
   )
-  const actionCommands = prepared.map(({ operation, input, errors }) =>
+  const actionCommands = prepared.map(({ operation, input, errors, changes }) =>
     Domain.Command(operation, {
       middleware: [Access],
       input: { ...Version.fields, input },
       events: [Updated],
-      rejects: [NotFound, Conflict, NotUnique, InvalidChange, ...errors],
+      rejects: [
+        NotFound,
+        Conflict,
+        ...notUnique,
+        ...('decidedBy' in changes ? [InvalidChange] : []),
+        ...errors,
+      ],
       reply: record.fields,
     }),
   )
@@ -177,6 +185,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     const at = DateTime.toEpochMillis(yield* DateTime.now)
     return [new Updated({ id, revision: revision + 1, at, changes })]
   })
+  const commands = [Create, Update, Delete, ...actionCommands]
   const Aggregate = Domain.Aggregate(name, {
     id: Schema.String,
     // `scope` outlives a deleted record, so its ID is never used again.
@@ -185,7 +194,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       record: Schema.NullOr(record),
     }),
     initial: { scope: null, record: null },
-    commands: [Create, Update, Delete, ...actionCommands],
+    commands,
     keyOf: (command: any) => command.id,
     decide: {
       [`Create${name}`]: Effect.fn(function* (state: any, command: any) {
@@ -236,11 +245,12 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     },
   } as never) as unknown as Domain.Aggregate.Any
 
+  const findRejects = [NotFound]
   const Find = Domain.Query(`Find${name}`, {
     input: { id: Schema.String },
     success: record,
     middleware: [Access],
-    rejects: [NotFound],
+    rejects: findRejects,
   })
   const List = Domain.Query(`List${name}`, {
     input: {},
@@ -304,6 +314,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
 
   return {
     name,
+    fields,
     prefix,
     operations: [
       ...['Create', 'Update', 'Delete', 'Find', 'List'].map((verb) => `${verb}${name}`),
@@ -313,6 +324,13 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     input,
     changes,
     actions: prepared,
+    /** What the database side of each operation can fail with, by grant. */
+    rejects: new Map<string, ReadonlyArray<Domain.Rejection.Any>>([
+      ...commands.map(
+        ({ tag, rejects }) => [tag, rejects.filter((error) => error !== Exists)] as const,
+      ),
+      [`Find${name}`, findRejects],
+    ]),
     aggregate: Aggregate,
     queries: [Find, List],
     handlers: [FindLive, ListLive],
