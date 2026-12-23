@@ -99,7 +99,12 @@ grant to archive, so that call is refused:
   code. New values go under `changes` for `update`, and under `input` for an
   action. Moments are full ISO text with a zone, such as `2026-12-23T09:30:00Z`.
   Anything less is refused.
-- **Replies.** Public fields only. `list` gives `{ records }`, and `delete` gives
+- **Filters.** `list`, `first`, `count` and `exists` take a `where`, and the first two
+  an `orderBy`, with the same conditions as in code. All four need the grant to list,
+  and their tools are named `ListContact`, `FirstContact`, `CountContact` and
+  `ExistsContact`.
+- **Replies.** Public fields only. `list` gives `{ records }`, `count` gives
+  `{ count }`, `exists` gives `{ exists }`, and `delete` gives
   `{ deleted }` with the id.
 - **Refusals.** A refused call has `isError`, a `code`, a `message`, often what to
   do `next`, and sometimes a `detail`, such as

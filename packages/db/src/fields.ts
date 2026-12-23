@@ -41,10 +41,16 @@ export interface Target {
   readonly table: SQLiteTable & Record<string, any>
 }
 
-/** `limited` fields take `.min()` and `.max()`. A `link` is stored under its name with `Id` added. */
-type Kind = 'plain' | 'limited' | 'link'
+/**
+ * `limited` fields take `.min()` and `.max()`. `ordered` ones have a before and an
+ * after. A `link` is stored under its name with `Id` added.
+ */
+type Kind = 'plain' | 'limited' | 'ordered' | 'link'
 
 export const isNumeric = (type: Settings['type']) => type === 'integer' || type === 'number'
+/** Whether a filter can ask for a lowest and a highest value. */
+export const isOrdered = (type: Settings['type']) =>
+  isNumeric(type) || type === 'date' || type === 'datetime'
 
 /**
  * One immutable model field. Each modifier returns a new field. A field is
@@ -67,18 +73,21 @@ export class Field<
   readonly column: Column
   /** Checks a value, and `null` too when the field is nullable. */
   readonly schema: Schema.Codec<T>
+  /** Checks only the type, so a filter can go past the limits. */
+  readonly type: Schema.Codec<any>
   readonly settings: Settings
   /** The same check without `null`, so limits can still be added to it. */
   readonly #filled: Schema.Codec<any>
 
-  constructor(column: Column, filled: Schema.Codec<any>, settings: Settings) {
+  constructor(column: Column, filled: Schema.Codec<any>, settings: Settings, type = filled) {
     this.column = column
+    this.type = type
     this.#filled = filled
     this.schema = settings.nullable ? Schema.NullOr(filled) : filled
     this.settings = settings
-    const { type, min, max, default: value } = settings
+    const { min, max, default: value } = settings
     if (min !== undefined && max !== undefined && min > max) {
-      throw new TypeError(`No ${type} fits a minimum of ${min} and a maximum of ${max}.`)
+      throw new TypeError(`No ${settings.type} fits a minimum of ${min} and a maximum of ${max}.`)
     }
     // Checked after every modifier, because a limit can also come after the default.
     if (value !== undefined) this.#check(value)
@@ -94,7 +103,7 @@ export class Field<
   }
 
   #with<F>(settings: Partial<Settings>, filled: Schema.Codec<any> = this.#filled): F {
-    return new Field(this.column, filled, { ...this.settings, ...settings }) as F
+    return new Field(this.column, filled, { ...this.settings, ...settings }, this.type) as F
   }
 
   readonly(): Field<T, Optional, Defaulted, 'readonly', K> {
@@ -230,13 +239,13 @@ export const number: Limited<number> = new Field(
 )
 export const boolean: Field<boolean> = new Field('boolean', Schema.Boolean, plain('boolean'))
 /** A calendar day with no time or time zone, as text such as `'2026-12-23'`. */
-export const date: Field<string> = new Field(
+export const date: Field<string, false, false, 'private', 'ordered'> = new Field(
   'text',
   Schema.String.check(Schema.makeFilter(isDay, { expected: 'a real day written as YYYY-MM-DD' })),
   plain('date'),
 )
 /** One moment in time, as a `Date`. It keeps milliseconds and no time zone. */
-export const datetime: Field<Date> = new Field('instant', Schema.Date, plain('datetime'))
+export const datetime: Field<Date, false, false, 'private', 'ordered'> = new Field('instant', Schema.Date, plain('datetime'))
 /** One of the given texts, as in `oneOf('lead', 'customer')`. */
 export const oneOf = <const Choices extends readonly [string, ...Array<string>]>(
   ...choices: Choices

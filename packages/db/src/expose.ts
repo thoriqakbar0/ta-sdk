@@ -15,6 +15,9 @@ export type OperationName<M> =
   | 'delete'
   | 'find'
   | 'list'
+  | 'first'
+  | 'count'
+  | 'exists'
   | {
       [K in keyof M]: M[K] extends ActionReference ? K : never
     }[keyof M]
@@ -92,7 +95,8 @@ interface Prepared {
   readonly description: string
   readonly schema: Schema.Top
   readonly describe?: (json: Json) => Json
-  readonly run: (input: any) => Effect.Effect<any, unknown, Operations>
+  /** `sent` is the same input as the caller wrote it, with its keys in their order. */
+  readonly run: (input: any, sent: any) => Effect.Effect<any, unknown, Operations>
 }
 
 /**
@@ -100,7 +104,8 @@ interface Prepared {
  * server from `@ta-sdk/interop/mcp`. Nothing else of the model is offered. It
  * gives no permission: every call still needs the operation's grant.
  *
- * Each operation is named after its grant, such as `ArchiveContact`, and is
+ * Each is named like its grant, such as `ArchiveContact`. `FirstContact`,
+ * `CountContact` and `ExistsContact` need the grant `ListContact`. Each is
  * described from the same definition the app runs.
  *
  * @experimental
@@ -128,6 +133,28 @@ export const expose = <const M extends AnyModel>(
         properties: { ...properties, [property]: describeInputs(properties[property]!, inputs) },
       }
     }
+
+  const { where, orderBy } = definition.query
+  const compared = readable.map((key) => {
+    // A filter may go past a field's limits, so they are left out.
+    const { type, nullable, of } = fields[key]!
+    return [key, { type, nullable, required: true, ...(of === undefined ? {} : { of }) }] as const
+  })
+  const filtered = {
+    schema: Schema.Struct({ where: Schema.optionalKey(where) }),
+    describe: within('where', Object.fromEntries(compared)),
+  }
+  const sorted = {
+    ...filtered,
+    schema: Schema.Struct({ ...filtered.schema.fields, orderBy: Schema.optionalKey(orderBy) }),
+  }
+  const matching =
+    'Every condition in `where` must hold, and without it all match. ' +
+    '`null` means empty, and `min` and `max` include both ends.'
+  const sorting = 'Oldest first, unless `orderBy` says otherwise.'
+  // The order of the keys in `orderBy` decides, and only what was sent still has it.
+  const chosen = ({ where = {} }: { where?: object }, { orderBy = {} }: { orderBy?: object } = {}) =>
+    members.where(where).orderBy(orderBy)
 
   const prepared: Record<string, Prepared> = {
     create: {
@@ -161,10 +188,29 @@ export const expose = <const M extends AnyModel>(
     list: {
       kind: 'read',
       description:
-        `Lists the ${name} records you may see, oldest first and at most ${maxList}. ` +
+        `Lists the ${name} records you may see that match, at most ${maxList}. ${matching} ${sorting} ` +
         `Returns them as \`records\`, each with ${record}.`,
-      schema: nothing,
-      run: () => Effect.map(members.list(), (records) => ({ records })),
+      ...sorted,
+      run: (input, sent) => Effect.map(chosen(input, sent).list(), (records) => ({ records })),
+    },
+    first: {
+      kind: 'read',
+      description:
+        `Finds the first ${name} record that matches. ${matching} ${sorting} Returns it: ${record}.`,
+      ...sorted,
+      run: (input, sent) => chosen(input, sent).first(),
+    },
+    count: {
+      kind: 'read',
+      description: `Counts the ${name} records that match, with no limit. ${matching} Returns \`count\`.`,
+      ...filtered,
+      run: (input) => Effect.map(chosen(input).count(), (count) => ({ count })),
+    },
+    exists: {
+      kind: 'read',
+      description: `Tells whether any ${name} record matches. ${matching} Returns \`exists\`.`,
+      ...filtered,
+      run: (input) => Effect.map(chosen(input).exists(), (exists) => ({ exists })),
     },
   }
   for (const action of actions) {
@@ -213,7 +259,8 @@ export const expose = <const M extends AnyModel>(
       strict,
     )
     return {
-      name: inspected.grant,
+      // The grant's name, except that `first`, `count` and `exists` share the grant of `list`.
+      name: `${String(key).charAt(0).toUpperCase()}${String(key).slice(1)}${name}`,
       description,
       kind,
       input: describe(jsonForm(schema) as Json),
@@ -223,7 +270,7 @@ export const expose = <const M extends AnyModel>(
           Effect.mapError((error) => invalidInput(name, error)),
           Effect.flatMap((valid) => {
             const wrong = wrongMoments(input, valid)
-            if (wrong.length === 0) return run(valid)
+            if (wrong.length === 0) return run(valid, input)
             const issue = wrong.map((path) => `${path}: Expected ISO 8601 text with a zone and a real day`)
             return Effect.fail(new InvalidInput({ model: name, issue: issue.join('\n') }))
           }),

@@ -689,7 +689,10 @@ const matchingContacts = Contact
 
 This Effect returns active contacts with at least one open deal the actor can
 read. It loads the company and leaves deals unloaded. The authorized Domain
-query uses Drizzle to filter before pagination. Apply scope, visibility and
+query uses Drizzle to filter before pagination. Beside a plain value, a field
+takes `not`, `oneOf` and, for numbers and dates, `min` and `max` with both ends
+included. `null` matches an empty field. A filter may name only fields the caller
+can read. Apply scope, visibility and
 deletion rules inside the related query too. Multiple qualifying deals must
 not duplicate the contact.
 
@@ -4408,7 +4411,8 @@ Tools.stdio({ headers: { token } })
 ```
 
 `expose` comes from `@ta-sdk/db` and returns `ExposedOperation` values, a contract
-in `@ta-sdk/core` that any package can supply. Each tool is named after its grant.
+in `@ta-sdk/core` that any package can supply. Each tool is named after its grant. The
+`first`, `count` and `exists` tools share the grant of `list`.
 The server's owner supplies the headers, never the client. `Tools.layer` registers
 the tools on a native Effect `McpServer`. MCP over HTTP is not built yet.
 

@@ -67,10 +67,36 @@ See [@ta-sdk/interop](../interop/README.md).
 For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 - **Access.** Each call needs a grant: `CreateContact`, `UpdateContact`,
-  `DeleteContact`, `FindContact` or `ListContact`. Pass the request's headers with `RequestHeaders`
+  `DeleteContact`, `FindContact` or `ListContact`, which covers `first`, `count` and `exists` too. Pass the request's headers with `RequestHeaders`
   from `@ta-sdk/core`.
 - **Scope.** Records belong to the caller's workspace, or to the caller when
   there is none. Unique values are unique within that scope.
+- **Reading many.** `where` narrows, `orderBy` sorts, and nothing runs until you
+  end with `list`, `first`, `count` or `exists`. All four need only `ListContact`:
+
+  ```ts
+  const open = Deal.where({ stage: 'open', amount: { min: 1000 } })
+  const biggest = yield* open.orderBy({ amount: 'desc' }).first()
+  const total = yield* open.count()
+  ```
+
+  | Condition | Matches |
+  | --- | --- |
+  | `{ stage: 'open' }` | exactly this value, with the same upper and lower case |
+  | `{ owner: null }` | an empty field |
+  | `{ stage: { not: 'won' } }` | anything else, empty fields too |
+  | `{ stage: { oneOf: ['won', 'lost'] } }` | any of these |
+  | `{ amount: { min: 10, max: 20 } }` | a number, date or datetime in this range, ends included |
+
+  Every condition must hold, also across several `where` calls. Only fields
+  callers can read may be named. A value of the wrong type fails with
+  `InvalidInput`, but a value past a field's limits simply matches nothing. Each call returns
+  a new query, so you can keep one and build on it.
+  Without `orderBy` the oldest comes first, and age also settles ties. Empty
+  fields sort lowest, and capitals before small letters. `first` fails with
+  `NotFound` when nothing matches. `count` has no limit. One query
+  takes up to 50 conditions and 90 values, and more fails with `InvalidInput`. A
+  `oneOf` list counts as one value, except on `number` fields.
 - **IDs.** Each model has its own ID type, `Id<typeof Contact>`, written
   `contact_…`. A deal's ID passed to `Contact.find` is a type error. Check text
   from outside, such as a URL, with `Contact.isId(text)`.
@@ -145,7 +171,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 ## Not built yet
 
 Custom action results, soft deletion and restore, clearing an `.optional()` field
-that is not `.nullable()`, erasure, filters, pagination, loading related records,
+that is not `.nullable()`, erasure, filters on related records, text search, bulk
+writes, pagination, loading related records,
 cascading deletes, links from a model to itself, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`
 returns at most 1000 records. `createTables` fills an empty database for tests
