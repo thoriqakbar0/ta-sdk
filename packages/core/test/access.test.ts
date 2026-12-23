@@ -54,7 +54,7 @@ it.live('runs a granted action once, as the verified actor', () =>
   Effect.gen(function* () {
     const reports = yield* ReportsApi.clientInProcess
     yield* reports.SendReport(report, as('ana'))
-    expect(handled).toEqual([{ id: 'ana', scope: 'w1' }])
+    expect(handled).toEqual([{ id: 'broken on purpose', scope: 'w1' }])
   }).pipe(
     Effect.scoped,
     Effect.provide(
