@@ -1,4 +1,5 @@
-import { expose, model, text } from '@ta-sdk/db'
+import { publicError } from '@ta-sdk/core'
+import { belongsTo, expose, MissingReference, model, StillReferenced, text } from '@ta-sdk/db'
 import { expect, it } from '@effect/vitest'
 
 const Note = model('Note', { body: text.default('empty').editable() }).actions({
@@ -27,4 +28,20 @@ it('describes defaults and input that may be left out', () => {
   expect(clear?.input['properties']).not.toHaveProperty('input')
   expect(edit?.input['required']).toEqual(['id', 'revision'])
   expect(edit?.input['properties']).toHaveProperty('input')
+})
+
+it('explains links between models, and names no private one', () => {
+  const Page = model('Page', { note: belongsTo(Note).editable() })
+  const [create, remove] = expose(Page, ['create', 'delete'])
+  expect(create?.input).toMatchObject({
+    properties: { noteId: { description: 'The id of a Note record.' } },
+  })
+  expect(create?.failures.map(({ code }) => code)).toContain('MissingReference')
+  expect(remove?.failures.map(({ code }) => code)).toContain('StillReferenced')
+
+  const refusal = { model: 'Page', field: 'noteId' }
+  expect(publicError(new MissingReference(refusal))).toMatchObject({ detail: 'noteId' })
+  expect(publicError(new MissingReference({ model: 'Page' }))).not.toHaveProperty('detail')
+  const kept = new StillReferenced({ model: 'Note', by: ['Page'] })
+  expect(publicError(kept)).toMatchObject({ code: 'StillReferenced', detail: 'Page' })
 })

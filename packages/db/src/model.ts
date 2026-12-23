@@ -26,6 +26,7 @@ import {
   type CreateInput,
   type Fields,
   type IdOf,
+  isIdOf,
   type PublicRecord,
   type Stored,
   stored,
@@ -199,7 +200,7 @@ const build = <Name extends string, F extends Fields, A>(
       ),
     find: (id) => Effect.map(call(`Find${name}`, { id }), withMethods),
     isId: (value): value is IdOf<Name> =>
-      typeof value === 'string' && value.startsWith(`${definition.prefix}_`),
+      typeof value === 'string' && isIdOf(definition.prefix).test(value),
     list: () =>
       Effect.map(call(`List${name}`, {}), (records: ReadonlyArray<object>) =>
         records.map(withMethods),

@@ -63,6 +63,10 @@ const inRecord = ({ schema, settings }: AnyField) =>
 
 /** Builds everything Domain and the database need to run one model. */
 export const define = (name: string, fields: Fields, actions: Actions<any> = {}) => {
+  // An underscore ends the prefix of an ID, so `Task_line` IDs would pass for `Task` ones.
+  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) {
+    throw new TypeError(`${name} cannot name a model. Use letters and digits, starting with a letter.`)
+  }
   const prefix = name.charAt(0).toLowerCase() + name.slice(1)
   const entries = Object.entries(fields)
   for (const [key, { settings }] of entries) {
@@ -172,17 +176,17 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const Deleted = Domain.Event(`${name}Deleted`, { id: Schema.String })
   /** The SDK makes each new ID, so only a clash of two random IDs gives this. */
   const Exists = Domain.Rejection(`${name}Exists`)
-  /** What a write can fail with in the database, given the fields it can change. */
-  const refusals = (canChange: (key: string) => boolean) => [
-    ...(entries.some(([key, { settings }]) => settings.unique && canChange(key)) ? [NotUnique] : []),
-    ...(links.some(({ field }) => canChange(field)) ? [MissingReference] : []),
+  /** What a write can fail with in the database, given the fields it can fill. `null` breaks no rule. */
+  const refusals = (canFill: (key: string) => boolean) => [
+    ...(entries.some(([key, { settings }]) => settings.unique && canFill(key)) ? [NotUnique] : []),
+    ...(links.some(({ field }) => canFill(field)) ? [MissingReference] : []),
   ]
   const isEditable = (key: string) => fields[key]?.settings.access === 'editable'
   const Create = Domain.Command(`Create${name}`, {
     middleware: [Access],
     input: { id: Schema.String, fields: input },
     events: [Created],
-    rejects: [Exists, ...refusals((key) => isEditable(key) || key in defaults)],
+    rejects: [Exists, ...refusals((key) => isEditable(key) || (defaults[key] ?? null) !== null)],
     reply: record.fields,
   })
   const Update = Domain.Command(`Update${name}`, {
@@ -221,7 +225,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         NotFound,
         Conflict,
         ...refusals((key) => {
-          if ('to' in changes) return key in changes.to
+          if ('to' in changes) return (changes.to[key] ?? null) !== null
           return 'decidedBy' in changes || changes.fromInput.includes(key)
         }),
         ...('decidedBy' in changes ? [InvalidChange] : []),

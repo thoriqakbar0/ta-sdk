@@ -1,7 +1,7 @@
 import { AccessDenied, publicMessageOf } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ErrorClass, ownErrors, strict, tagOf } from './action.ts'
-import { InvalidInput } from './errors.ts'
+import { InvalidInput, StillReferenced } from './errors.ts'
 import { type AnyField, type Fields, isNumeric, startOf } from './fields.ts'
 import type { AnyModel } from './model.ts'
 
@@ -34,6 +34,8 @@ export interface InspectedFailure {
   readonly code: string
   /** The message callers may see. Missing when the error declares none. */
   readonly message?: string
+  /** When it can happen, if that depends on more than this model. */
+  readonly onlyIf?: string
 }
 
 export interface InspectedOperation {
@@ -102,7 +104,8 @@ const actionInput = (takes: Fields | Schema.Top) =>
 
 export const inspectFailure = (error: ErrorClass): InspectedFailure => {
   const message = publicMessageOf(error)
-  return { code: tagOf(error), ...(message === undefined ? {} : { message }) }
+  const onlyIf = error === StillReferenced ? { onlyIf: 'another model points here' } : {}
+  return { code: tagOf(error), ...(message === undefined ? {} : { message }), ...onlyIf }
 }
 
 const limitsText = ({ type, min, max }: FieldRules) => {
@@ -162,8 +165,14 @@ const changesText = (changes: ActionChanges) => {
 }
 
 /** The SDK's own messages are the same everywhere, so only the app's are printed. */
-const failureText = ({ code, message }: InspectedFailure) =>
-  message === undefined || ownErrors.includes(code) ? code : `${code} ${JSON.stringify(message)}`
+const failureText = ({ code, message, onlyIf }: InspectedFailure) =>
+  [
+    code,
+    message === undefined || ownErrors.includes(code) ? '' : JSON.stringify(message),
+    onlyIf === undefined ? '' : `(only if ${onlyIf})`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 const operationText = (name: string, operation: InspectedOperation) =>
   [

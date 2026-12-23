@@ -27,7 +27,10 @@ disclose(MissingReference, {
   next: 'Find the record to point to, then use its id.',
 })
 
-/** Other records still point to this one, so it was not deleted. `by` names their models. */
+/**
+ * Other records still point to this one, so it was not deleted. `by` names their models,
+ * and leaves out any that this app does not list.
+ */
 export class StillReferenced extends Schema.TaggedError<StillReferenced>()('StillReferenced', {
   model: Schema.String,
   by: Schema.Array(Schema.String),
