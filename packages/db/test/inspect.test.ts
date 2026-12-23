@@ -1,5 +1,20 @@
 import { AccessEvidence, error } from '@ta-sdk/core'
-import { boolean, createTables, email, inspect, model, models, RequestHeaders, text } from '@ta-sdk/db'
+import {
+  boolean,
+  createTables,
+  date,
+  datetime,
+  email,
+  inspect,
+  integer,
+  model,
+  models,
+  number,
+  oneOf,
+  RequestHeaders,
+  text,
+  url,
+} from '@ta-sdk/db'
 import { expect, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -101,6 +116,45 @@ it('gives the same facts as plain data', () => {
     { code: 'AlreadyArchived', message: 'This contact is already archived.' },
     { code: 'Quiet' },
   ])
+})
+
+it('says what each field type allows, the same in text and data', () => {
+  const start = new Date('2026-01-01T00:00:00.000Z')
+  const Event = model('Event', {
+    seats: integer.min(1).max(9).editable(),
+    price: number.min(0.5).default(1).editable(),
+    site: url.max(80).optional().editable(),
+    day: date.nullable().editable(),
+    opens: datetime.default(start).readonly(),
+    kind: oneOf('talk', 'party').nullable().optional().editable(),
+  }).actions({
+    reopen: { set: { opens: start, day: null } },
+    move: { input: { to: date, seats: integer.min(1).nullable() }, set: (_, { to }) => ({ day: to }) },
+  })
+  const inspection = inspect(Event)
+  const [fields, create] = String(inspection).split('\n\n')
+  expect(`\n${fields}\n`).toBe(`
+Event
+  seats  integer of 1 to 9, callers read and set it
+  price  number of at least 0.5, starts as 1, callers read and set it
+  site   url of at most 80 characters, optional, callers read and set it
+  day    date or null, callers read and set it
+  opens  datetime, starts as "2026-01-01T00:00:00.000Z", callers read it
+  kind   one of "talk", "party" or null, optional, starts as null, callers read and set it
+`)
+  expect(create).toContain('day (date or null), kind (one of "talk", "party" or null, optional)')
+  expect(String(inspection)).toContain('day to null, opens to "2026-01-01T00:00:00.000Z"')
+  expect(String(inspection)).toContain('to (date), seats (integer of at least 1 or null)')
+
+  expect(JSON.parse(JSON.stringify(inspection))).toEqual({ ...inspection })
+  expect(inspection.fields).toMatchObject({
+    seats: { type: 'integer', min: 1, max: 9, nullable: false },
+    opens: { type: 'datetime', default: '2026-01-01T00:00:00.000Z' },
+    kind: { type: 'oneOf', choices: ['talk', 'party'], nullable: true, optional: true, default: null },
+  })
+  expect(inspection.operations['reopen']?.changes).toEqual({
+    to: { opens: '2026-01-01T00:00:00.000Z', day: null },
+  })
 })
 
 it('names no failure a model cannot have, and describes an Effect Schema input', () => {

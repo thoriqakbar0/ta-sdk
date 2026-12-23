@@ -1,14 +1,14 @@
 import * as Domain from '@alchemy.run/domain'
 import { Access, CurrentActor, NotFound } from '@ta-sdk/core'
 import { and, asc, eq } from 'drizzle-orm'
-import { integer, type SQLiteTable, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { integer, real, type SQLiteTable, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type Actions, prepareAction } from './action.ts'
 import { Database } from './database.ts'
 import { Conflict, InvalidChange, NotUnique } from './errors.ts'
-import type { Fields } from './fields.ts'
+import { type AnyField, type Fields, startOf } from './fields.ts'
 import type { RowMapping } from './host.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
@@ -27,6 +27,18 @@ export const maxList = 1000
 /** A workspace and a personal owner never share a scope, even with equal IDs. */
 const scopeOf = (actor: typeof CurrentActor.Service) =>
   actor.scope === undefined ? `owner:${actor.id}` : `workspace:${actor.scope}`
+
+const makeColumn = {
+  text: () => text(),
+  integer: () => integer(),
+  real: () => real(),
+  boolean: () => integer({ mode: 'boolean' }),
+  instant: () => integer({ mode: 'timestamp_ms' }),
+} satisfies Record<AnyField['column'], () => unknown>
+
+/** An empty nullable field is in the record, as `null`. */
+const inRecord = ({ schema, settings }: AnyField) =>
+  settings.optional && !settings.nullable ? Schema.optionalKey(schema) : schema
 
 /** Builds everything Domain and the database need to run one model. */
 export const define = (name: string, fields: Fields, actions: Actions<any> = {}) => {
@@ -54,8 +66,8 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
       ...Object.fromEntries(
         entries.map(([key, { column, settings }]) => {
-          const made = column === 'boolean' ? integer({ mode: 'boolean' }) : text()
-          return [key, settings.optional ? made : made.notNull()]
+          const made = makeColumn[column]()
+          return [key, settings.optional || settings.nullable ? made : made.notNull()]
         }),
       ),
     },
@@ -85,13 +97,10 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const patch = Schema.Struct(
     Object.fromEntries(entries.map(([key, { schema }]) => [key, Schema.optionalKey(schema)])),
   )
+  /** Events reach the row mapping as JSON, where an instant is text. */
+  const fromJson = Schema.decodeUnknownSync(Schema.toCodecJson(patch))
   const stored = Schema.Struct(
-    Object.fromEntries(
-      entries.map(([key, { schema, settings }]) => [
-        key,
-        settings.optional ? Schema.optionalKey(schema) : schema,
-      ]),
-    ),
+    Object.fromEntries(entries.map(([key, field]) => [key, inRecord(field)])),
   )
   const readable = entries.filter(([, { settings }]) => settings.access !== 'private')
   const record = Schema.Struct({
@@ -99,23 +108,18 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     revision: Schema.Int,
     createdAt: Schema.Date,
     updatedAt: Schema.Date,
-    ...Object.fromEntries(
-      readable.map(([key, { schema, settings }]) => [
-        key,
-        settings.optional ? Schema.optionalKey(schema) : schema,
-      ]),
-    ),
+    ...Object.fromEntries(readable.map(([key, field]) => [key, inRecord(field)])),
   })
   const defaults = Object.fromEntries(
     entries
-      .filter(([, { settings }]) => settings.default !== undefined)
-      .map(([key, { settings }]) => [key, settings.default]),
+      .map(([key, field]) => [key, startOf(field)])
+      .filter(([, value]) => value !== undefined),
   )
   const toRecord = (row: Record<string, unknown>) =>
     Object.fromEntries(
       ['id', 'revision', 'createdAt', 'updatedAt', ...readable.map(([key]) => key)]
-        .filter((key) => row[key] !== null && row[key] !== undefined)
-        .map((key) => [key, row[key]]),
+        .map((key) => [key, row[key] ?? null] as const)
+        .filter(([key, value]) => value !== null || fields[key]?.settings.nullable),
     ) as never
 
   const Created = Domain.Event(`${name}Created`, {
@@ -297,10 +301,10 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       if (_tag === `${name}Deleted`) return [drizzle.delete(table).where(only).toSQL()]
       const time = new Date(at)
       if (_tag === `${name}Updated`) {
-        const row = { ...body['changes'], revision, updatedAt: time }
+        const row = { ...fromJson(body['changes']), revision, updatedAt: time }
         return [drizzle.update(table).set(row).where(only).toSQL()]
       }
-      const row = { ...body['fields'], id, scope, revision: 1, createdAt: time, updatedAt: time }
+      const row = { ...fromJson(body['fields']), id, scope, revision: 1, createdAt: time, updatedAt: time }
       return [drizzle.insert(table).values(row as never).toSQL()]
     },
     refused: (columns) => {

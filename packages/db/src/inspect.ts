@@ -2,12 +2,15 @@ import { AccessDenied, publicError } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ErrorClass, strict, tagOf } from './action.ts'
 import { InvalidInput } from './errors.ts'
-import type { AnyField, Fields } from './fields.ts'
+import { type AnyField, type Fields, isNumeric, startOf } from './fields.ts'
 import type { AnyModel } from './model.ts'
 
-/** What values a field takes. `min` and `max` count characters. */
+/** What values a field takes. `min` and `max` count characters, or bound the value of a number. */
 interface FieldRules {
-  readonly type: string
+  readonly type: AnyField['settings']['type']
+  readonly nullable: boolean
+  /** What a `oneOf` field allows. */
+  readonly choices?: ReadonlyArray<string>
   readonly min?: number
   readonly max?: number
 }
@@ -17,7 +20,7 @@ export interface InspectedField extends FieldRules {
   readonly access: 'editable' | 'readonly' | 'private'
   readonly unique: boolean
   readonly optional: boolean
-  /** The value a new record gets when none is given. */
+  /** The value a new record gets when none is given. A datetime is ISO text. */
   readonly default?: unknown
 }
 
@@ -51,8 +54,10 @@ export interface Inspection {
   readonly operations: Readonly<Record<string, InspectedOperation>>
 }
 
-const rulesOf = ({ settings: { type, min, max } }: AnyField): FieldRules => ({
+const rulesOf = ({ settings: { type, nullable, choices, min, max } }: AnyField): FieldRules => ({
   type,
+  nullable,
+  ...(choices === undefined ? {} : { choices }),
   ...(min === undefined ? {} : { min }),
   ...(max === undefined ? {} : { max }),
 })
@@ -60,9 +65,19 @@ const rulesOf = ({ settings: { type, min, max } }: AnyField): FieldRules => ({
 const mapFields = <T>(fields: Fields, each: (field: AnyField) => T) =>
   Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, each(field)]))
 
+/** Dates become text, so the result is the same data after a trip through JSON. */
+const plainValue = (value: unknown) => (value instanceof Date ? value.toISOString() : value)
+
+const plainChanges = (changes: ActionChanges): ActionChanges => {
+  if (!('to' in changes)) return changes
+  const values = Object.entries(changes.to).map(([key, value]) => [key, plainValue(value)])
+  return { to: Object.fromEntries(values) }
+}
+
 const inspectField = (field: AnyField): InspectedField => {
-  const { access, unique, optional, default: value } = field.settings
-  const start = value === undefined ? {} : { default: value }
+  const { access, unique, optional } = field.settings
+  const value = startOf(field)
+  const start = value === undefined ? {} : { default: plainValue(value) }
   return { ...rulesOf(field), access, unique, optional, ...start }
 }
 
@@ -80,13 +95,23 @@ const inspectFailure = (error: ErrorClass): InspectedFailure => {
   return { code: tagOf(error), ...(code === undefined ? {} : { message }) }
 }
 
-const plural = (count: number) => `${count} character${count === 1 ? '' : 's'}`
-
-const rulesText = ({ type, min, max }: FieldRules) => {
-  if (min !== undefined && max !== undefined) return `${type} of ${min} to ${plural(max)}`
-  if (min !== undefined) return `${type} of at least ${plural(min)}`
-  if (max !== undefined) return `${type} of at most ${plural(max)}`
+const limitsText = ({ type, min, max }: FieldRules) => {
+  const count = (limit: number) => {
+    if (isNumeric(type)) return `${limit}`
+    return limit === 1 ? '1 character' : `${limit} characters`
+  }
+  if (min !== undefined && max !== undefined) return `${type} of ${min} to ${count(max)}`
+  if (min !== undefined) return `${type} of at least ${count(min)}`
+  if (max !== undefined) return `${type} of at most ${count(max)}`
   return type
+}
+
+const rulesText = (rules: FieldRules) => {
+  const { choices, nullable } = rules
+  const allowed = choices
+    ? `one of ${choices.map((choice) => JSON.stringify(choice)).join(', ')}`
+    : limitsText(rules)
+  return nullable ? `${allowed} or null` : allowed
 }
 
 const accessText = {
@@ -191,7 +216,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
       delete: operation(`Delete${name}`, { onRecord: true, input: {} }),
       find: operation(`Find${name}`, {
         onRecord: false,
-        input: { id: { type: 'text', required: true } },
+        input: { id: { type: 'text', nullable: false, required: true } },
       }),
       list: operation(`List${name}`, { onRecord: false, input: {} }),
       ...Object.fromEntries(
@@ -200,7 +225,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
           operation(action.operation, {
             onRecord: true,
             ...actionInput(action.takes),
-            changes: action.changes,
+            changes: plainChanges(action.changes),
           }),
         ]),
       ),
