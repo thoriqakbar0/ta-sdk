@@ -2293,7 +2293,10 @@ const PaymentProviderUnavailable = error('PaymentProviderUnavailable')
 ```
 
 Use `yield* InvoiceAlreadyPaid()` or supply the declared fields to the
-factory. Send only the approved code, static message and request ID.
+factory. Send only the approved code, static message, optional static `next`
+step and request ID. `disclose` gives a tagged Effect error class the same public
+form. It can also add a `detail` drawn from facts the caller may know, such as
+which input field broke which rule.
 Never infer disclosure from an Effect tag or raw exception message.
 Return a generic error and request ID for undeclared or internal failures.
 
@@ -4392,7 +4395,22 @@ server-side validation, permissions, approval and audit rules to both.
 
 The SDK CLI (`ta`) runs the generator under PKG-01.3. The generated CLI
 runs independently of an MCP server. Neither interface requires an AI
-provider or agent runtime. Keep helper names and generator syntax open.
+provider or agent runtime. Keep generator syntax and CLI helper names open.
+
+The MCP helpers are named as follows:
+
+```ts
+const Tools = mcp('Crm', [
+  expose(Contact, ['find', 'list', 'archive']),
+])
+
+Tools.stdio({ headers: { token } })
+```
+
+`expose` comes from `@ta-sdk/db` and returns `ExposedOperation` values, a contract
+in `@ta-sdk/core` that any package can supply. Each tool is named after its grant.
+The server's owner supplies the headers, never the client. `Tools.layer` registers
+the tools on a native Effect `McpServer`. MCP over HTTP is not built yet.
 
 For example, expose customer search on both interfaces and leave archive
 private. Verify an agent can discover the command with `acme customers
