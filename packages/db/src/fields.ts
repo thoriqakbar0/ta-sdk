@@ -3,16 +3,33 @@ import * as Schema from 'effect/Schema'
 
 type Access = 'private' | 'readonly' | 'editable'
 
+/** How the database keeps a value. Several field types can share one. */
+type Column = 'text' | 'integer' | 'real' | 'boolean' | 'instant'
+
 interface Settings {
-  /** What the author wrote, such as `email`. Several types can share a column type. */
-  readonly type: 'text' | 'email' | 'boolean' | 'id'
+  /** What the author wrote, such as `email`. */
+  readonly type:
+    | 'text'
+    | 'email'
+    | 'url'
+    | 'integer'
+    | 'number'
+    | 'boolean'
+    | 'date'
+    | 'datetime'
+    | 'oneOf'
+    | 'id'
   /** The model a `belongsTo` field points to. */
   readonly target?: Target
+  /** What `oneOf` allows. */
+  readonly choices?: ReadonlyArray<string>
+  /** Characters for text, the value itself for numbers. */
   readonly min?: number
   readonly max?: number
   readonly access: Access
   readonly unique: boolean
   readonly optional: boolean
+  readonly nullable: boolean
   readonly default: unknown
 }
 
@@ -23,6 +40,11 @@ export interface Target {
   readonly table: SQLiteTable & Record<string, any>
 }
 
+/** `limited` fields take `.min()` and `.max()`. A `link` is stored under its name with `Id` added. */
+type Kind = 'plain' | 'limited' | 'link'
+
+export const isNumeric = (type: Settings['type']) => type === 'integer' || type === 'number'
+
 /**
  * One immutable model field. Each modifier returns a new field. A field is
  * private to the server until `.readonly()` or `.editable()`.
@@ -32,55 +54,103 @@ export class Field<
   Optional extends boolean = false,
   Defaulted extends boolean = false,
   A extends Access = 'private',
-  Linked extends boolean = false,
+  K extends Kind = 'plain',
 > {
   declare readonly '~types': {
     value: T
     optional: Optional
     defaulted: Defaulted
     access: A
-    linked: Linked
+    kind: K
   }
-  readonly column: 'text' | 'boolean'
+  readonly column: Column
+  /** Checks a value, and `null` too when the field is nullable. */
   readonly schema: Schema.Codec<T>
   readonly settings: Settings
+  /** The same check without `null`, so limits can still be added to it. */
+  readonly #filled: Schema.Codec<any>
 
-  constructor(column: 'text' | 'boolean', schema: Schema.Codec<T>, settings: Settings) {
+  constructor(column: Column, filled: Schema.Codec<any>, settings: Settings) {
     this.column = column
-    this.schema = schema
+    this.#filled = filled
+    this.schema = settings.nullable ? Schema.NullOr(filled) : filled
     this.settings = settings
+    const { type, min, max, default: value } = settings
+    if (min !== undefined && max !== undefined && min > max) {
+      throw new TypeError(`No ${type} fits a minimum of ${min} and a maximum of ${max}.`)
+    }
+    // Checked after every modifier, because a limit can also come after the default.
+    if (value !== undefined) this.#check(value)
   }
 
-  #with<F>(settings: Partial<Settings>, schema: Schema.Codec<T> = this.schema): F {
-    return new Field(this.column, schema, { ...this.settings, ...settings }) as F
+  #check(value: unknown) {
+    try {
+      Schema.decodeUnknownSync(this.schema)(value)
+    } catch (cause) {
+      const { type } = this.settings
+      throw new TypeError(`This ${type} field does not allow its default: ${String(cause)}`, { cause })
+    }
   }
 
-  readonly(): Field<T, Optional, Defaulted, 'readonly', Linked> {
+  #with<F>(settings: Partial<Settings>, filled: Schema.Codec<any> = this.#filled): F {
+    return new Field(this.column, filled, { ...this.settings, ...settings }) as F
+  }
+
+  readonly(): Field<T, Optional, Defaulted, 'readonly', K> {
     return this.#with({ access: 'readonly' })
   }
-  editable(): Field<T, Optional, Defaulted, 'editable', Linked> {
+  editable(): Field<T, Optional, Defaulted, 'editable', K> {
     return this.#with({ access: 'editable' })
   }
-  optional(): Field<T, true, Defaulted, A, Linked> {
+  /** May be left out. An empty field is then missing from the record, unless it is also nullable. */
+  optional(): Field<T, true, Defaulted, A, K> {
     return this.#with({ optional: true })
   }
-  /** Used when a create leaves the field out. */
-  default(value: T): Field<T, Optional, true, A, Linked> {
-    return this.#with({ default: value })
+  /** May be `null`, which clears it. An empty field always reads as `null`. */
+  nullable(): Field<T | null, Optional, Defaulted, A, K> {
+    return this.#with({ nullable: true })
   }
-  /** One record per value within a workspace, or per owner in an app without one. */
-  unique(): Field<T, Optional, Defaulted, A, Linked> {
+  /** Used when a create leaves the field out. */
+  default(value: T): Field<T, Optional, true, A, K> {
+    this.#check(value)
+    // A `Date` can be changed later, so the field keeps its own copy.
+    return this.#with({ default: structuredClone(value) })
+  }
+  /** One record per value within a workspace, or per owner in an app without one. Empty fields never clash. */
+  unique(): Field<T, Optional, Defaulted, A, K> {
     return this.#with({ unique: true })
   }
-  /** Shortest text allowed. */
-  min(this: Field<string, Optional, Defaulted, A>, length: number): Field<T, Optional, Defaulted, A> {
-    const min = Math.max(length, this.settings.min ?? length)
-    return this.#with({ min }, this.schema.check(Schema.isMinLength(length)) as never)
+  /** Shortest text or lowest number allowed. */
+  min(
+    this: Field<T, Optional, Defaulted, A, 'limited'>,
+    limit: number,
+  ): Field<T, Optional, Defaulted, A, K> {
+    const { type, min = limit } = this.settings
+    checkLimit(type, limit)
+    const check = isNumeric(type) ? Schema.isGreaterThanOrEqualTo(limit) : Schema.isMinLength(limit)
+    return this.#with({ min: Math.max(limit, min) }, this.#filled.check(check as never))
   }
-  /** Longest text allowed. */
-  max(this: Field<string, Optional, Defaulted, A>, length: number): Field<T, Optional, Defaulted, A> {
-    const max = Math.min(length, this.settings.max ?? length)
-    return this.#with({ max }, this.schema.check(Schema.isMaxLength(length)) as never)
+  /** Longest text or highest number allowed. */
+  max(
+    this: Field<T, Optional, Defaulted, A, 'limited'>,
+    limit: number,
+  ): Field<T, Optional, Defaulted, A, K> {
+    const { type, max = limit } = this.settings
+    checkLimit(type, limit)
+    const check = isNumeric(type) ? Schema.isLessThanOrEqualTo(limit) : Schema.isMaxLength(limit)
+    return this.#with({ max: Math.min(limit, max) }, this.#filled.check(check as never))
+  }
+}
+
+const checkLimit = (type: Settings['type'], limit: number) => {
+  if (type === 'number') {
+    if (!Number.isFinite(limit)) throw new TypeError(`A number limit must be finite, not ${limit}.`)
+  } else if (type === 'integer') {
+    if (!Number.isSafeInteger(limit)) {
+      throw new TypeError(`An integer limit must be a whole number, not ${limit}.`)
+    }
+  } else if (!Number.isSafeInteger(limit) || limit < 0) {
+    throw new TypeError(`A limit of ${type} must be a number of characters, not ${limit}.`)
   }
 }
 
@@ -89,16 +159,70 @@ const plain = (type: Settings['type']): Settings => ({
   access: 'private',
   unique: false,
   optional: false,
+  nullable: false,
   default: undefined,
 })
 
-export const text = new Field('text', Schema.String, plain('text'))
-export const email = new Field(
+type Limited<T> = Field<T, false, false, 'private', 'limited'>
+
+const isDay = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const day = new Date(`${value}T00:00:00.000Z`)
+  // JavaScript turns 30 February into 2 March, so the day must come back the same.
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)
+}
+
+/** `URL` alone also accepts `javascript:` links, and drops spaces and line breaks without a word. */
+const isWebAddress = (value: string) =>
+  /^https?:\/\/[^\s\p{Cc}\p{Cs}]+$/iu.test(value) && URL.canParse(value)
+
+/** A broken character, half of a pair, would come back from the database as another one. */
+const wholeText = Schema.String.check(
+  Schema.makeFilter((value: string) => value.isWellFormed(), {
+    expected: 'text without broken characters',
+  }),
+)
+
+export const text: Limited<string> = new Field('text', wholeText, plain('text'))
+export const email: Limited<string> = new Field(
   'text',
-  Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)),
+  wholeText.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)),
   plain('email'),
 )
-export const boolean = new Field('boolean', Schema.Boolean, plain('boolean'))
+/** A full `http` or `https` address, kept as the text the caller sent. */
+export const url: Limited<string> = new Field(
+  'text',
+  Schema.String.check(
+    Schema.makeFilter(isWebAddress, { expected: 'a web address such as https://example.com' }),
+  ),
+  plain('url'),
+)
+/** A whole number that JavaScript holds exactly, so up to about 9 quadrillion. */
+export const integer: Limited<number> = new Field('integer', Schema.Int, plain('integer'))
+/** Any finite number. */
+export const number: Limited<number> = new Field('real', Schema.Finite, plain('number'))
+export const boolean: Field<boolean> = new Field('boolean', Schema.Boolean, plain('boolean'))
+/** A calendar day with no time or time zone, as text such as `'2026-12-23'`. */
+export const date: Field<string> = new Field(
+  'text',
+  Schema.String.check(Schema.makeFilter(isDay, { expected: 'a real day written as YYYY-MM-DD' })),
+  plain('date'),
+)
+/** One moment in time, as a `Date`. It keeps milliseconds and no time zone. */
+export const datetime: Field<Date> = new Field('instant', Schema.Date, plain('datetime'))
+/** One of the given texts, as in `oneOf('lead', 'customer')`. */
+export const oneOf = <const Choices extends readonly [string, ...Array<string>]>(
+  ...choices: Choices
+): Field<Choices[number]> => {
+  if (choices.length === 0 || new Set(choices).size !== choices.length) {
+    throw new TypeError('oneOf needs at least one choice, and each choice once.')
+  }
+  return new Field('text', Schema.Literals(choices), { ...plain('oneOf'), choices })
+}
+
+/** What a new record holds when the caller leaves the field out. `undefined` means nothing. */
+export const startOf = ({ settings }: AnyField): unknown =>
+  settings.default === undefined && settings.optional && settings.nullable ? null : settings.default
 
 /**
  * Points to one record of another model in the same workspace. The field is
@@ -108,18 +232,20 @@ export const boolean = new Field('boolean', Schema.Boolean, plain('boolean'))
  */
 export const belongsTo = <M extends { readonly isId: (value: any) => boolean; readonly definition: Target }>({
   definition,
-}: M): Field<Id<M>, false, false, 'private', true> => {
+}: M): Field<Id<M>, false, false, 'private', 'link'> => {
   const { name, prefix, table } = definition
   const id = Schema.String.check(Schema.isPattern(new RegExp(`^${prefix}_.`)))
   return new Field('text', id as never, { ...plain('id'), target: { name, prefix, table } })
 }
 
-export type AnyField = Field<any, boolean, boolean, Access, boolean>
+export type AnyField = Field<any, boolean, boolean, Access, Kind>
 export type Fields = Readonly<Record<string, AnyField>>
 
 type Of<F extends AnyField> = F['~types']
 type Flat<T> = { [K in keyof T]: T[K] } & {}
 type May<T> = [T] extends [true] ? true : false
+/** Whether a record can lack the field. An empty nullable field is there, as `null`. */
+type Missing<F extends AnyField> = null extends Of<F>['value'] ? false : May<Of<F>['optional']>
 
 /** What a caller may send to `create`: editable fields only. */
 export type CreateInput<F extends Fields> = Flat<
@@ -170,7 +296,7 @@ export type Id<M extends { readonly isId: (value: any) => boolean }> = M['isId']
 
 /** The fields as stored and read. A relationship named `company` becomes `companyId`. */
 export type Stored<Declared extends Fields> = {
-  readonly [K in keyof Declared as Of<Declared[K]>['linked'] extends true
+  readonly [K in keyof Declared as Of<Declared[K]>['kind'] extends 'link'
     ? `${K & string}Id`
     : K]: Declared[K]
 }
@@ -198,10 +324,10 @@ export type PublicRecord<F extends Fields, Name extends string = string> = Flat<
   } & {
     readonly [K in keyof F as Of<F[K]>['access'] extends 'private'
       ? never
-      : May<Of<F[K]>['optional']> extends true ? never : K]: Of<F[K]>['value']
+      : Missing<F[K]> extends true ? never : K]: Of<F[K]>['value']
   } & {
     readonly [K in keyof F as Of<F[K]>['access'] extends 'private'
       ? never
-      : May<Of<F[K]>['optional']> extends true ? K : never]?: Of<F[K]>['value']
+      : Missing<F[K]> extends true ? K : never]?: Of<F[K]>['value']
   }
 >

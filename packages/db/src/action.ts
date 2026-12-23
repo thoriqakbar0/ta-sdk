@@ -68,14 +68,20 @@ type Received<F extends Fields, I> = I extends Schema.Top ? I['Type'] : Sent<F, 
 /**
  * Types each handler's `record` and `input` from the `input` beside it.
  * Results stay loose here, because a stricter shape makes TypeScript give up
- * on the literal types. `CheckedActions` checks them.
+ * on the literal types. `CheckedActions` checks them. Naming `Patch` beside
+ * `object` allows nothing more, but keeps `'lead'` from widening to `string`.
  */
 export type ActionHandlers<Name extends string, F extends Fields, Inputs> = {
   readonly [K in keyof Inputs]: {
     readonly input?: Inputs[K]
     readonly errors?: ReadonlyArray<ActionError>
-    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object, Name>
-    readonly run?: Handler<F, Received<F, Inputs[K]>, object, Name>
+    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object | Patch<F>, Name>
+    readonly run?: Handler<
+      F,
+      Received<F, Inputs[K]>,
+      object | Effect.Effect<Patch<F>, any, any> | Generator<any, Patch<F>, any>,
+      Name
+    >
   }
 }
 
@@ -300,7 +306,8 @@ export const prepareAction = (
       input: inputSchema(takes),
       changes: { decidedBy: run ? 'run' : 'set' },
       change: (record, given) =>
-        Effect.suspend(() => handle({ ...record }, given)).pipe(Effect.flatMap(decodePatch)),
+        // A full copy, so a handler that changes a `Date` in it cannot change the stored state.
+        Effect.suspend(() => handle(structuredClone(record), given)).pipe(Effect.flatMap(decodePatch)),
     }
   }
 
@@ -322,7 +329,7 @@ export const prepareAction = (
   }
   let values: Values
   try {
-    values = Schema.decodeUnknownSync(patch, strict)(set)
+    values = Schema.decodeUnknownSync(patch, strict)(structuredClone(set))
   } catch (cause) {
     throw new TypeError(`${at} sets values ${model} does not allow: ${String(cause)}`, { cause })
   }

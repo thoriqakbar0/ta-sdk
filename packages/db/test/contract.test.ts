@@ -57,6 +57,21 @@ for (const [name, database] of databases) {
 
   describe(name, () => {
     it.live(
+      'reads back exactly the text it was given, or refuses it',
+      () => {
+        const { app } = setup()
+        return Effect.gen(function* () {
+          const odd = yield* Contact.create({ ...sam, phone: "a\0b '😀' \r\n é" })
+          expect(yield* Contact.find(odd.id)).toEqual(odd)
+          const broken = '😀'.slice(0, 1)
+          expect(yield* tagOf(Contact.update(odd, { phone: broken }))).toBe('InvalidInput')
+          expect(yield* tagOf(Contact.update(odd, { email: `${broken}@a.io` }))).toBe('InvalidInput')
+        }).pipe(as('ana'), Effect.provide(app), Effect.provide(migrated))
+      },
+      slow,
+    )
+
+    it.live(
       'creates, finds and lists the public record',
       () => {
         const { app } = setup()

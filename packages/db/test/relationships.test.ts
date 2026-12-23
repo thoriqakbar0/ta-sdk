@@ -20,6 +20,7 @@ const Deal = model('Deal', {
   company: belongsTo(Company).editable(),
   buyer: belongsTo(Person).optional().editable(),
   referrer: belongsTo(Person).optional(),
+  seller: belongsTo(Person).nullable().optional().editable(),
 }).actions({
   hand: { set: ['buyerId'] },
   credit: { input: { to: text }, set: (_, { to }) => ({ referrerId: to as Id<typeof Person> }) },
@@ -66,11 +67,14 @@ for (const [name, database] of databases) {
           const sam = yield* Person.create({ name: 'Sam' })
           const handed = yield* deal.hand({ buyerId: sam.id })
           expect(handed).toMatchObject({ buyerId: sam.id, revision: 2 })
+          const sold = yield* Deal.update(handed, { sellerId: sam.id })
+          const cleared = yield* Deal.update(sold, { sellerId: null })
+          expect([handed.sellerId, sold.sellerId, cleared.sellerId]).toEqual([null, sam.id, null])
           // The private field stays private when it is the one that failed.
-          const refused = yield* Effect.flip(handed.credit({ to: 'person_none' }))
+          const refused = yield* Effect.flip(cleared.credit({ to: 'person_none' }))
           expect(refused).toMatchObject({ _tag: 'MissingReference', model: 'Deal' })
           expect(refused).not.toHaveProperty('field')
-          expect(yield* tagOf(handed.credit({ to: 'none' }))).toBe('InvalidChange')
+          expect(yield* tagOf(cleared.credit({ to: 'none' }))).toBe('InvalidChange')
         }).pipe(as('ana'), Effect.provide(app), Effect.provide(migrated)),
       slow,
     )
@@ -127,6 +131,7 @@ it('infers IDs and explains itself', () => {
     readonly title: string
     readonly companyId: Id<typeof Company>
     readonly buyerId?: Id<typeof Person>
+    readonly sellerId?: Id<typeof Person> | null
   }>()
   type Found = Effect.Success<ReturnType<typeof Deal.find>>
   expectTypeOf<Found['companyId']>().toEqualTypeOf<`company_${string}`>()

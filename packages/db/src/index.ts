@@ -15,10 +15,16 @@ export {
   boolean,
   type Changes,
   type CreateInput,
+  date,
+  datetime,
   email,
   type Id,
+  integer,
+  number,
+  oneOf,
   type PublicRecord,
   text,
+  url,
 } from './fields.ts'
 export { inspect, type Inspection } from './inspect.ts'
 export { type Model, model, type ModelRecord, Operations } from './model.ts'
