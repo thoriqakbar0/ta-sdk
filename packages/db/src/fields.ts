@@ -1,5 +1,6 @@
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import * as Schema from 'effect/Schema'
+import * as SchemaTransformation from 'effect/SchemaTransformation'
 
 type Access = 'private' | 'readonly' | 'editable'
 
@@ -85,7 +86,7 @@ export class Field<
 
   #check(value: unknown) {
     try {
-      Schema.decodeUnknownSync(this.schema)(value)
+      return Schema.decodeUnknownSync(this.schema)(value)
     } catch (cause) {
       const { type } = this.settings
       throw new TypeError(`This ${type} field does not allow its default: ${String(cause)}`, { cause })
@@ -112,9 +113,8 @@ export class Field<
   }
   /** Used when a create leaves the field out. */
   default(value: T): Field<T, Optional, true, A, K> {
-    this.#check(value)
     // A `Date` can be changed later, so the field keeps its own copy.
-    return this.#with({ default: structuredClone(value) })
+    return this.#with({ default: structuredClone(this.#check(value)) })
   }
   /** One record per value within a workspace, or per owner in an app without one. Empty fields never clash. */
   unique(): Field<T, Optional, Defaulted, A, K> {
@@ -172,9 +172,13 @@ const isDay = (value: string) => {
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)
 }
 
-/** `URL` alone also accepts `javascript:` links, and drops spaces and line breaks without a word. */
+/**
+ * `URL` alone also accepts `javascript:` links. It drops spaces, line breaks
+ * and invisible characters without a word, and reads `\` and a third slash as
+ * something else, so the address would open another page than it shows.
+ */
 const isWebAddress = (value: string) =>
-  /^https?:\/\/[^\s\p{Cc}\p{Cs}]+$/iu.test(value) && URL.canParse(value)
+  /^https?:\/\/(?!\/)[^\s\\\p{Cc}\p{Cf}\p{Cs}]+$/iu.test(value) && URL.canParse(value)
 
 /** A broken character, half of a pair, would come back from the database as another one. */
 const wholeText = Schema.String.check(
@@ -197,10 +201,24 @@ export const url: Limited<string> = new Field(
   ),
   plain('url'),
 )
+/** The database has no minus zero, so a record must not hold one either. */
+const withoutMinusZero = (schema: Schema.Codec<number>) =>
+  schema.pipe(
+    Schema.decode(SchemaTransformation.transform({ decode: (value) => value + 0, encode: (value) => value })),
+  )
+
 /** A whole number that JavaScript holds exactly, so up to about 9 quadrillion. */
-export const integer: Limited<number> = new Field('integer', Schema.Int, plain('integer'))
+export const integer: Limited<number> = new Field(
+  'integer',
+  withoutMinusZero(Schema.Int),
+  plain('integer'),
+)
 /** Any finite number. */
-export const number: Limited<number> = new Field('real', Schema.Finite, plain('number'))
+export const number: Limited<number> = new Field(
+  'real',
+  withoutMinusZero(Schema.Finite),
+  plain('number'),
+)
 export const boolean: Field<boolean> = new Field('boolean', Schema.Boolean, plain('boolean'))
 /** A calendar day with no time or time zone, as text such as `'2026-12-23'`. */
 export const date: Field<string> = new Field(
