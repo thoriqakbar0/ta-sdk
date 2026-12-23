@@ -1,0 +1,154 @@
+import * as Domain from '@alchemy.run/domain'
+import type { AggregateKit, AggregateStore, Json, SendResult } from '@alchemy.run/domain/Platform'
+import { reusedBy, sendResultOf, storedResult } from '@alchemy.run/domain/Platform'
+import type { StoredResult } from '@alchemy.run/domain/Platform'
+import { and, asc, eq } from 'drizzle-orm'
+import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Stream from 'effect/Stream'
+import { Database, type Query } from './database.ts'
+
+const json = () => text({ mode: 'json' })
+
+const events = sqliteTable(
+  'ta_events',
+  {
+    stream: text().notNull(),
+    seq: integer().notNull(),
+    event: json().notNull(),
+    envelope: json().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.stream, table.seq] })],
+)
+const states = sqliteTable('ta_states', {
+  stream: text().primaryKey(),
+  version: integer().notNull(),
+  state: text().notNull(),
+})
+const receipts = sqliteTable(
+  'ta_receipts',
+  {
+    stream: text().notNull(),
+    commandId: text().notNull(),
+    result: json().$type<StoredResult>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.stream, table.commandId] })],
+)
+
+export const hostTables = [events, states, receipts]
+
+/** Each lost race means another writer committed, so this is reached only by a fault. */
+const maxAttempts = 100
+
+/** How one model's events become rows, and what a violated unique rule means to the caller. */
+export interface RowMapping {
+  readonly rows: (drizzle: Database['Service']['drizzle'], event: Json) => ReadonlyArray<Query>
+  readonly refused: (columns: ReadonlyArray<string>) => Json | undefined
+}
+
+const storeAggregate = Effect.fn(function* (kit: AggregateKit, mapping: RowMapping) {
+  const { drizzle, write } = yield* Database
+  const streamOf = (id: string) => `${kit.name}/${id}`
+
+  /** State and receipt come from one query, so a commit between them cannot be half seen. */
+  const load = (stream: string, commandId: string) =>
+    Effect.map(
+      drizzle
+        .select({ version: states.version, state: states.state, receipt: receipts.result })
+        .from(states)
+        .leftJoin(
+          receipts,
+          and(eq(receipts.stream, states.stream), eq(receipts.commandId, commandId)),
+        )
+        .where(eq(states.stream, stream)),
+      ([row]) => ({
+        version: row?.version ?? 0,
+        state: row ? (JSON.parse(row.state) as Json) : null,
+        receipt: row?.receipt ?? undefined,
+      }),
+    )
+
+  const eventsOf = (stream: string) =>
+    Effect.map(
+      drizzle.select().from(events).where(eq(events.stream, stream)).orderBy(asc(events.seq)),
+      (rows) => rows.map(({ event, envelope }) => ({ event, envelope: envelope as never })),
+    )
+
+  const send: AggregateStore['send'] = (id, command, meta) => {
+    const stream = streamOf(id)
+    const attempt = (left: number): Effect.Effect<SendResult, unknown> =>
+      Effect.gen(function* () {
+        const { receipt: seen, ...current } = yield* load(stream, meta.commandId)
+        if (seen) {
+          if (reusedBy(seen, meta)) return { _tag: 'Reused', commandId: meta.commandId }
+          return sendResultOf(stream, seen, yield* eventsOf(stream))
+        }
+        const decided = yield* kit.handle({ ...meta, id, ...current, command, now: Date.now() })
+        if (decided._tag === 'Rejected') return decided
+
+        const { version, reply } = decided
+        const receipt = storedResult(version, decided.events.length, reply, meta.fingerprint)
+        const state = { version, state: JSON.stringify(decided.state) }
+        const saveState = drizzle.insert(states).values({ stream, ...state })
+        const written = yield* write([
+          // The primary key refuses a second writer that decided on the same version.
+          ...decided.events.map(({ event, envelope }) =>
+            drizzle.insert(events).values({ stream, seq: envelope.seq, event, envelope }).toSQL(),
+          ),
+          // Without events nothing guards the version, so newer state must stay as it is.
+          decided.events.length > 0
+            ? saveState.onConflictDoUpdate({ target: states.stream, set: state }).toSQL()
+            : saveState.onConflictDoNothing().toSQL(),
+          drizzle
+            .insert(receipts)
+            .values({ stream, commandId: meta.commandId, result: receipt })
+            .toSQL(),
+          ...decided.events.flatMap(({ event }) => mapping.rows(drizzle, event)),
+        ]).pipe(Effect.result)
+        if (written._tag === 'Success') return sendResultOf(stream, receipt, decided.events)
+
+        const columns = written.failure.unique
+        const lostRace = columns?.[0]?.startsWith('ta_')
+        if (lostRace && left > 1) return yield* attempt(left - 1)
+        const rejection = columns && mapping.refused(columns)
+        if (rejection === undefined) return yield* Effect.fail(written.failure)
+        return { _tag: 'Rejected', rejection }
+      })
+    return Effect.orDie(attempt(maxAttempts))
+  }
+
+  const unsupported = Effect.die(new Error('@ta-sdk/db does not support scheduled commands yet'))
+  const unwatchable = Stream.die(new Error('@ta-sdk/db does not support live reads yet'))
+  return {
+    send,
+    state: (id) => Effect.orDie(load(streamOf(id), '')),
+    events: (id) => Effect.orDie(eventsOf(streamOf(id))),
+    schedule: () => unsupported,
+    unschedule: () => unsupported,
+    changes: () => unwatchable,
+    tail: () => unwatchable,
+  } satisfies AggregateStore
+})
+
+/** Hosts every mapped model in the app's database. */
+export const databaseHost = (mappings: ReadonlyMap<string, RowMapping>) =>
+  Layer.effect(
+    Domain.Platform,
+    Effect.gen(function* () {
+      const below = yield* Domain.Platform
+      const database = yield* Database
+      return {
+        keys: below.keys,
+        model: (hosted) =>
+          Effect.map(below.model(hosted), (host) => ({
+            ...host,
+            aggregate: (aggregate, kit) => {
+              const mapping = mappings.get(kit.name)
+              if (!mapping) return Effect.die(new Error(`No table for ${kit.name}`))
+              return Effect.provideService(storeAggregate(kit, mapping), Database, database)
+            },
+          })),
+      }
+    }),
+  )

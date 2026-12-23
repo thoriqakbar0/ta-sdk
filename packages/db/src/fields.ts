@@ -1,0 +1,110 @@
+import * as Schema from 'effect/Schema'
+
+type Access = 'private' | 'readonly' | 'editable'
+
+interface Settings {
+  readonly access: Access
+  readonly unique: boolean
+  readonly optional: boolean
+  readonly default: unknown
+}
+
+/**
+ * One immutable model field. Each modifier returns a new field. A field is
+ * private to the server until `.readonly()` or `.editable()`.
+ */
+export class Field<
+  T,
+  Optional extends boolean = false,
+  Defaulted extends boolean = false,
+  A extends Access = 'private',
+> {
+  declare readonly '~types': { value: T; optional: Optional; defaulted: Defaulted; access: A }
+  readonly column: 'text' | 'boolean'
+  readonly schema: Schema.Codec<T>
+  readonly settings: Settings
+
+  constructor(column: 'text' | 'boolean', schema: Schema.Codec<T>, settings: Settings) {
+    this.column = column
+    this.schema = schema
+    this.settings = settings
+  }
+
+  #with<F>(settings: Partial<Settings>, schema: Schema.Codec<T> = this.schema): F {
+    return new Field(this.column, schema, { ...this.settings, ...settings }) as F
+  }
+
+  readonly(): Field<T, Optional, Defaulted, 'readonly'> {
+    return this.#with({ access: 'readonly' })
+  }
+  editable(): Field<T, Optional, Defaulted, 'editable'> {
+    return this.#with({ access: 'editable' })
+  }
+  optional(): Field<T, true, Defaulted, A> {
+    return this.#with({ optional: true })
+  }
+  /** Used when a create leaves the field out. */
+  default(value: T): Field<T, Optional, true, A> {
+    return this.#with({ default: value })
+  }
+  /** One record per value within a workspace, or per owner in an app without one. */
+  unique(): Field<T, Optional, Defaulted, A> {
+    return this.#with({ unique: true })
+  }
+  /** Shortest text allowed. */
+  min(this: Field<string, Optional, Defaulted, A>, length: number): Field<T, Optional, Defaulted, A> {
+    return new Field(this.column, this.schema.check(Schema.isMinLength(length)), this.settings) as never
+  }
+  /** Longest text allowed. */
+  max(this: Field<string, Optional, Defaulted, A>, length: number): Field<T, Optional, Defaulted, A> {
+    return new Field(this.column, this.schema.check(Schema.isMaxLength(length)), this.settings) as never
+  }
+}
+
+const plain: Settings = { access: 'private', unique: false, optional: false, default: undefined }
+
+export const text = new Field('text', Schema.String, plain)
+export const email = new Field(
+  'text',
+  Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)),
+  plain,
+)
+export const boolean = new Field('boolean', Schema.Boolean, plain)
+
+export type AnyField = Field<any, boolean, boolean, Access>
+export type Fields = Readonly<Record<string, AnyField>>
+
+type Of<F extends AnyField> = F['~types']
+type Flat<T> = { [K in keyof T]: T[K] } & {}
+type May<T> = [T] extends [true] ? true : false
+
+/** What a caller may send to `create`: editable fields only. */
+export type CreateInput<F extends Fields> = Flat<
+  {
+    readonly [K in keyof F as Of<F[K]>['access'] extends 'editable'
+      ? true extends May<Of<F[K]>['optional']> | May<Of<F[K]>['defaulted']> ? never : K
+      : never]: Of<F[K]>['value']
+  } & {
+    readonly [K in keyof F as Of<F[K]>['access'] extends 'editable'
+      ? true extends May<Of<F[K]>['optional']> | May<Of<F[K]>['defaulted']> ? K : never
+      : never]?: Of<F[K]>['value']
+  }
+>
+
+/** What a caller may read: system fields, and fields marked readonly or editable. */
+export type PublicRecord<F extends Fields> = Flat<
+  {
+    readonly id: string
+    readonly revision: number
+    readonly createdAt: Date
+    readonly updatedAt: Date
+  } & {
+    readonly [K in keyof F as Of<F[K]>['access'] extends 'private'
+      ? never
+      : May<Of<F[K]>['optional']> extends true ? never : K]: Of<F[K]>['value']
+  } & {
+    readonly [K in keyof F as Of<F[K]>['access'] extends 'private'
+      ? never
+      : May<Of<F[K]>['optional']> extends true ? K : never]?: Of<F[K]>['value']
+  }
+>

@@ -1,11 +1,36 @@
 {
-  "roots": ["packages"],
-  "exclude": ["*.test.ts"],
+  "roots": [
+    "packages"
+  ],
+  "exclude": [
+    "*.test.ts"
+  ],
   "same_layer": "forbid",
   "aliases": {
-    "@ta-sdk/core": "packages/core/src"
+    "@ta-sdk/core": "packages/core/src",
+    "@ta-sdk/db": "packages/db/src",
+    "@ta-sdk/db/sqlite": "packages/db/src/sqlite",
+    "@ta-sdk/db/d1": "packages/db/src/d1"
   },
   "layers": [
-    { "name": "Core contracts", "packages": ["packages/core/src"] }
+    {
+      "name": "Core contracts",
+      "packages": [
+        "packages/core/src"
+      ]
+    },
+    {
+      "name": "Core-only building blocks",
+      "packages": [
+        "packages/db/src"
+      ]
+    },
+    {
+      "name": "Adapters and optional capabilities",
+      "packages": [
+        "packages/db/src/sqlite",
+        "packages/db/src/d1"
+      ]
+    }
   ]
 }
