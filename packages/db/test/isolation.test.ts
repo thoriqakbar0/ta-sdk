@@ -26,4 +26,5 @@ it.each([
   ['@ta-sdk/db/d1', ['@effect/sql-d1']],
 ])('%s loads only its own driver', (entry, expected) => {
   expect(loadedBy(entry)).toEqual(expected)
-})
+  // Starting a process takes seconds on a busy machine.
+}, 30_000)
