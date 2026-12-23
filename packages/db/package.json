@@ -1,0 +1,28 @@
+{
+  "name": "@ta-sdk/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sqlite": "./src/sqlite/index.ts",
+    "./d1": "./src/d1/index.ts"
+  },
+  "scripts": { "test": "vitest run --exclude '**/*.fixture.test.ts'", "typecheck": "tsc -p ." },
+  "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88",
+    "@effect/sql-d1": "4.2.1",
+    "@effect/sql-sqlite-node": "4.2.1",
+    "@ta-sdk/core": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
+    "drizzle-orm": "1.0.0-rc.6",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.1",
+    "@types/node": "26.6.12",
+    "miniflare": "5.20261217.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

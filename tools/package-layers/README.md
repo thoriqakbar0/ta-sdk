@@ -19,6 +19,8 @@ alias for each export. Name test files `*.test.ts`. Any other file under
 | Package | Layer | Why |
 | --- | --- | --- |
 | `packages/core/src` | Core contracts | Every other package builds on it, so it imports none of them. |
+| `packages/db/src` | Core-only building blocks | Models and storage rules. It never loads a driver. |
+| `packages/db/src/sqlite`, `packages/db/src/d1` | Adapters and optional capabilities | Each loads one driver and fills the root's `Database` contract. |
 
 `scripts/layers.py` and `assets/graph.html` are unmodified copies from the
 `package-layers` skill. Change them there and copy them again.

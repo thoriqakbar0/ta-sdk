@@ -56,10 +56,10 @@ class ImportChecks(unittest.TestCase):
         self.assert_allowed(0)
 
     def test_upward_import(self):
-        self.add_package("db")
-        self.write("packages/core/src/extra.ts", "import '@ta-sdk/db'\n")
+        self.add_package("backup")
+        self.write("packages/core/src/extra.ts", "import '@ta-sdk/backup'\n")
         self.assert_layers(1, '"inversion"')
-        self.assert_allowed(1, "forbidden: packages/core/src -> packages/db/src")
+        self.assert_allowed(1, "forbidden: packages/core/src -> packages/backup/src")
 
     def test_unlisted_downward_import(self):
         self.add_package("cli")
