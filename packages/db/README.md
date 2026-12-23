@@ -46,6 +46,9 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `ArchiveContact`, and `Contact.archive.operation` holds that name. It runs on
   the revision its record was read at, and fails with `Conflict` after another
   change. Copying a record with `{ ...contact }` leaves its actions behind.
+- **Bad values.** `InvalidInput` means the caller sent something the model does
+  not allow, and says which field. `InvalidChange` means an action's function
+  gave such a value. It names the action, not the value, which may be private.
 - **Deletion.** `delete` removes the record for good and frees its unique
   values. Its past values stay in the event log and in stored receipts, so this
   is not erasure of personal data.

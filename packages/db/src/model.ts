@@ -4,6 +4,7 @@ import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import type {
   ActionArguments,
+  ActionErrors,
   ActionReference,
   Actions,
   ActionShapes,
@@ -24,12 +25,16 @@ type WriteError = AccessDenied | InvalidInput | NotFound | Conflict
 /** What a caller reads, with the model's actions as methods. */
 export type ModelRecord<F extends Fields, A = {}> = PublicRecord<F> & {
   /** Runs on the revision this record was read at. Returns the changed record. */
-  readonly [K in keyof A]: (...input: ActionArguments<F, A[K]>) => UpdateResult<F, A>
+  readonly [K in keyof A]: (...input: ActionArguments<F, A[K]>) => UpdateResult<
+    F,
+    A,
+    ActionErrors<A[K]>
+  >
 }
 
-type UpdateResult<F extends Fields, A> = Effect.Effect<
+type UpdateResult<F extends Fields, A, E = never> = Effect.Effect<
   ModelRecord<F, A>,
-  WriteError | NotUnique,
+  WriteError | NotUnique | E,
   Operations
 >
 type DeleteResult = Effect.Effect<void, WriteError, Operations>

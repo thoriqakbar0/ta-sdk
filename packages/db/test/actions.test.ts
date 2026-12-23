@@ -1,5 +1,5 @@
 import { AccessEvidence } from '@ta-sdk/core'
-import { boolean, createTables, Database, email, model, models, text } from '@ta-sdk/db'
+import { boolean, createTables, Database, email, type InvalidChange, model, models, text } from '@ta-sdk/db'
 import { describe, expect, expectTypeOf, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -124,7 +124,7 @@ for (const [name, database] of databases) {
 
           // The refused value belongs to a private field, so the error does not show it.
           const spilled = yield* contact.spill().pipe(as('ana'), Effect.flip)
-          expect(spilled).toMatchObject({ _tag: 'InvalidInput', model: 'Contact' })
+          expect(spilled).toMatchObject({ _tag: 'InvalidChange', model: 'Contact', action: 'spill' })
           expect(JSON.stringify(spilled)).not.toMatch(/far too long|notes/)
           expect(yield* Contact.find(contact.id).pipe(as('ana'))).toEqual(contact)
 
@@ -175,6 +175,9 @@ it('infers what each action takes and returns', () => {
   expectTypeOf<Archived['archived']>().toEqualTypeOf<boolean>()
   expectTypeOf<Archived['rename']>().toEqualTypeOf<Found['rename']>()
   expectTypeOf<Found>().not.toHaveProperty('notes')
+  type Fails<K extends 'shout' | 'rename'> = Effect.Error<ReturnType<Found[K]>>
+  expectTypeOf<Extract<Fails<'shout'>, InvalidChange>>().toEqualTypeOf<InvalidChange>()
+  expectTypeOf<Extract<Fails<'rename'>, InvalidChange>>().toEqualTypeOf<never>()
 })
 
 it('refuses actions that cannot work, in types and when declared', () => {

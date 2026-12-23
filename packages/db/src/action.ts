@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
-import { InvalidInput } from './errors.ts'
+import { InvalidChange } from './errors.ts'
 import type { EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
 
 /**
@@ -63,12 +63,17 @@ export type ActionArguments<F extends Fields, A> = A extends {
   ? [input: Selected<F, K>]
   : []
 
+/** What else an action can fail with. Only a function can give values nobody checked before. */
+export type ActionErrors<A> = A extends { readonly set: (...args: any) => any }
+  ? InvalidChange
+  : never
+
 /** An action checked against its model and ready to run. */
 export interface PreparedAction extends ActionReference {
   readonly key: string
   readonly input: Schema.Codec<object>
   /** The new values, decoded. Refused when the model does not allow them. */
-  readonly change: (record: object, input: Values) => Effect.Effect<Values, InvalidInput>
+  readonly change: (record: object, input: Values) => Effect.Effect<Values, InvalidChange>
 }
 
 type Values = Readonly<Record<string, unknown>>
@@ -119,7 +124,7 @@ export const prepareAction = (
         }).pipe(
           // The rejected values may be private, so only the action is named.
           Effect.mapError(
-            () => new InvalidInput({ model, issue: `${key} gives values ${model} does not allow` }),
+            () => new InvalidChange({ model, action: key }),
           ),
         ),
     }
