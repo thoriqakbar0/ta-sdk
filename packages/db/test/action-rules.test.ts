@@ -40,7 +40,7 @@ const Deal = model('Deal', {
     *run(deal, { to, because }) {
       const actor = yield* CurrentActor
       if (deal.owner !== actor.id) return yield* new NotOwner()
-      return because === undefined ? { owner: to } : { owner: to, note: because }
+      return { owner: to, note: because }
     },
   },
   tidy: { input: ['title'], set: (_, { title }) => ({ title: title.trim() }) },
@@ -115,6 +115,7 @@ for (const [name, database] of databases) {
           expect(given).toMatchObject({ owner: 'ben', note: 'holiday', revision: 2 })
           expect(yield* tagOf(given.give({ to: 'kim' }))).toBe('NotOwner')
           const back = yield* given.give({ to: 'ana' }).pipe(as('ben'))
+          expect(back).toMatchObject({ owner: 'ana', note: 'holiday' })
           const tidied = yield* back.tidy({ title: ' Shop ' })
           expect(tidied).toMatchObject({ title: 'Shop', owner: 'ana', revision: 4 })
           expect(yield* tidied.repeat({ times: '2' })).toMatchObject({ title: 'ShopShop' })
@@ -132,10 +133,12 @@ it.live('treats an error missing from `errors` as a bug, and changes nothing', (
     close: { run: () => Effect.fail(new NotOwner()) },
     // @ts-expect-error DealNotOpen is not listed
     reopen: { errors: [NotOwner], run: () => DealNotOpen({ stage: 'won' }) },
+    // @ts-expect-error not an Effect
+    skip: { run: () => ({ done: true }) },
     // @ts-expect-error a function result must be the new values
     wait: { set: async () => ({ done: true }) },
   })
-  const grants = new Set(['CreateBase', 'FindBase', 'CloseBase', 'ReopenBase', 'WaitBase'])
+  const grants = new Set(['CreateBase', 'FindBase', 'CloseBase', 'ReopenBase', 'SkipBase', 'WaitBase'])
   const loose = models('Loose', [Loose]).pipe(
     Layer.provide(
       Layer.succeed(AccessEvidence, {
@@ -145,7 +148,7 @@ it.live('treats an error missing from `errors` as a bug, and changes nothing', (
   )
   return Effect.gen(function* () {
     const record = (yield* Loose.create({ title: 'x' })) as any
-    for (const action of ['close', 'reopen', 'wait']) {
+    for (const action of ['close', 'reopen', 'skip', 'wait']) {
       const exit = yield* Effect.exit(record[action]() as Effect.Effect<unknown, unknown>)
       expect(exit._tag).toBe('Failure')
       expect(String((exit as any).cause)).not.toContain('Fail(')
@@ -187,6 +190,21 @@ it('refuses rules that cannot work, in types and when declared', () => {
   expect(() => Base.actions({ close: { errors: [Conflict], run } })).toThrow('Conflict')
   expect(() => Base.actions({ close: { errors: [NotOwner, NotOwner], run } })).toThrow('NotOwner')
   expect(() => Base.actions({ close: { errors: [error('Conflict')], run } })).toThrow('Conflict')
+  class Renamed extends Schema.TaggedError<Renamed>('app/Renamed')('Conflict', {}) {}
+  expect(() => Base.actions({ close: { errors: [Renamed], run } })).toThrow('Conflict')
+  const second = error('NotOwner')
+  const both = { close: { errors: [NotOwner], run }, open: { errors: [second], run } }
+  expect(() => Base.actions(both)).toThrow('Base.open lists a second error named NotOwner')
+  Base.actions({ close: { errors: [NotOwner], run }, open: { errors: [NotOwner], run } })
+
+  // @ts-expect-error not an Effect
+  Base.actions({ close: { run: () => ({ done: true }) } })
+  // @ts-expect-error a promise is not an Effect
+  Base.actions({ close: { run: async () => ({ done: true }) } })
+  // @ts-expect-error an async generator is not a generator of Effects
+  Base.actions({ close: { async *run() { return { done: true } } } })
+  // @ts-expect-error one branch is not an Effect
+  Base.actions({ close: { run: ({ done }) => (done ? Effect.succeed({}) : { done: true }) } })
   // @ts-expect-error the model has no such field
   Base.actions({ close: { run: () => Effect.succeed({ closed: true }) } })
   // @ts-expect-error `note` is not in the input

@@ -43,8 +43,11 @@ export interface InspectedOperation {
   readonly onRecord: boolean
   /** What the caller passes, by name. Missing when an Effect Schema describes it. */
   readonly input?: Readonly<Record<string, InspectedInput>>
-  /** The JSON Schema of an input the author wrote as an Effect Schema. */
-  readonly inputSchema?: object
+  /**
+   * The JSON form of an input the author wrote as an Effect Schema. In code,
+   * pass what that schema takes, such as a `Date` where this says text.
+   */
+  readonly inputAsJson?: object
   /** Where the new values come from. Missing when the operation sets none. */
   readonly changes?: ActionChanges
   readonly failures: ReadonlyArray<InspectedFailure>
@@ -87,9 +90,14 @@ const inspectField = (field: AnyField): InspectedField => {
 const inputs = (fields: Fields, required: (field: AnyField) => boolean) =>
   mapFields(fields, (field): InspectedInput => ({ ...rulesOf(field), required: required(field) }))
 
+const jsonForm = (takes: Schema.Top) => {
+  const { schema, definitions } = Schema.toJsonSchemaDocument(takes, strict)
+  return Object.keys(definitions).length === 0 ? schema : { ...schema, $defs: definitions }
+}
+
 const actionInput = (takes: Fields | Schema.Top) =>
   Schema.isSchema(takes)
-    ? { inputSchema: Schema.toJsonSchemaDocument(takes, strict).schema }
+    ? { inputAsJson: jsonForm(takes) }
     : { input: inputs(takes, ({ settings }) => !settings.optional) }
 
 const inspectFailure = (error: ErrorClass): InspectedFailure => {
@@ -135,13 +143,13 @@ const fieldText = (field: InspectedField) =>
     .filter(Boolean)
     .join(', ')
 
-const inputText = ({ onRecord, input, inputSchema }: InspectedOperation) => {
+const inputText = ({ onRecord, input, inputAsJson }: InspectedOperation) => {
   const parts = [
     ...(onRecord ? ['the record you read'] : []),
     ...Object.entries(input ?? {}).map(
       ([key, field]) => `${key} (${rulesText(field)}${field.required ? '' : ', optional'})`,
     ),
-    ...(inputSchema ? [`JSON Schema ${JSON.stringify(inputSchema)}`] : []),
+    ...(inputAsJson ? [`an Effect Schema, which as JSON is ${JSON.stringify(inputAsJson)}`] : []),
   ]
   return parts.join(', ') || 'nothing'
 }

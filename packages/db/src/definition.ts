@@ -14,7 +14,7 @@ import {
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
-import { type Actions, prepareAction } from './action.ts'
+import { type Actions, type ErrorClass, prepareAction, tagOf } from './action.ts'
 import { Database } from './database.ts'
 import {
   Conflict,
@@ -172,20 +172,24 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const Deleted = Domain.Event(`${name}Deleted`, { id: Schema.String })
   /** The SDK makes each new ID, so only a clash of two random IDs gives this. */
   const Exists = Domain.Rejection(`${name}Exists`)
-  const missingReference = links.length > 0 ? [MissingReference] : []
-  const notUnique = entries.some(([, { settings }]) => settings.unique) ? [NotUnique] : []
+  /** What a write can fail with in the database, given the fields it can change. */
+  const refusals = (canChange: (key: string) => boolean) => [
+    ...(entries.some(([key, { settings }]) => settings.unique && canChange(key)) ? [NotUnique] : []),
+    ...(links.some(({ field }) => canChange(field)) ? [MissingReference] : []),
+  ]
+  const isEditable = (key: string) => fields[key]?.settings.access === 'editable'
   const Create = Domain.Command(`Create${name}`, {
     middleware: [Access],
     input: { id: Schema.String, fields: input },
     events: [Created],
-    rejects: [Exists, ...notUnique, ...missingReference],
+    rejects: [Exists, ...refusals((key) => isEditable(key) || key in defaults)],
     reply: record.fields,
   })
   const Update = Domain.Command(`Update${name}`, {
     middleware: [Access],
     input: { ...Version.fields, changes },
     events: [Updated],
-    rejects: [NotFound, Conflict, ...notUnique, ...missingReference],
+    rejects: [NotFound, Conflict, ...refusals(isEditable)],
     reply: record.fields,
   })
   const Delete = Domain.Command(`Delete${name}`, {
@@ -197,6 +201,17 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const prepared = Object.entries(actions).map(([key, action]) =>
     prepareAction(name, fields, patch, key, action),
   )
+  // Domain keeps one class per code in a model, so a second would come back as the first.
+  const byCode = new Map<string, ErrorClass>()
+  for (const { key, errors } of prepared) {
+    for (const error of errors) {
+      const code = tagOf(error)
+      if ((byCode.get(code) ?? error) !== error) {
+        throw new TypeError(`${name}.${key} lists a second error named ${code}. Share one, or rename it.`)
+      }
+      byCode.set(code, error)
+    }
+  }
   const actionCommands = prepared.map(({ operation, input, errors, changes }) =>
     Domain.Command(operation, {
       middleware: [Access],
@@ -205,8 +220,10 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       rejects: [
         NotFound,
         Conflict,
-        ...notUnique,
-        ...missingReference,
+        ...refusals((key) => {
+          if ('to' in changes) return key in changes.to
+          return 'decidedBy' in changes || changes.fromInput.includes(key)
+        }),
         ...('decidedBy' in changes ? [InvalidChange] : []),
         ...errors,
       ],

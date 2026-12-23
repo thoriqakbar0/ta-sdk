@@ -127,7 +127,7 @@ export class Field<
   ): Field<T, Optional, Defaulted, A, K> {
     const { type, min = limit } = this.settings
     checkLimit(type, limit)
-    const check = isNumeric(type) ? Schema.isGreaterThanOrEqualTo(limit) : Schema.isMinLength(limit)
+    const check = isNumeric(type) ? Schema.isGreaterThanOrEqualTo(limit) : Schema.isMinCodePoints(limit)
     return this.#with({ min: Math.max(limit, min) }, this.#filled.check(check as never))
   }
   /** Longest text or highest number allowed. */
@@ -137,7 +137,7 @@ export class Field<
   ): Field<T, Optional, Defaulted, A, K> {
     const { type, max = limit } = this.settings
     checkLimit(type, limit)
-    const check = isNumeric(type) ? Schema.isLessThanOrEqualTo(limit) : Schema.isMaxLength(limit)
+    const check = isNumeric(type) ? Schema.isLessThanOrEqualTo(limit) : Schema.isMaxCodePoints(limit)
     return this.#with({ max: Math.min(limit, max) }, this.#filled.check(check as never))
   }
 }

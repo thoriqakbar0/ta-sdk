@@ -23,6 +23,8 @@ import { databases, tagOf } from './databases.fixture.test.ts'
 
 const AlreadyArchived = error('AlreadyArchived', 'This contact is already archived.')
 const Quiet = error('Quiet', { fields: { reason: Schema.String } })
+/** Its identifier differs from the code callers get. */
+class Named extends Schema.TaggedError<Named>('app/Named')('Named', {}) {}
 
 const Contact = model('Contact', {
   name: text.min(2).max(100).editable(),
@@ -31,7 +33,7 @@ const Contact = model('Contact', {
   archived: boolean.default(false).readonly(),
 }).actions({
   archive: {
-    errors: [AlreadyArchived, Quiet],
+    errors: [AlreadyArchived, Quiet, Named],
     *run(contact) {
       if (contact.archived) return yield* AlreadyArchived()
       return { archived: true }
@@ -78,17 +80,17 @@ list needs the grant ListContact
 archive needs the grant ArchiveContact
   takes    the record you read
   changes  whatever its \`run\` function returns
-  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique, InvalidChange, AlreadyArchived "This contact is already archived.", Quiet
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique, InvalidChange, AlreadyArchived "This contact is already archived.", Quiet, Named
 
 restore needs the grant RestoreContact
   takes    the record you read
   changes  archived to false
-  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique
+  fails    AccessDenied, InvalidInput, NotFound, Conflict
 
 rename needs the grant RenameContact
   takes    the record you read, name (text of 2 to 100 characters)
   changes  name
-  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique
+  fails    AccessDenied, InvalidInput, NotFound, Conflict
 
 remark needs the grant RemarkContact
   takes    the record you read, note (text of at least 1 character), by (text, optional)
@@ -112,9 +114,10 @@ it('gives the same facts as plain data', () => {
     input: { note: { type: 'text', min: 1, required: true }, by: { type: 'text', required: false } },
     changes: { decidedBy: 'set' },
   })
-  expect(operations.archive.failures.slice(-2)).toEqual([
+  expect(operations.archive.failures.slice(-3)).toEqual([
     { code: 'AlreadyArchived', message: 'This contact is already archived.' },
     { code: 'Quiet' },
+    { code: 'Named' },
   ])
 })
 
@@ -168,7 +171,18 @@ it('names no failure a model cannot have, and describes an Effect Schema input',
   expect(fields['body']?.min).toBe(5)
   expect(JSON.stringify(operations)).not.toContain('NotUnique')
   expect(operations['repeat']).toMatchObject({
-    inputSchema: { properties: { times: { type: 'string' } }, additionalProperties: false },
+    inputAsJson: { properties: { times: { type: 'string' } }, additionalProperties: false },
+  })
+})
+
+it('includes the named parts of an Effect Schema input', () => {
+  const Address = Schema.Struct({ city: Schema.String }).annotate({ identifier: 'Address' })
+  const Shop = model('Shop', { name: text.editable() }).actions({
+    move: { input: Schema.Struct({ to: Address }), set: (_, { to }) => ({ name: to.city }) },
+  })
+  expect(inspect(Shop).operations['move']?.inputAsJson).toMatchObject({
+    properties: { to: { $ref: '#/$defs/Address' } },
+    $defs: { Address: { properties: { city: { type: 'string' } } } },
   })
 })
 
