@@ -1,20 +1,35 @@
+import type * as Domain from '@alchemy.run/domain'
+import type { CurrentActor } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
-import { InvalidInput } from './errors.ts'
-import type { EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
+import { Conflict, InvalidInput, NotUnique } from './errors.ts'
+import type { AnyField, EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
+
+/** A tagged error class, such as one made with `Schema.TaggedError`. */
+export type ErrorClass = Domain.Command.Any['rejects'][number]
+
+/** What an action asks of its caller: fields of the model, new fields, or an Effect Schema. */
+type InputShape = ReadonlyArray<PropertyKey> | Readonly<Record<string, AnyField>> | Schema.Top
+
+type Handler<F extends Fields, Input, Result> = (record: PublicRecord<F>, input: Input) => Result
 
 /**
- * A named change to one record. `set` is one of:
+ * A named change to one record. It has either `set` or `run`.
  *
- * - the new values, as in `{ archived: true }`
- * - the editable fields the caller supplies, as in `['name']`
- * - a pure function from the current record to the new values
+ * `set` holds the new values, the editable fields the caller supplies, or a
+ * pure function that returns the new values. `run` returns the new values from
+ * an Effect or a generator, and may fail with an error listed in `errors`.
+ * `input` describes what the caller passes to either function.
  */
-export interface Action<F extends Fields> {
-  readonly set:
-    | Patch<F>
-    | ReadonlyArray<EditableKey<F>>
-    | ((record: PublicRecord<F>) => Patch<F>)
+export interface Action<F extends Fields, Input = any> {
+  readonly input?: InputShape
+  readonly errors?: ReadonlyArray<ErrorClass>
+  readonly set?: Patch<F> | ReadonlyArray<EditableKey<F>> | Handler<F, Input, Patch<F>>
+  readonly run?: Handler<
+    F,
+    Input,
+    Effect.Effect<Patch<F>, unknown, CurrentActor> | Generator<any, Patch<F>, any>
+  >
 }
 
 export type Actions<F extends Fields> = Readonly<Record<string, Action<F>>>
@@ -26,62 +41,154 @@ export interface ActionReference {
   readonly operation: string
 }
 
+/** What the caller passes for an `input`. */
+type Sent<F extends Fields, I> = I extends Schema.Top
+  ? I['Encoded']
+  : I extends ReadonlyArray<infer K>
+    ? Selected<F, K>
+    : I extends Fields
+      ? Selected<I, keyof I>
+      : {}
+
+/** What the handler receives for an `input`. Only an Effect Schema can differ from what was sent. */
+type Received<F extends Fields, I> = I extends Schema.Top ? I['Type'] : Sent<F, I>
+
 /**
- * What inference starts from. It is loose on purpose: a stricter shape makes
- * TypeScript give up on the literal types and accept fields the model lacks.
+ * Types each handler's `record` and `input` from the `input` beside it.
+ * Results stay loose here, because a stricter shape makes TypeScript give up
+ * on the literal types. `CheckedActions` checks them.
  */
-export type ActionShapes<F extends Fields> = Readonly<
-  Record<string, { readonly set: object | ((record: PublicRecord<F>) => object) }>
->
+export type ActionHandlers<F extends Fields, Inputs> = {
+  readonly [K in keyof Inputs]: {
+    readonly input?: Inputs[K]
+    readonly errors?: ReadonlyArray<ErrorClass>
+    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object>
+    readonly run?: Handler<F, Received<F, Inputs[K]>, object>
+  }
+}
 
 /** Shown by the compiler in place of the value that is wrong. */
 type Mistake<Message extends string> = { readonly mistake: Message }
 
+type KeyOf<T> = T extends unknown ? keyof T : never
+
 type NoOthers<Given, Allowed extends PropertyKey> = {
-  readonly [K in Exclude<keyof Given, Allowed>]: Mistake<`${K & string} is not allowed here`>
+  readonly [K in Exclude<KeyOf<Given>, Allowed>]: Mistake<`${K & string} is not allowed here`>
 }
 
-type CheckedSet<F extends Fields, S> = S extends ReadonlyArray<unknown>
-  ? ReadonlyArray<EditableKey<F>>
-  : S extends (...args: any) => infer P
-    ? (record: PublicRecord<F>) => Patch<F> & NoOthers<P, keyof F>
-    : Patch<F> & NoOthers<S, keyof F>
+/** The failures an action lists in `errors`. */
+export type ActionErrors<A> = A extends { readonly errors: ReadonlyArray<infer C> }
+  ? C extends new (...args: any) => infer E
+    ? E
+    : never
+  : never
+
+type Steps<R> = R extends Generator<infer Step, any, any> ? Step : R
+type Changes<R> = R extends Generator<any, infer P, any> ? P : Effect.Success<R>
+type Failure<Step> = Step extends Effect.Effect<any, infer E, any> ? E : never
+type Needs<Step> = Step extends Effect.Effect<any, any, infer R> ? R : never
+
+type CheckedValues<F extends Fields, P> = [Exclude<KeyOf<P>, keyof F>] extends [never]
+  ? [P] extends [Patch<F>]
+    ? unknown
+    : Mistake<'this returns values the model does not allow'>
+  : Mistake<`this returns ${Exclude<KeyOf<P>, keyof F> & string}, which the model lacks`>
+
+type CheckedRun<F extends Fields, A, R> = [Exclude<Failure<Steps<R>>, ActionErrors<A>>] extends [
+  never,
+]
+  ? [Exclude<Needs<Steps<R>>, CurrentActor>] extends [never]
+    ? CheckedValues<F, Changes<R>>
+    : Mistake<'run uses a service. Only CurrentActor is available'>
+  : Mistake<'run can fail with an error missing from `errors`'>
+
+/** Function results become a `Mistake` or nothing. A function type here would stop inference. */
+type CheckedAction<F extends Fields, A> = A extends { readonly run: (...args: any) => infer R }
+  ? { readonly run: CheckedRun<F, A, R> } & NoOthers<A, 'run' | 'input' | 'errors'>
+  : A extends { readonly set: (...args: any) => infer P }
+    ? { readonly set: CheckedValues<F, P> } & NoOthers<A, 'set' | 'input'>
+    : A extends { readonly set: infer S }
+      ? {
+          readonly set: S extends ReadonlyArray<unknown>
+            ? ReadonlyArray<EditableKey<F>>
+            : Patch<F> & NoOthers<S, keyof F>
+        } & NoOthers<A, 'set'>
+      : Mistake<'an action needs `set` or `run`'>
 
 /** Checks each action against the model, and its name against the names already taken. */
 export type CheckedActions<F extends Fields, A, Taken extends PropertyKey> = {
   readonly [K in keyof A]: K extends Taken
     ? Mistake<`${K & string} already exists on this model`>
-    : A[K] extends { readonly set: infer S }
-      ? { readonly set: CheckedSet<F, S> } & NoOthers<A[K], 'set'>
-      : Action<F>
+    : CheckedAction<F, A[K]>
 }
 
 /** What the caller of one action passes. Empty when the action needs nothing. */
-export type ActionArguments<F extends Fields, A> = A extends {
-  readonly set: ReadonlyArray<infer K>
-}
-  ? [input: Selected<F, K>]
-  : []
+export type ActionArguments<F extends Fields, A> = A extends { readonly input: infer I }
+  ? [input: Sent<F, I>]
+  : A extends { readonly set: ReadonlyArray<infer K> }
+    ? [input: Selected<F, K>]
+    : []
+
+type Values = Readonly<Record<string, unknown>>
 
 /** An action checked against its model and ready to run. */
 export interface PreparedAction extends ActionReference {
   readonly key: string
-  readonly input: Schema.Codec<object>
-  /** The new values, decoded. Refused when the model does not allow them. */
-  readonly change: (record: object, input: Values) => Effect.Effect<Values, InvalidInput>
+  readonly input: Schema.Codec<object, unknown>
+  readonly errors: ReadonlyArray<ErrorClass>
+  /** The new values, decoded. Fails with a listed error, or when the model refuses the values. */
+  readonly change: (record: object, input: object) => Effect.Effect<Values, unknown, CurrentActor>
 }
-
-type Values = Readonly<Record<string, unknown>>
 
 /** An empty struct would accept any object, so this refuses every key. */
 const nothing: Schema.Codec<object> = Schema.Record(Schema.String, Schema.Never)
 
 const strict = { onExcessProperty: 'error' } as const
 
+/** The SDK's own failures. An action may not reuse their tags for something else. */
+const ownErrors = ['AccessDenied', 'NotFound', Conflict.name, InvalidInput.name, NotUnique.name]
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   if (typeof value !== 'object' || value === null) return false
   const prototype = Object.getPrototypeOf(value)
   return prototype === Object.prototype || prototype === null
+}
+
+const struct = (entries: ReadonlyArray<readonly [string, AnyField]>) =>
+  Schema.Struct(
+    Object.fromEntries(
+      entries.map(([key, { schema, settings }]) => [
+        key,
+        settings.optional ? Schema.optionalKey(schema) : schema,
+      ]),
+    ) as Record<string, Schema.Codec<unknown>>,
+  )
+
+/** The model's own fields, as a caller supplies them. */
+const selected = (at: string, fields: Fields, keys: ReadonlyArray<string>) => {
+  if (keys.length === 0) throw new TypeError(`${at} selects no fields.`)
+  return struct(
+    keys.map((key) => {
+      const field = Object.hasOwn(fields, key) ? fields[key] : undefined
+      if (!field) throw new TypeError(`${at} selects ${key}, which the model lacks.`)
+      return [key, field]
+    }),
+  )
+}
+
+const inputSchema = (at: string, fields: Fields, input: unknown): Schema.Codec<object, unknown> => {
+  if (input === undefined) return nothing
+  if (Schema.isSchema(input)) return input as Schema.Codec<object, unknown>
+  if (Array.isArray(input)) return selected(at, fields, input)
+  if (!isPlainObject(input) || Object.keys(input).length === 0) {
+    throw new TypeError(`${at} has an empty \`input\`. Leave it out, or list fields.`)
+  }
+  for (const [key, field] of Object.entries(input as Fields)) {
+    if (field.settings.default !== undefined) {
+      throw new TypeError(`${at} gives input ${key} a default, which would be ignored.`)
+    }
+  }
+  return struct(Object.entries(input as Fields))
 }
 
 export const prepareAction = (
@@ -96,56 +203,67 @@ export const prepareAction = (
   if (!/^[a-z][A-Za-z0-9]*$/.test(key)) {
     throw new TypeError(`${at} needs a camelCase name of letters and digits.`)
   }
-  if (!isPlainObject(action)) throw new TypeError(`${at} must be an object with \`set\`.`)
-  // A property nobody reads could be a rule the author believes is enforced.
-  const unknown = Object.keys(action).filter((property) => property !== 'set')
-  if (unknown.length > 0) {
-    throw new TypeError(`${at} has unsupported ${unknown.join(', ')}. An action takes \`set\`.`)
+  if (!isPlainObject(action)) throw new TypeError(`${at} must be an object with \`set\` or \`run\`.`)
+  const { set, run, input, errors = [] } = action as Action<any>
+  if ((set === undefined) === (run === undefined)) {
+    throw new TypeError(`${at} needs \`set\` or \`run\`, and not both.`)
   }
-  const { set } = action as Action<any>
-  const reference = { model, operation: `${key.charAt(0).toUpperCase()}${key.slice(1)}${model}`, key }
+  // A property nobody reads could be a rule the author believes is enforced.
+  const allowed = run ? ['run', 'input', 'errors'] : typeof set === 'function' ? ['set', 'input'] : ['set']
+  const unknown = Object.keys(action).filter((property) => !allowed.includes(property))
+  if (unknown.length > 0) {
+    throw new TypeError(`${at} cannot use ${unknown.join(', ')} here. It takes ${allowed.join(', ')}.`)
+  }
+  const operation = `${key.charAt(0).toUpperCase()}${key.slice(1)}${model}`
+  const reference = { model, operation, key, errors }
 
-  if (typeof set === 'function') {
+  if (typeof set === 'function' || run !== undefined) {
+    const tags = errors.map((error) => (error as { identifier?: string }).identifier ?? error.name)
+    const taken = tags.find((tag, index) => ownErrors.includes(tag) || tags.indexOf(tag) !== index)
+    if (taken) throw new TypeError(`${at} lists ${taken}, which already means something else.`)
+
+    const decodePatch = (values: unknown) => {
+      if (!isPlainObject(values)) {
+        throw new TypeError(`${at} must give the new values as a plain object.`)
+      }
+      return Schema.decodeUnknownEffect(patch, strict)(values).pipe(
+        // The refused values may be private, so only the action is named.
+        Effect.mapError(
+          () => new InvalidInput({ model, issue: `${key} gives values ${model} does not allow` }),
+        ),
+      )
+    }
+    const handle = (record: object, given: object): Effect.Effect<unknown, unknown, CurrentActor> => {
+      if (!run) return Effect.succeed((set as Function)(record, given))
+      const result = run(record as never, given)
+      const effect = Effect.isEffect(result) ? result : Effect.gen(() => result as never)
+      return Effect.catch(effect as Effect.Effect<unknown, unknown, CurrentActor>, (error) =>
+        errors.some((declared) => error instanceof declared)
+          ? Effect.fail(error)
+          : Effect.die(
+              new TypeError(`${at} failed with an error its \`errors\` does not list. Add it there.`, {
+                cause: error,
+              }),
+            ),
+      )
+    }
     return {
       ...reference,
-      input: nothing,
-      change: (record) =>
-        Effect.suspend(() => {
-          const values: unknown = set({ ...record } as never)
-          if (!isPlainObject(values)) {
-            throw new TypeError(`${at} must return the new values from \`set\`, without a Promise or Effect.`)
-          }
-          return Schema.decodeUnknownEffect(patch, strict)(values)
-        }).pipe(
-          // The rejected values may be private, so only the action is named.
-          Effect.mapError(
-            () => new InvalidInput({ model, issue: `${key} gives values ${model} does not allow` }),
-          ),
-        ),
+      input: inputSchema(at, fields, input),
+      change: (record, given) =>
+        Effect.suspend(() => handle({ ...record }, given)).pipe(Effect.flatMap(decodePatch)),
     }
   }
 
   if (Array.isArray(set)) {
-    if (set.length === 0) throw new TypeError(`${at} selects no fields.`)
-    for (const field of set) {
-      if (!Object.hasOwn(fields, field)) throw new TypeError(`${at} selects ${field}, which ${model} lacks.`)
-      if (fields[field]?.settings.access !== 'editable') {
-        throw new TypeError(`${at} selects ${field}, which callers may not set. Make it editable.`)
-      }
-    }
-    const selected = set.map((field: string) => {
-      const { schema, settings } = fields[field]!
-      return [field, settings.optional ? Schema.optionalKey(schema) : schema]
-    })
-    return {
-      ...reference,
-      input: Schema.Struct(Object.fromEntries(selected) as Record<string, Schema.Codec<unknown>>),
-      change: (_, input) => Effect.succeed(input),
-    }
+    const schema = selected(at, fields, set)
+    const closed = set.find((field) => fields[field]?.settings.access !== 'editable')
+    if (closed) throw new TypeError(`${at} selects ${closed}, which callers may not set. Make it editable.`)
+    return { ...reference, input: schema, change: (_, given) => Effect.succeed(given as Values) }
   }
 
   if (!isPlainObject(set) || Object.keys(set).length === 0) {
-    throw new TypeError(`${at} needs \`set\`: new values, a list of fields or a function.`)
+    throw new TypeError(`${at} needs new values, a list of fields or a function in \`set\`.`)
   }
   let values: Values
   try {

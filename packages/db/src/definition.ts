@@ -155,12 +155,12 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const prepared = Object.entries(actions).map(([key, action]) =>
     prepareAction(name, fields, patch, key, action),
   )
-  const actionCommands = prepared.map(({ operation, input }) =>
+  const actionCommands = prepared.map(({ operation, input, errors }) =>
     Domain.Command(operation, {
       middleware: [Access],
       input: { ...Version.fields, input },
       events: [Updated],
-      rejects: [NotFound, Conflict, NotUnique, InvalidInput],
+      rejects: [NotFound, Conflict, NotUnique, InvalidInput, ...errors],
       reply: record.fields,
     }),
   )

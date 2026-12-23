@@ -4,9 +4,10 @@ import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import type {
   ActionArguments,
+  ActionErrors,
+  ActionHandlers,
   ActionReference,
   Actions,
-  ActionShapes,
   CheckedActions,
 } from './action.ts'
 import { define, type Definition, systemFields, Version } from './definition.ts'
@@ -24,12 +25,16 @@ type WriteError = AccessDenied | InvalidInput | NotFound | Conflict
 /** What a caller reads, with the model's actions as methods. */
 export type ModelRecord<F extends Fields, A = {}> = PublicRecord<F> & {
   /** Runs on the revision this record was read at. Returns the changed record. */
-  readonly [K in keyof A]: (...input: ActionArguments<F, A[K]>) => UpdateResult<F, A>
+  readonly [K in keyof A]: (...input: ActionArguments<F, A[K]>) => UpdateResult<
+    F,
+    A,
+    ActionErrors<A[K]>
+  >
 }
 
-type UpdateResult<F extends Fields, A> = Effect.Effect<
+type UpdateResult<F extends Fields, A, E = never> = Effect.Effect<
   ModelRecord<F, A>,
-  WriteError | NotUnique,
+  WriteError | NotUnique | E,
   Operations
 >
 type DeleteResult = Effect.Effect<void, WriteError, Operations>
@@ -68,8 +73,11 @@ interface ModelMembers<F extends Fields, A> {
    * Adds named changes that callers run on a record, as in `contact.archive()`.
    * Each needs its own grant, such as `ArchiveContact`. Call it again to add more.
    */
-  readonly actions: <const Added extends ActionShapes<F>>(
-    added: Added & CheckedActions<F, Added, keyof F | keyof A | Reserved>,
+  readonly actions: <
+    const Inputs extends Readonly<Record<string, unknown>>,
+    const Added extends CheckedActions<F, Added, keyof F | keyof A | Reserved>,
+  >(
+    added: ActionHandlers<F, Inputs> & Added,
   ) => Model<F, A & Added>
 }
 

@@ -7,11 +7,20 @@ experimental: names and signatures may change.
 import { boolean, email, model, models, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
 
+class AlreadyArchived extends Schema.TaggedError<AlreadyArchived>()('AlreadyArchived', {}) {}
+
 export const Contact = model('Contact', {
   name: text.min(2).max(100).editable(),
   email: email.unique().editable(),
   archived: boolean.default(false).readonly(),
 }).actions({
+  leave: {
+    errors: [AlreadyArchived],
+    *run(contact) {
+      if (contact.archived) return yield* new AlreadyArchived()
+      return { archived: true }
+    },
+  },
   archive: { set: { archived: true } },
   rename: { set: ['name'] },
   toggle: { set: (contact) => ({ archived: !contact.archived }) },
@@ -46,6 +55,14 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `ArchiveContact`, and `Contact.archive.operation` holds that name. It runs on
   the revision its record was read at, and fails with `Conflict` after another
   change. Copying a record with `{ ...contact }` leaves its actions behind.
+- **Rules.** Use `run` instead of `set` when an action can refuse. It gets the
+  current record, returns the new values from an Effect or a generator, and may
+  fail only with an error listed in `errors`. The caller gets that same error,
+  and nothing is written. Any other error is treated as a bug: the caller sees no
+  typed failure, and the server log names the action.
+- **Input.** `input` says what the caller passes to `run` or a `set` function:
+  fields of the model as `['name']`, new ones as `{ reason: text.optional() }`,
+  or an Effect Schema. It is checked before your code runs.
 - **Deletion.** `delete` removes the record for good and frees its unique
   values. Its past values stay in the event log and in stored receipts, so this
   is not erasure of personal data.
@@ -54,7 +71,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 ## Not built yet
 
-Actions with their own input, rules or failures, soft deletion and restore,
+Custom action results, soft deletion and restore,
 clearing an optional field, erasure, filters, pagination, relationships,
 migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
 policies and views. `list` returns at most 1000 records. `createTables` fills an

@@ -1,4 +1,4 @@
-export type { Action, ActionReference } from './action.ts'
+export type { Action, ActionReference, ErrorClass } from './action.ts'
 export { createTables, models, RequestHeaders } from './app.ts'
 export { Database, type Query, WriteFailed, writeFailed } from './database.ts'
 export { maxList, type Version } from './definition.ts'
