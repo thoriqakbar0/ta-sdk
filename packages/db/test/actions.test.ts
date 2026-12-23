@@ -11,9 +11,11 @@ const Contact = model('Contact', {
   phone: text.optional().editable(),
   archived: boolean.default(false).readonly(),
   notes: text.max(9).default('new'),
+  badge: text.unique().optional(),
 })
   .actions({
     archive: { set: { archived: true, notes: 'archived' } },
+    award: { set: { badge: 'gold' } },
     rename: { set: ['name'] },
     reach: { set: ['email', 'phone'] },
   })
@@ -25,7 +27,7 @@ const Contact = model('Contact', {
   })
 
 const sam = { name: 'Sam', email: 'sam@example.com' }
-const actions = ['Archive', 'Rename', 'Reach', 'Shout', 'Spill', 'Toggle', 'Nothing']
+const actions = ['Archive', 'Award', 'Rename', 'Reach', 'Shout', 'Spill', 'Toggle', 'Nothing']
 
 const setup = () => {
   const all = ['Create', 'Update', 'Delete', 'Find', 'List', ...actions]
@@ -94,7 +96,7 @@ for (const [name, database] of databases) {
       () =>
         Effect.gen(function* () {
           const contact = yield* Contact.create(sam).pipe(as('ana'))
-          yield* Contact.create({ name: 'Kim', email: 'kim@example.com' }).pipe(as('ana'))
+          const kim = yield* Contact.create({ name: 'Kim', email: 'kim@example.com' }).pipe(as('ana'))
           expect(yield* tagOf(contact.archive().pipe(as('nobody')))).toBe('AccessDenied')
           expect(yield* tagOf(contact.archive().pipe(as('lee')))).toBe('AccessDenied')
           expect(yield* tagOf(contact.archive().pipe(as('ben')))).toBe('NotFound')
@@ -114,6 +116,11 @@ for (const [name, database] of databases) {
           expect(yield* tagOf(archive({ archived: false }).pipe(as('ana')))).toBe('InvalidInput')
           const taken = contact.reach({ email: 'kim@example.com' })
           expect(yield* tagOf(taken.pipe(as('ana')))).toBe('NotUnique')
+
+          yield* kim.award().pipe(as('ana'))
+          // `badge` is private, so the error says a value is taken and not which.
+          const second = yield* contact.award().pipe(as('ana'), Effect.flip)
+          expect(second).toMatchObject({ _tag: 'NotUnique', model: 'Contact', fields: [] })
 
           // The refused value belongs to a private field, so the error does not show it.
           const spilled = yield* contact.spill().pipe(as('ana'), Effect.flip)

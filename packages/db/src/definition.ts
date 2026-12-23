@@ -295,7 +295,10 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     },
     refused: (columns) => {
       const [scope, ...unique] = columns.map((column) => column.replace(`${prefix}.`, ''))
-      return scope === 'scope' ? { _tag: 'NotUnique', model: name, fields: unique } : undefined
+      if (scope !== 'scope') return undefined
+      // The names of private fields stay on the server, as their values do.
+      const shown = unique.filter((key) => readable.some(([field]) => field === key))
+      return { _tag: 'NotUnique', model: name, fields: shown }
     },
   }
 

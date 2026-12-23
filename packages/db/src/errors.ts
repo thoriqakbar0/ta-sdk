@@ -1,6 +1,6 @@
 import * as Schema from 'effect/Schema'
 
-/** Another record in the same scope already holds these values. */
+/** Another record in the same scope already holds a unique value. `fields` leaves out private ones. */
 export class NotUnique extends Schema.TaggedError<NotUnique>()('NotUnique', {
   model: Schema.String,
   fields: Schema.Array(Schema.String),
