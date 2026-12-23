@@ -27,4 +27,5 @@ export {
   url,
 } from './fields.ts'
 export { inspect, type Inspection } from './inspect.ts'
-export { type Model, model, type ModelRecord, Operations } from './model.ts'
+export { type Model, model, type ModelRecord, Operations, type Query as ModelQuery } from './model.ts'
+export type { Filter, Order } from './query.ts'

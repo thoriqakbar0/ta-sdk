@@ -1,4 +1,4 @@
-import { AccessDenied, publicError } from '@ta-sdk/core'
+import { AccessDenied, NotFound, publicError } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ErrorClass, strict, tagOf } from './action.ts'
 import { InvalidInput } from './errors.ts'
@@ -48,6 +48,8 @@ export interface InspectedOperation {
    * pass what that schema takes, such as a `Date` where this says text.
    */
   readonly inputAsJson?: object
+  /** The fields that `where` and `orderBy` take before this read. */
+  readonly filters?: ReadonlyArray<string>
   /** Where the new values come from. Missing when the operation sets none. */
   readonly changes?: ActionChanges
   readonly failures: ReadonlyArray<InspectedFailure>
@@ -143,8 +145,9 @@ const fieldText = (field: InspectedField) =>
     .filter(Boolean)
     .join(', ')
 
-const inputText = ({ onRecord, input, inputAsJson }: InspectedOperation) => {
+const inputText = ({ onRecord, input, inputAsJson, filters }: InspectedOperation) => {
   const parts = [
+    ...(filters ? [`where and orderBy on ${filters.join(', ')}`] : []),
     ...(onRecord ? ['the record you read'] : []),
     ...Object.entries(input ?? {}).map(
       ([key, field]) => `${key} (${rulesText(field)}${field.required ? '' : ', optional'})`,
@@ -196,20 +199,23 @@ const inspectionText = ({ model, fields, operations }: Inspection) => {
  * @experimental
  */
 export const inspect = ({ definition }: AnyModel): Inspection => {
-  const { name, fields, actions, rejects } = definition
+  const { name, fields, actions, rejects, query } = definition
   const editable = Object.fromEntries(
     Object.entries(fields).filter(([, { settings }]) => settings.access === 'editable'),
   )
   const operation = (
     grant: string,
     facts: Omit<InspectedOperation, 'grant' | 'failures'>,
+    also: ReadonlyArray<ErrorClass> = [],
   ): InspectedOperation => {
     // Every write checks its input before it reaches the database.
     const checked = facts.onRecord || facts.changes ? [InvalidInput] : []
-    const failures = [AccessDenied, ...checked, ...(rejects.get(grant) ?? [])]
+    const failures = [AccessDenied, ...checked, ...(rejects.get(grant) ?? []), ...also]
     return { grant, ...facts, failures: failures.map(inspectFailure) }
   }
   const fromInput = Object.keys(editable)
+  const read = (also?: ReadonlyArray<ErrorClass>) =>
+    operation(`List${name}`, { onRecord: false, filters: [...query.keys] }, also)
 
   const inspection: Inspection = {
     model: name,
@@ -230,7 +236,10 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
         onRecord: false,
         input: { id: { type: 'id', nullable: false, of: name, required: true } },
       }),
-      list: operation(`List${name}`, { onRecord: false, input: {} }),
+      list: read(),
+      first: read([NotFound]),
+      count: read(),
+      exists: read(),
       ...Object.fromEntries(
         actions.map((action) => [
           action.key,

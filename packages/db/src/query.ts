@@ -1,0 +1,144 @@
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from 'drizzle-orm'
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
+import * as Schema from 'effect/Schema'
+import { type AnyField, type Fields, isOrdered, type PublicRecord } from './fields.ts'
+
+/** Tests beside plain equality. All that are given must hold. */
+type Tests<Value, Ordered> = {
+  /** Anything but this value. A record with an empty field matches too, unless this is `null`. */
+  readonly not?: Value
+  /** Any one of these values. */
+  readonly oneOf?: ReadonlyArray<Value>
+} & (Ordered extends true
+  ? {
+      /** This value or higher. An empty field never matches. */
+      readonly min?: NonNullable<Value>
+      /** This value or lower. An empty field never matches. */
+      readonly max?: NonNullable<Value>
+    }
+  : {})
+
+type Condition<Value, Ordered> = Value | Tests<Value, Ordered>
+
+type Types<F extends AnyField> = F['~types']
+type IsOrdered<F extends AnyField> = Types<F>['kind'] extends 'ordered'
+  ? true
+  : NonNullable<Types<F>['value']> extends number
+    ? true
+    : false
+/** An optional field can be empty, and `null` stands for that. */
+type Comparable<F extends AnyField> =
+  | Types<F>['value']
+  | (true extends Types<F>['optional'] ? null : never)
+
+type ReadableKey<F extends Fields> = {
+  [K in keyof F]: Types<F[K]>['access'] extends 'private' ? never : K
+}[keyof F]
+
+/** What `where` takes: any field a caller may read, and every condition must hold. */
+export type Filter<Name extends string, F extends Fields> = {
+  readonly id?: Condition<PublicRecord<F, Name>['id'], false>
+  readonly revision?: Condition<number, true>
+  readonly createdAt?: Condition<Date, true>
+  readonly updatedAt?: Condition<Date, true>
+} & { readonly [K in ReadableKey<F>]?: Condition<Comparable<F[K]>, IsOrdered<F[K]>> }
+
+/** What `orderBy` takes. The first field named counts most. */
+export type Order<F extends Fields> = {
+  readonly [K in ReadableKey<F> | 'id' | 'revision' | 'createdAt' | 'updatedAt']?: 'asc' | 'desc'
+}
+
+/** D1 refuses a statement with more bound values, so both databases do. */
+export const maxValues = 100
+
+interface Filterable {
+  readonly value: Schema.Codec<any>
+  readonly ordered: boolean
+}
+
+const isGiven = Schema.makeFilter((tests: object) => Object.keys(tests).length > 0, {
+  expected: 'a value, or at least one of not, oneOf, min and max',
+})
+
+const condition = ({ value, ordered }: Filterable, canBeEmpty: boolean): Schema.Codec<any> => {
+  const comparable = canBeEmpty ? Schema.NullOr(value) : value
+  const limit = Schema.optionalKey(value)
+  const tests = Schema.Struct({
+    not: Schema.optionalKey(comparable),
+    oneOf: Schema.optionalKey(Schema.Array(comparable)),
+    ...(ordered ? { min: limit, max: limit } : {}),
+  })
+  return Schema.Union([comparable, tests.check(isGiven)]) as never
+}
+
+/** Turns what callers pass to `where` and `orderBy` into SQL, for the fields they may read. */
+export const prepareQuery = (
+  readable: ReadonlyArray<readonly [string, AnyField]>,
+  id: Schema.Codec<any>,
+  table: SQLiteTable & Record<string, any>,
+) => {
+  const instant = { value: Schema.Date, ordered: true }
+  const conditions = {
+    id: condition({ value: id, ordered: false }, false),
+    revision: condition({ value: Schema.Int, ordered: true }, false),
+    createdAt: condition(instant, false),
+    updatedAt: condition(instant, false),
+    ...Object.fromEntries(
+      readable.map(([key, { type, settings }]) => [
+        key,
+        condition(
+          { value: type, ordered: isOrdered(settings.type) },
+          settings.optional || settings.nullable,
+        ),
+      ]),
+    ),
+  }
+  const optional = <T>(schemas: Readonly<Record<string, Schema.Codec<T>>>) =>
+    Schema.Struct(
+      Object.fromEntries(
+        Object.entries(schemas).map(([key, schema]) => [key, Schema.optionalKey(schema)]),
+      ),
+    ) as Schema.Codec<Readonly<Record<string, T>>>
+  const direction = Schema.Literals(['asc', 'desc'])
+
+  const oneOf = (column: any, values: ReadonlyArray<unknown>) => {
+    const filled = values.filter((value) => value !== null)
+    // One bound value for the whole list. A fraction could change on its way through JSON.
+    const listed =
+      column.getSQLType() === 'real'
+        ? inArray(column, filled)
+        : sql`${column} in (select value from json_each(${JSON.stringify(
+            filled.map((value) => column.mapToDriverValue(value)),
+          )}))`
+    return filled.length < values.length ? or(listed, isNull(column)) : listed
+  }
+  const equals = (column: any, value: unknown) => (value === null ? isNull(column) : eq(column, value))
+  const differs = (column: any, value: unknown) =>
+    value === null ? isNotNull(column) : or(ne(column, value), isNull(column))
+
+  const matches = (key: string, given: any): ReadonlyArray<SQL | undefined> => {
+    const column = table[key]
+    if (given === null || typeof given !== 'object' || given instanceof Date) return [equals(column, given)]
+    return [
+      'not' in given ? differs(column, given.not) : undefined,
+      'oneOf' in given ? oneOf(column, given.oneOf) : undefined,
+      'min' in given ? gte(column, given.min) : undefined,
+      'max' in given ? lte(column, given.max) : undefined,
+    ]
+  }
+
+  return {
+    keys: Object.keys(conditions),
+    where: optional(conditions),
+    orderBy: optional(Object.fromEntries(Object.keys(conditions).map((key) => [key, direction]))),
+    /** Every condition of every `where` must hold. */
+    matching: (filters: ReadonlyArray<Readonly<Record<string, unknown>>>) =>
+      and(...filters.flatMap(Object.entries).flatMap(([key, given]) => matches(key, given))),
+    /** Records that are equal so far come oldest first. */
+    order: (orders: ReadonlyArray<readonly [string, 'asc' | 'desc']>) => [
+      ...orders.map(([key, way]) => (way === 'asc' ? asc(table[key]) : desc(table[key]))),
+      asc(table['createdAt']),
+      asc(table['id']),
+    ],
+  }
+}

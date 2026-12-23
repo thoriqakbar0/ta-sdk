@@ -1,6 +1,7 @@
-import type { AccessDenied, NotFound } from '@ta-sdk/core'
+import { type AccessDenied, NotFound } from '@ta-sdk/core'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 import * as Schema from 'effect/Schema'
 import type {
   ActionArguments,
@@ -27,6 +28,7 @@ import {
   type Stored,
   stored,
 } from './fields.ts'
+import type { Filter, Order } from './query.ts'
 
 /** Runs a named operation through the app's Domain Api, so every call is checked for access. */
 export class Operations extends Context.Service<
@@ -57,7 +59,38 @@ type Read<Name extends string> = Version & { readonly id: IdOf<Name> }
 
 type DeleteResult = Effect.Effect<void, WriteError | StillReferenced, Operations>
 
-interface ModelMembers<Name extends string, F extends Fields, A> {
+/**
+ * Reads many records in the caller's scope. All of it needs the one grant
+ * `List<Model>`. `where` and `orderBy` return a new query, so a query can be
+ * kept and reused. Nothing runs until one of the last four is yielded.
+ */
+interface Reads<Name extends string, F extends Fields, A, Invalid> {
+  /** Keeps records that meet every condition. A second `where` narrows further. */
+  readonly where: (filter: Filter<Name, F>) => Query<Name, F, A>
+  /** Sorts by the fields named, first one first. A second `orderBy` only sorts what is still equal. */
+  readonly orderBy: (order: Order<F>) => Query<Name, F, A>
+  /** At most 1000 records, oldest first unless `orderBy` says otherwise. */
+  readonly list: () => Effect.Effect<
+    ReadonlyArray<ModelRecord<Name, F, A>>,
+    AccessDenied | Invalid,
+    Operations
+  >
+  /** The record `list` would give first. Fails with `NotFound` when there is none. */
+  readonly first: () => Effect.Effect<
+    ModelRecord<Name, F, A>,
+    AccessDenied | NotFound | Invalid,
+    Operations
+  >
+  /** How many records match, also past what `list` returns. */
+  readonly count: () => Effect.Effect<number, AccessDenied | Invalid, Operations>
+  readonly exists: () => Effect.Effect<boolean, AccessDenied | Invalid, Operations>
+}
+
+/** Records chosen with `where` or sorted with `orderBy`, not read yet. */
+export interface Query<Name extends string, F extends Fields, A = {}>
+  extends Reads<Name, F, A, InvalidInput> {}
+
+interface ModelMembers<Name extends string, F extends Fields, A> extends Reads<Name, F, A, never> {
   readonly fields: F
   readonly definition: Definition
   /** Creates a record in the caller's scope. Needs the grant `Create<Model>`. */
@@ -91,8 +124,6 @@ interface ModelMembers<Name extends string, F extends Fields, A> {
    * does not look the record up.
    */
   readonly isId: (value: unknown) => value is IdOf<Name>
-  /** Lists the caller's records, oldest first. Needs the grant `List<Model>`. */
-  readonly list: () => Effect.Effect<ReadonlyArray<ModelRecord<Name, F, A>>, AccessDenied, Operations>
   /**
    * Adds named changes that callers run on a record, as in `contact.archive()`.
    * Each needs its own grant, such as `ArchiveContact`. Call it again to add more.
@@ -168,7 +199,37 @@ const build = <Name extends string, F extends Fields, A>(
   const withMethods = (data: object): ModelRecord<Name, F, A> =>
     Object.assign(Object.create(methods), data)
 
+  const decodeFilter = Schema.decodeUnknownExit(definition.query.where, strict)
+  const decodeOrder = Schema.decodeUnknownExit(definition.query.orderBy, strict)
+  type Chosen = Effect.Effect<{ readonly where: ReadonlyArray<object>; readonly orderBy: ReadonlyArray<unknown> }, any>
+  const reads = (chosen: Chosen): Reads<Name, F, A, any> => {
+    const run = (read: 'all' | 'first' | 'count') =>
+      Effect.flatMap(chosen, (query) => call(`List${name}`, { read, ...query }))
+    // Checked and copied here, so later changes to the caller's object do not count.
+    const add = (exit: Exit.Exit<object, Schema.SchemaError>, key: 'where' | 'orderBy') => {
+      const added = Exit.map(exit, (value) => {
+        const copy = structuredClone(value)
+        return key === 'where' ? [copy] : Object.entries(copy)
+      })
+      return reads(
+        Effect.zipWith(chosen, checked(added), (query, more) => ({ ...query, [key]: [...query[key], ...more] })),
+      )
+    }
+    return {
+      where: (filter) => add(decodeFilter(filter), 'where'),
+      orderBy: (order) => add(decodeOrder(order), 'orderBy'),
+      list: () => Effect.map(run('all'), (records: ReadonlyArray<object>) => records.map(withMethods)),
+      first: () =>
+        Effect.flatMap(run('first'), ([record]: ReadonlyArray<object>) =>
+          record ? Effect.succeed(withMethods(record)) : Effect.fail(new NotFound({ model: name })),
+        ),
+      count: () => run('count'),
+      exists: () => Effect.map(run('first'), (records: ReadonlyArray<object>) => records.length > 0),
+    }
+  }
+
   const members: ModelMembers<Name, F, A> = {
+    ...reads(Effect.succeed({ where: [], orderBy: [] })),
     fields,
     definition,
     create: (input) =>
@@ -192,10 +253,6 @@ const build = <Name extends string, F extends Fields, A>(
     find: (id) => Effect.map(call(`Find${name}`, { id }), withMethods),
     isId: (value): value is IdOf<Name> =>
       typeof value === 'string' && value.startsWith(`${definition.prefix}_`),
-    list: () =>
-      Effect.map(call(`List${name}`, {}), (records: ReadonlyArray<object>) =>
-        records.map(withMethods),
-      ),
     actions: (added) => {
       for (const key of Object.keys(added)) {
         const taken =

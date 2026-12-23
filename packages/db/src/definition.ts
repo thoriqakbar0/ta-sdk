@@ -1,6 +1,6 @@
 import * as Domain from '@alchemy.run/domain'
 import { Access, CurrentActor, NotFound } from '@ta-sdk/core'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, count, eq } from 'drizzle-orm'
 import {
   foreignKey,
   index,
@@ -19,12 +19,14 @@ import { Database } from './database.ts'
 import {
   Conflict,
   InvalidChange,
+  InvalidInput,
   MissingReference,
   NotUnique,
   StillReferenced,
 } from './errors.ts'
 import { type AnyField, type Fields, startOf, type Target } from './fields.ts'
 import type { RowMapping } from './host.ts'
+import { maxValues, prepareQuery } from './query.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
 
@@ -42,6 +44,12 @@ export const maxList = 1000
 /** A workspace and a personal owner never share a scope, even with equal IDs. */
 const scopeOf = (actor: typeof CurrentActor.Service) =>
   actor.scope === undefined ? `owner:${actor.id}` : `workspace:${actor.scope}`
+
+interface ListInput {
+  readonly read: 'all' | 'first' | 'count'
+  readonly where: ReadonlyArray<Readonly<Record<string, unknown>>>
+  readonly orderBy: ReadonlyArray<readonly [string, 'asc' | 'desc']>
+}
 
 /** A field that points to another model. */
 export interface Link {
@@ -310,10 +318,18 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     middleware: [Access],
     rejects: findRejects,
   })
+  const query = prepareQuery(readable, Schema.String.check(Schema.isStartingWith(`${prefix}_`)), table)
+  const listRejects = [InvalidInput]
+  /** One query, and so one grant, for every read of many records. A count tells no more than the list. */
   const List = Domain.Query(`List${name}`, {
-    input: {},
-    success: Schema.Array(record),
+    input: {
+      read: Schema.Literals(['all', 'first', 'count']),
+      where: Schema.Array(query.where),
+      orderBy: Schema.Array(Schema.Tuple([Schema.String, Schema.Literals(['asc', 'desc'])])),
+    },
+    success: Schema.Union([Schema.Array(record), Schema.Int]),
     middleware: [Access],
+    rejects: listRejects,
   })
   const FindLive = Find.toLayer(
     Effect.gen(function* () {
@@ -334,14 +350,22 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const ListLive = List.toLayer(
     Effect.gen(function* () {
       const { drizzle } = yield* Database
-      return Effect.fn(function* () {
+      return Effect.fn(function* ({ read, where, orderBy }: ListInput) {
         const scope = scopeOf(yield* CurrentActor)
+        const matching = and(eq(table['scope'], scope), query.matching(where))
+        const counted = drizzle.select({ total: count() }).from(table).where(matching)
+        const { length } = counted.toSQL().params
+        if (length > maxValues) {
+          const issue = `This filter holds ${length} values, more than the ${maxValues} allowed.`
+          return yield* new InvalidInput({ model: name, issue })
+        }
+        if (read === 'count') return (yield* counted.pipe(Effect.orDie))[0]?.total ?? 0
         const rows = yield* drizzle
           .select()
           .from(table)
-          .where(eq(table['scope'], scope))
-          .orderBy(asc(table['createdAt']), asc(table['id']))
-          .limit(maxList)
+          .where(matching)
+          .orderBy(...query.order(orderBy))
+          .limit(read === 'first' ? 1 : maxList)
           .pipe(Effect.orDie)
         return rows.map(toRecord)
       })
@@ -387,12 +411,14 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     input,
     changes,
     actions: prepared,
+    query,
     /** What the database side of each operation can fail with, by grant. */
     rejects: new Map<string, ReadonlyArray<Domain.Rejection.Any>>([
       ...commands.map(
         ({ tag, rejects }) => [tag, rejects.filter((error) => error !== Exists)] as const,
       ),
       [`Find${name}`, findRejects],
+      [`List${name}`, listRejects],
     ]),
     aggregate: Aggregate,
     queries: [Find, List],

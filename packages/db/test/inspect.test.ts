@@ -74,8 +74,20 @@ find needs the grant FindContact
   fails    AccessDenied, NotFound
 
 list needs the grant ListContact
-  takes    nothing
-  fails    AccessDenied
+  takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
+  fails    AccessDenied, InvalidInput
+
+first needs the grant ListContact
+  takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
+  fails    AccessDenied, InvalidInput, NotFound
+
+count needs the grant ListContact
+  takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
+  fails    AccessDenied, InvalidInput
+
+exists needs the grant ListContact
+  takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
+  fails    AccessDenied, InvalidInput
 
 archive needs the grant ArchiveContact
   takes    the record you read
@@ -216,6 +228,9 @@ it.live(
           if (name === 'delete') return Contact.delete(record)
           if (name === 'find') return Contact.find(record.id)
           if (name === 'list') return Contact.list()
+          if (name === 'first') return Contact.first()
+          if (name === 'count') return Contact.count()
+          if (name === 'exists') return Contact.exists()
           return record[name](call[name])
         }
         for (const { grant: other } of Object.values(operations)) {
