@@ -6,6 +6,7 @@ experimental: names and signatures may change.
 ```ts
 import { boolean, email, model, models, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
+import { Layer, Schema } from 'effect'
 
 class AlreadyArchived extends Schema.TaggedError<AlreadyArchived>()('AlreadyArchived', {}) {}
 
@@ -14,14 +15,14 @@ export const Contact = model('Contact', {
   email: email.unique().editable(),
   archived: boolean.default(false).readonly(),
 }).actions({
-  leave: {
+  archive: {
     errors: [AlreadyArchived],
     *run(contact) {
       if (contact.archived) return yield* new AlreadyArchived()
       return { archived: true }
     },
   },
-  archive: { set: { archived: true } },
+  restore: { set: { archived: false } },
   rename: { set: ['name'] },
   toggle: { set: (contact) => ({ archived: !contact.archived }) },
 })
@@ -71,8 +72,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 ## Not built yet
 
-Custom action results, soft deletion and restore,
-clearing an optional field, erasure, filters, pagination, relationships,
-migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
+Custom action results, soft deletion and restore, clearing an optional field,
+erasure, filters, pagination, relationships, migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
 policies and views. `list` returns at most 1000 records. `createTables` fills an
 empty database for tests and local use.
