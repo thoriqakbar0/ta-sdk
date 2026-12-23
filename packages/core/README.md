@@ -24,6 +24,9 @@ const ProviderDown = error('ProviderDown')
 yield* InsufficientStock({ available: 3, requested: 5 })
 ```
 
+Declare each code once, and import it where you need it. A command tells failures
+apart by their code.
+
 List `InsufficientStock.schema` in a Domain command's `rejects`. Server code can
 then catch the failure by its code and read its fields.
 
