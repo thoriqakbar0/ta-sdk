@@ -1,0 +1,11 @@
+{
+  "roots": ["packages"],
+  "exclude": ["*.test.ts"],
+  "same_layer": "forbid",
+  "aliases": {
+    "@ta-sdk/core": "packages/core/src"
+  },
+  "layers": [
+    { "name": "Core contracts", "packages": ["packages/core/src"] }
+  ]
+}

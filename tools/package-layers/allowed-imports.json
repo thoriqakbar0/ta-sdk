@@ -1,0 +1,77 @@
+{
+  "packages/core/src": [],
+  "packages/db/src": [
+    "packages/core/src"
+  ],
+  "packages/cli/src": [
+    "packages/core/src"
+  ],
+  "packages/interop/src": [
+    "packages/core/src"
+  ],
+  "packages/db/src/d1": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/db/src/postgres": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/db/src/sqlite": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/auth/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/tenancy/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/billing/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/admin/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/approvals/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/files/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/notifications/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/flags/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/analytics/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/audit/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/integrations/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/backup/src": [
+    "packages/core/src",
+    "packages/db/src"
+  ],
+  "packages/testing/src": [
+    "packages/core/src",
+    "packages/db/src",
+    "packages/db/src/sqlite"
+  ]
+}
