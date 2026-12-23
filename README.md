@@ -1,0 +1,111 @@
+# ta-sdk
+
+Read this, then guess: Ana opens a deal that is already won, and tries to win it
+again. What happens?
+
+```ts
+const DealNotOpen = error('DealNotOpen', 'This deal is already closed.')
+
+const Deal = model('Deal', {
+  title: text.min(2).editable(),
+  amount: integer.min(0).editable(),
+  stage: oneOf('open', 'won', 'lost').default('open').readonly(),
+}).actions({
+  win: {
+    errors: [DealNotOpen],
+    *run(deal) {
+      if (deal.stage !== 'open') return yield* DealNotOpen()
+      return { stage: 'won' }
+    },
+  },
+})
+```
+
+She gets `DealNotOpen`, and nothing is written. She also can't set `stage`
+herself, because it is `readonly`. And she can't win a deal at all without the
+grant `WinDeal`.
+
+That is the whole feature: the table, the types, the access check and the
+failures come from this one declaration. You could answer from it without opening
+another file.
+
+**ta-sdk is a TypeScript SDK for building SaaS apps that people and AI agents can
+predict by reading.** Think Laravel for TypeScript, built on
+[Alchemy](https://alchemy.run) and [Effect](https://effect.website). If you read a
+declaration and guess wrong, we treat that as a bug in the design.
+
+## Ask the app, not the docs
+
+`inspect` answers from the definition the app runs, so it can't go out of date:
+
+```ts
+console.log(String(inspect(Deal)))
+```
+
+```text
+win needs the grant WinDeal
+  takes    the record you read
+  changes  whatever its `run` function returns
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidChange, DealNotOpen "This deal is already closed."
+```
+
+It also corrects a guess. Say Ana's copy is old and still shows the deal as open.
+She gets `Conflict`, not `DealNotOpen`: a call runs only on the version she read,
+so it never overwrites a change she hasn't seen.
+
+## Use it
+
+```ts
+yield* Deal.create({ title: 'New website', amount: 5000 })
+
+const biggest = yield* Deal.where({ stage: 'open' }).orderBy({ amount: 'desc' }).first()
+const won = yield* biggest.win()
+```
+
+## Let an agent use it
+
+```ts
+const Tools = mcp('Crm', [expose(Deal, ['list', 'win'])])
+```
+
+An AI agent connected to this server has two tools, `ListDeal` and `WinDeal`, and
+no others. Each call needs the same grant and meets the same rules as Ana's. A
+refusal gives the agent a reason, and often what to do next.
+
+## What works today
+
+This is early. You can't build a whole app with it yet, nothing is published to
+npm, and names may change.
+
+| | |
+| --- | --- |
+| **Works** | Models, actions, access checks, links between models, filters and sorting, on SQLite and Cloudflare D1. AI agents over MCP on the same machine. |
+| **Not yet** | HTTP API, typed client, pages of results, migrations, the `ta` command line, sign-in, billing. |
+
+D1 is tested with a local emulator, not yet on Cloudflare itself.
+
+## Try it
+
+You need Node 24 or newer and pnpm.
+
+```sh
+pnpm install
+pnpm test
+```
+
+Then read [example/crm.ts](packages/interop/example/crm.ts), a complete app in one
+file that an AI agent can run.
+
+## Find your way
+
+| Where | What |
+| --- | --- |
+| [packages/db](packages/db/README.md) | Models: fields, actions, links, filters and `inspect`. Start here. |
+| [packages/interop](packages/interop/README.md) | Running your app's operations from AI agents. |
+| [packages/core](packages/core/README.md) | Access and errors, which every package shares. |
+| [SPEC.md](SPEC.md) | Where this is going. Much of it is not built yet. |
+| [TODO.md](TODO.md) | Which decisions are made and which are open. |
+
+**Changing the code?** `core` imports no other ta-sdk package. `db` and `interop`
+import only `core`. Run `pnpm typecheck` and `pnpm test` before you push. A change
+is done when someone who read only its README and types can predict what it does.
