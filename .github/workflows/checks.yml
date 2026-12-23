@@ -3,22 +3,21 @@ name: Checks
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+    paths-ignore: ['**.md']
 
 permissions:
   contents: read
 
-# A new push to a PR cancels its older run. Runs on main always finish.
+# A new push to a PR cancels its older run.
 concurrency:
-  group: checks-${{ github.event.pull_request.number || github.run_id }}
+  group: checks-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   checks:
     name: Checks
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,13 +31,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # Each step reports its own result, and any failure fails the job.
-      # `pnpm -r` finds every package in pnpm-workspace.yaml.
+      # `pnpm -r` finds every package in pnpm-workspace.yaml. The flags keep one
+      # failing package from skipping the others.
       - parallel:
           - name: Import check
             run: pnpm check:imports
           - name: Import tool tests
             run: python3 tools/package-layers/test_checks.py
           - name: Typecheck
-            run: pnpm -r --no-bail typecheck
+            run: pnpm -r --no-bail --no-sort typecheck
           - name: Tests
-            run: pnpm -r --no-bail test
+            run: pnpm -r --no-bail --no-sort test
