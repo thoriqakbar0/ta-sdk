@@ -11,6 +11,8 @@ interface FieldRules {
   readonly nullable: boolean
   /** What a `oneOf` field allows. */
   readonly choices?: ReadonlyArray<string>
+  /** The model an `id` belongs to. */
+  readonly of?: string
   readonly min?: number
   readonly max?: number
 }
@@ -57,10 +59,11 @@ export interface Inspection {
   readonly operations: Readonly<Record<string, InspectedOperation>>
 }
 
-const rulesOf = ({ settings: { type, nullable, choices, min, max } }: AnyField): FieldRules => ({
+const rulesOf = ({ settings: { type, nullable, choices, target, min, max } }: AnyField): FieldRules => ({
   type,
   nullable,
-  ...(choices === undefined ? {} : { choices }),
+  ...(choices === undefined ? {} : { choices: [...choices] }),
+  ...(target === undefined ? {} : { of: target.name }),
   ...(min === undefined ? {} : { min }),
   ...(max === undefined ? {} : { max }),
 })
@@ -113,13 +116,14 @@ const limitsText = ({ type, min, max }: FieldRules) => {
   return type
 }
 
-const rulesText = (rules: FieldRules) => {
-  const { choices, nullable } = rules
-  const allowed = choices
-    ? `one of ${choices.map((choice) => JSON.stringify(choice)).join(', ')}`
-    : limitsText(rules)
-  return nullable ? `${allowed} or null` : allowed
+const allowedText = (rules: FieldRules) => {
+  if (rules.of) return `${rules.of} ID`
+  if (rules.choices) return `one of ${rules.choices.map((choice) => JSON.stringify(choice)).join(', ')}`
+  return limitsText(rules)
 }
+
+const rulesText = (rules: FieldRules) =>
+  rules.nullable ? `${allowedText(rules)} or null` : allowedText(rules)
 
 const accessText = {
   editable: 'callers read and set it',
@@ -224,7 +228,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
       delete: operation(`Delete${name}`, { onRecord: true, input: {} }),
       find: operation(`Find${name}`, {
         onRecord: false,
-        input: { id: { type: 'text', nullable: false, required: true } },
+        input: { id: { type: 'id', nullable: false, of: name, required: true } },
       }),
       list: operation(`List${name}`, { onRecord: false, input: {} }),
       ...Object.fromEntries(

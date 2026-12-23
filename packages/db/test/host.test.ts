@@ -7,7 +7,8 @@ import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
-import { databaseHost } from '../src/host.ts'
+import { databaseHost, type RowMapping } from '../src/host.ts'
+import { sqliteTable } from 'drizzle-orm/sqlite-core'
 import { localD1 } from './local-d1.fixture.test.ts'
 
 class Added extends Domain.Event('Added', { total: Schema.Int }) {}
@@ -38,8 +39,15 @@ class Counter extends Domain.Aggregate('Counter', {
 }) {}
 class Counting extends Domain.Model('Counting', { aggregates: [Counter] }) {}
 
+const withoutRows: RowMapping = {
+  table: sqliteTable('counter', {}),
+  links: [],
+  isReadable: () => false,
+  rows: () => [],
+  refused: () => undefined,
+}
 const app = Counting.layer(Layer.empty).pipe(
-  Layer.provide(databaseHost(new Map([['Counter', { rows: () => [], refused: () => undefined }]]))),
+  Layer.provide(databaseHost(new Map([['Counter', withoutRows]]))),
   Layer.provide(Domain.InMemory),
 )
 

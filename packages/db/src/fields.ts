@@ -1,4 +1,6 @@
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import * as Schema from 'effect/Schema'
+import * as SchemaTransformation from 'effect/SchemaTransformation'
 
 type Access = 'private' | 'readonly' | 'editable'
 
@@ -17,6 +19,9 @@ interface Settings {
     | 'date'
     | 'datetime'
     | 'oneOf'
+    | 'id'
+  /** The model a `belongsTo` field points to. */
+  readonly target?: Target
   /** What `oneOf` allows. */
   readonly choices?: ReadonlyArray<string>
   /** Characters for text, the value itself for numbers. */
@@ -29,6 +34,16 @@ interface Settings {
   readonly default: unknown
 }
 
+/** What a relationship needs from the model it points to. */
+export interface Target {
+  readonly name: string
+  readonly prefix: string
+  readonly table: SQLiteTable & Record<string, any>
+}
+
+/** `limited` fields take `.min()` and `.max()`. A `link` is stored under its name with `Id` added. */
+type Kind = 'plain' | 'limited' | 'link'
+
 export const isNumeric = (type: Settings['type']) => type === 'integer' || type === 'number'
 
 /**
@@ -40,15 +55,14 @@ export class Field<
   Optional extends boolean = false,
   Defaulted extends boolean = false,
   A extends Access = 'private',
-  /** Whether `.min()` and `.max()` fit this type. */
-  Limits extends boolean = false,
+  K extends Kind = 'plain',
 > {
   declare readonly '~types': {
     value: T
     optional: Optional
     defaulted: Defaulted
     access: A
-    limits: Limits
+    kind: K
   }
   readonly column: Column
   /** Checks a value, and `null` too when the field is nullable. */
@@ -72,7 +86,7 @@ export class Field<
 
   #check(value: unknown) {
     try {
-      Schema.decodeUnknownSync(this.schema)(value)
+      return Schema.decodeUnknownSync(this.schema)(value)
     } catch (cause) {
       const { type } = this.settings
       throw new TypeError(`This ${type} field does not allow its default: ${String(cause)}`, { cause })
@@ -83,35 +97,34 @@ export class Field<
     return new Field(this.column, filled, { ...this.settings, ...settings }) as F
   }
 
-  readonly(): Field<T, Optional, Defaulted, 'readonly', Limits> {
+  readonly(): Field<T, Optional, Defaulted, 'readonly', K> {
     return this.#with({ access: 'readonly' })
   }
-  editable(): Field<T, Optional, Defaulted, 'editable', Limits> {
+  editable(): Field<T, Optional, Defaulted, 'editable', K> {
     return this.#with({ access: 'editable' })
   }
   /** May be left out. An empty field is then missing from the record, unless it is also nullable. */
-  optional(): Field<T, true, Defaulted, A, Limits> {
+  optional(): Field<T, true, Defaulted, A, K> {
     return this.#with({ optional: true })
   }
   /** May be `null`, which clears it. An empty field always reads as `null`. */
-  nullable(): Field<T | null, Optional, Defaulted, A, Limits> {
+  nullable(): Field<T | null, Optional, Defaulted, A, K> {
     return this.#with({ nullable: true })
   }
   /** Used when a create leaves the field out. */
-  default(value: T): Field<T, Optional, true, A, Limits> {
-    this.#check(value)
+  default(value: T): Field<T, Optional, true, A, K> {
     // A `Date` can be changed later, so the field keeps its own copy.
-    return this.#with({ default: structuredClone(value) })
+    return this.#with({ default: structuredClone(this.#check(value)) })
   }
   /** One record per value within a workspace, or per owner in an app without one. Empty fields never clash. */
-  unique(): Field<T, Optional, Defaulted, A, Limits> {
+  unique(): Field<T, Optional, Defaulted, A, K> {
     return this.#with({ unique: true })
   }
   /** Shortest text or lowest number allowed. */
   min(
-    this: Field<T, Optional, Defaulted, A, true>,
+    this: Field<T, Optional, Defaulted, A, 'limited'>,
     limit: number,
-  ): Field<T, Optional, Defaulted, A, Limits> {
+  ): Field<T, Optional, Defaulted, A, K> {
     const { type, min = limit } = this.settings
     checkLimit(type, limit)
     const check = isNumeric(type) ? Schema.isGreaterThanOrEqualTo(limit) : Schema.isMinCodePoints(limit)
@@ -119,9 +132,9 @@ export class Field<
   }
   /** Longest text or highest number allowed. */
   max(
-    this: Field<T, Optional, Defaulted, A, true>,
+    this: Field<T, Optional, Defaulted, A, 'limited'>,
     limit: number,
-  ): Field<T, Optional, Defaulted, A, Limits> {
+  ): Field<T, Optional, Defaulted, A, K> {
     const { type, max = limit } = this.settings
     checkLimit(type, limit)
     const check = isNumeric(type) ? Schema.isLessThanOrEqualTo(limit) : Schema.isMaxCodePoints(limit)
@@ -150,7 +163,7 @@ const plain = (type: Settings['type']): Settings => ({
   default: undefined,
 })
 
-type Limited<T> = Field<T, false, false, 'private', true>
+type Limited<T> = Field<T, false, false, 'private', 'limited'>
 
 const isDay = (value: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -159,14 +172,25 @@ const isDay = (value: string) => {
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)
 }
 
-/** `URL` alone also accepts `javascript:` links, and drops spaces and line breaks without a word. */
+/**
+ * `URL` alone also accepts `javascript:` links. It drops spaces, line breaks
+ * and invisible characters without a word, and reads `\` and a third slash as
+ * something else, so the address would open another page than it shows.
+ */
 const isWebAddress = (value: string) =>
-  /^https?:\/\/[^\s\p{Cc}\p{Cs}]+$/iu.test(value) && URL.canParse(value)
+  /^https?:\/\/(?!\/)[^\s\\\p{Cc}\p{Cf}\p{Cs}]+$/iu.test(value) && URL.canParse(value)
 
-export const text: Limited<string> = new Field('text', Schema.String, plain('text'))
+/** A broken character, half of a pair, would come back from the database as another one. */
+const wholeText = Schema.String.check(
+  Schema.makeFilter((value: string) => value.isWellFormed(), {
+    expected: 'text without broken characters',
+  }),
+)
+
+export const text: Limited<string> = new Field('text', wholeText, plain('text'))
 export const email: Limited<string> = new Field(
   'text',
-  Schema.String.check(
+  wholeText.check(
     Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
       expected: 'an email address such as sam@example.com',
     }),
@@ -181,10 +205,24 @@ export const url: Limited<string> = new Field(
   ),
   plain('url'),
 )
+/** The database has no minus zero, so a record must not hold one either. */
+const withoutMinusZero = (schema: Schema.Codec<number>) =>
+  schema.pipe(
+    Schema.decode(SchemaTransformation.transform({ decode: (value) => value + 0, encode: (value) => value })),
+  )
+
 /** A whole number that JavaScript holds exactly, so up to about 9 quadrillion. */
-export const integer: Limited<number> = new Field('integer', Schema.Int, plain('integer'))
+export const integer: Limited<number> = new Field(
+  'integer',
+  withoutMinusZero(Schema.Int),
+  plain('integer'),
+)
 /** Any finite number. */
-export const number: Limited<number> = new Field('real', Schema.Finite, plain('number'))
+export const number: Limited<number> = new Field(
+  'real',
+  withoutMinusZero(Schema.Finite),
+  plain('number'),
+)
 export const boolean: Field<boolean> = new Field('boolean', Schema.Boolean, plain('boolean'))
 /** A calendar day with no time or time zone, as text such as `'2026-12-23'`. */
 export const date: Field<string> = new Field(
@@ -208,7 +246,21 @@ export const oneOf = <const Choices extends readonly [string, ...Array<string>]>
 export const startOf = ({ settings }: AnyField): unknown =>
   settings.default === undefined && settings.optional && settings.nullable ? null : settings.default
 
-export type AnyField = Field<any, boolean, boolean, Access, boolean>
+/**
+ * Points to one record of another model in the same workspace. The field is
+ * stored and read as an ID: `company: belongsTo(Company)` gives `companyId`.
+ * The database refuses an ID that is not there, and refuses to delete a record
+ * that others still point to.
+ */
+export const belongsTo = <M extends { readonly isId: (value: any) => boolean; readonly definition: Target }>({
+  definition,
+}: M): Field<Id<M>, false, false, 'private', 'link'> => {
+  const { name, prefix, table } = definition
+  const id = Schema.String.check(Schema.isPattern(new RegExp(`^${prefix}_.`)))
+  return new Field('text', id as never, { ...plain('id'), target: { name, prefix, table } })
+}
+
+export type AnyField = Field<any, boolean, boolean, Access, Kind>
 export type Fields = Readonly<Record<string, AnyField>>
 
 type Of<F extends AnyField> = F['~types']
@@ -254,10 +306,40 @@ export type Selected<F extends Fields, K> = Flat<
   }
 >
 
+/** The ID of one model's records, such as `contact_1f0c`. Another model's ID does not fit. */
+export type IdOf<Name extends string> = `${Uncapitalize<Name>}_${string}`
+
+/** The ID type of a model, as in `Id<typeof Contact>`. */
+export type Id<M extends { readonly isId: (value: any) => boolean }> = M['isId'] extends (
+  value: any,
+) => value is infer I
+  ? I
+  : never
+
+/** The fields as stored and read. A relationship named `company` becomes `companyId`. */
+export type Stored<Declared extends Fields> = {
+  readonly [K in keyof Declared as Of<Declared[K]>['kind'] extends 'link'
+    ? `${K & string}Id`
+    : K]: Declared[K]
+}
+
+export const stored = <const Declared extends Fields>(
+  model: string,
+  declared: Declared,
+): Stored<Declared> => {
+  const entries = Object.entries(declared).map(
+    ([key, field]) => [field.settings.target ? `${key}Id` : key, field] as const,
+  )
+  const names = entries.map(([key]) => key)
+  const twice = names.find((key, index) => names.indexOf(key) !== index)
+  if (twice) throw new TypeError(`${model} has two fields that are both stored as ${twice}.`)
+  return Object.fromEntries(entries) as Stored<Declared>
+}
+
 /** What a caller may read: system fields, and fields marked readonly or editable. */
-export type PublicRecord<F extends Fields> = Flat<
+export type PublicRecord<F extends Fields, Name extends string = string> = Flat<
   {
-    readonly id: string
+    readonly id: IdOf<Name>
     readonly revision: number
     readonly createdAt: Date
     readonly updatedAt: Date

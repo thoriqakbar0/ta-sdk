@@ -71,6 +71,9 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   from `@ta-sdk/core`.
 - **Scope.** Records belong to the caller's workspace, or to the caller when
   there is none. Unique values are unique within that scope.
+- **IDs.** Each model has its own ID type, `Id<typeof Contact>`, written
+  `contact_…`. A deal's ID passed to `Contact.find` is a type error. Check text
+  from outside, such as a URL, with `Contact.isId(text)`.
 - **Fields.** Private by default. `.readonly()` lets callers read a field.
   `.editable()` lets them set it too.
 
@@ -84,6 +87,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   | `date` | a calendar day as text, such as `'2026-12-23'` |
   | `datetime` | one moment, as a `Date` |
   | `oneOf('lead', 'customer')` | one of these texts |
+  | `belongsTo(Company)` | the ID of a company |
 
   `.min()` and `.max()` count characters in `text`, `email` and `url`. An emoji
   counts as one, except joined ones such as flags and families. In `integer` and
@@ -101,6 +105,11 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
   `.default(value)` fills in a field that a create leaves out. Any number of
   records may leave a unique field empty.
+- **Relationships.** `company: belongsTo(Company)` stores and reads a
+  `companyId`, which callers pass as `{ companyId: company.id }`. It has the same
+  modifiers as other fields. An ID that is not in the caller's scope fails with
+  `MissingReference`. Deleting a record that others point to fails with
+  `StillReferenced`. The database enforces both.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
@@ -135,7 +144,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 ## Not built yet
 
 Custom action results, soft deletion and restore, clearing an `.optional()` field
-that is not `.nullable()`, erasure, filters, pagination, relationships, migrations,
-PostgreSQL, live reads, scheduled commands and Domain projections, policies and
-views. `list` returns at most 1000 records. `createTables` fills an empty database
-for tests and local use.
+that is not `.nullable()`, erasure, filters, pagination, loading related records,
+cascading deletes, links from a model to itself, migrations, PostgreSQL, live
+reads, scheduled commands and Domain projections, policies and views. `list`
+returns at most 1000 records. `createTables` fills an empty database for tests
+and local use.

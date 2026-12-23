@@ -13,6 +13,31 @@ disclose(NotUnique, {
   next: 'Use a different value, or work with the record that has it.',
 })
 
+/**
+ * A relationship points to a record that is not in the caller's workspace.
+ * Nothing was written. `field` is left out when it is private.
+ */
+export class MissingReference extends Schema.TaggedError<MissingReference>()('MissingReference', {
+  model: Schema.String,
+  field: Schema.optionalKey(Schema.String),
+}) {}
+disclose(MissingReference, {
+  message: 'The input points to a record that does not exist, or that you may not see.',
+  detail: ({ field }) => field,
+  next: 'Find the record to point to, then use its id.',
+})
+
+/** Other records still point to this one, so it was not deleted. `by` names their models. */
+export class StillReferenced extends Schema.TaggedError<StillReferenced>()('StillReferenced', {
+  model: Schema.String,
+  by: Schema.Array(Schema.String),
+}) {}
+disclose(StillReferenced, {
+  message: 'Other records still point to this one, so it was not deleted.',
+  detail: ({ by }) => by.join(', '),
+  next: 'Delete those records or point them elsewhere, then try again.',
+})
+
 /** The record changed since the caller read it. Nothing was written. Read it again to retry. */
 export class Conflict extends Schema.TaggedError<Conflict>()('Conflict', {
   model: Schema.String,

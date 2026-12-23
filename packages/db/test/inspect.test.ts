@@ -66,10 +66,10 @@ update needs the grant UpdateContact
 
 delete needs the grant DeleteContact
   takes    the record you read
-  fails    AccessDenied, InvalidInput, NotFound, Conflict
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, StillReferenced
 
 find needs the grant FindContact
-  takes    id (text)
+  takes    id (Contact ID)
   fails    AccessDenied, NotFound
 
 list needs the grant ListContact
@@ -134,6 +134,8 @@ it('says what each field type allows, the same in text and data', () => {
     move: { input: { to: date, seats: integer.min(1).nullable() }, set: (_, { to }) => ({ day: to }) },
   })
   const inspection = inspect(Event)
+  // The result is a copy, so changing it changes nothing in the app.
+  ;(inspect(Event).fields['kind']?.choices as Array<string>).push('other')
   const [fields, create] = String(inspection).split('\n\n')
   expect(`\n${fields}\n`).toBe(`
 Event

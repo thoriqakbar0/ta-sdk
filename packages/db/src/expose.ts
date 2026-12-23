@@ -35,10 +35,10 @@ const describeInputs = (
   startOf: (key: string) => unknown = () => undefined,
 ): Json => {
   const properties = { ...(json['properties'] as Record<string, object> | undefined) }
-  for (const [key, { type, required }] of Object.entries(inputs)) {
+  for (const [key, { type, of, required }] of Object.entries(inputs)) {
     const start = required ? undefined : startOf(key)
     const words = [
-      formats[type],
+      of ? `The id of a ${of} record.` : formats[type],
       start === undefined ? undefined : `Starts as ${JSON.stringify(start)} when left out.`,
     ].filter((part) => part !== undefined)
     if (words.length > 0) properties[key] = { ...properties[key], description: words.join(' ') }

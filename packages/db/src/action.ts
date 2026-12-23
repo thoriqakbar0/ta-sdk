@@ -2,7 +2,14 @@ import type * as Domain from '@alchemy.run/domain'
 import type { CurrentActor } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
-import { Conflict, InvalidChange, InvalidInput, NotUnique } from './errors.ts'
+import {
+  Conflict,
+  InvalidChange,
+  InvalidInput,
+  MissingReference,
+  NotUnique,
+  StillReferenced,
+} from './errors.ts'
 import type { AnyField, EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
 
 export type ErrorClass = Domain.Command.Any['rejects'][number]
@@ -13,7 +20,10 @@ export type ActionError = ErrorClass | { readonly schema: ErrorClass }
 /** What an action asks of its caller: fields of the model, new fields, or an Effect Schema. */
 type InputShape = ReadonlyArray<PropertyKey> | Readonly<Record<string, AnyField>> | Schema.Top
 
-type Handler<F extends Fields, Input, Result> = (record: PublicRecord<F>, input: Input) => Result
+type Handler<F extends Fields, Input, Result, Name extends string = string> = (
+  record: PublicRecord<F, Name>,
+  input: Input,
+) => Result
 
 /**
  * A named change to one record. It has either `set` or `run`.
@@ -61,15 +71,16 @@ type Received<F extends Fields, I> = I extends Schema.Top ? I['Type'] : Sent<F, 
  * on the literal types. `CheckedActions` checks them. Naming `Patch` beside
  * `object` allows nothing more, but keeps `'lead'` from widening to `string`.
  */
-export type ActionHandlers<F extends Fields, Inputs> = {
+export type ActionHandlers<Name extends string, F extends Fields, Inputs> = {
   readonly [K in keyof Inputs]: {
     readonly input?: Inputs[K]
     readonly errors?: ReadonlyArray<ActionError>
-    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object | Patch<F>>
+    readonly set?: object | Handler<F, Received<F, Inputs[K]>, object | Patch<F>, Name>
     readonly run?: Handler<
       F,
       Received<F, Inputs[K]>,
-      object | Effect.Effect<Patch<F>, any, any> | Generator<any, Patch<F>, any>
+      object | Effect.Effect<Patch<F>, any, any> | Generator<any, Patch<F>, any>,
+      Name
     >
   }
 }
@@ -181,7 +192,9 @@ export const ownErrors = [
   Conflict.name,
   InvalidChange.name,
   InvalidInput.name,
+  MissingReference.name,
   NotUnique.name,
+  StillReferenced.name,
 ]
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
