@@ -165,17 +165,17 @@ export interface PreparedAction extends ActionReference {
 }
 
 /** An empty struct would accept any object, so this refuses every key. */
-const nothing: Schema.Codec<object> = Schema.Record(Schema.String, Schema.Never)
+export const nothing: Schema.Codec<object> = Schema.Record(Schema.String, Schema.Never)
 
-/** Refuses anything an input does not name. */
-export const strict = { onExcessProperty: 'error' } as const
+/** Refuses anything an input does not name, and reports every mistake at once. */
+export const strict = { onExcessProperty: 'error', errors: 'all' } as const
 
 /** The code callers match on. An error's identifier can differ from it. */
 export const tagOf = (error: ErrorClass): string =>
   (error as unknown as { fields: { _tag: { schema: { literal: string } } } }).fields._tag.schema.literal
 
 /** The SDK's own failures. An action may not reuse their tags for something else. */
-const ownErrors = [
+export const ownErrors = [
   'AccessDenied',
   'NotFound',
   Conflict.name,

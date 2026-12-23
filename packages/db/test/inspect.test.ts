@@ -1,4 +1,4 @@
-import { AccessEvidence, error } from '@ta-sdk/core'
+import { AccessEvidence, error, RequestHeaders } from '@ta-sdk/core'
 import {
   boolean,
   createTables,
@@ -11,7 +11,6 @@ import {
   models,
   number,
   oneOf,
-  RequestHeaders,
   text,
   url,
 } from '@ta-sdk/db'

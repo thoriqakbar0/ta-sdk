@@ -166,7 +166,11 @@ const isWebAddress = (value: string) =>
 export const text: Limited<string> = new Field('text', Schema.String, plain('text'))
 export const email: Limited<string> = new Field(
   'text',
-  Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)),
+  Schema.String.check(
+    Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+      expected: 'an email address such as sam@example.com',
+    }),
+  ),
   plain('email'),
 )
 /** A full `http` or `https` address, kept as the text the caller sent. */

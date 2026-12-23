@@ -1,21 +1,56 @@
+import { disclose } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
+import * as SchemaIssue from 'effect/SchemaIssue'
 
 /** Another record in the same scope already holds a unique value. `fields` leaves out private ones. */
 export class NotUnique extends Schema.TaggedError<NotUnique>()('NotUnique', {
   model: Schema.String,
   fields: Schema.Array(Schema.String),
 }) {}
+disclose(NotUnique, {
+  message: 'Another record already has a value that must be unique.',
+  detail: ({ fields }) => fields.join(', '),
+  next: 'Use a different value, or work with the record that has it.',
+})
 
 /** The record changed since the caller read it. Nothing was written. Read it again to retry. */
 export class Conflict extends Schema.TaggedError<Conflict>()('Conflict', {
   model: Schema.String,
 }) {}
+disclose(Conflict, {
+  message: 'The record changed since you read it.',
+  next: 'Find it again, then retry with its new revision.',
+})
 
 /** The caller's input does not match the model. `issue` names the field and the rule. */
 export class InvalidInput extends Schema.TaggedError<InvalidInput>()('InvalidInput', {
   model: Schema.String,
   issue: Schema.String,
 }) {}
+disclose(InvalidInput, {
+  message: 'The input does not fit this operation.',
+  detail: ({ issue }) => issue,
+  next: 'Fix what `detail` names, then call again.',
+})
+
+const issuesOf = SchemaIssue.makeFormatterStandardSchemaV1({
+  leafHook: (issue) => {
+    const unknown =
+      issue._tag === 'UnexpectedKey' || (issue._tag === 'InvalidType' && issue.ast._tag === 'Never')
+    return unknown ? 'Not accepted here' : SchemaIssue.defaultLeafHook(issue)
+  },
+})
+
+/** Names every field that is wrong and the rule it broke, one per line. */
+export const invalidInput = (model: string, { issue }: Schema.SchemaError) =>
+  new InvalidInput({
+    model,
+    issue: issuesOf(issue)
+      .issues.map(({ path = [], message }) =>
+        path.length === 0 ? message : `${path.map(String).join('.')}: ${message}`,
+      )
+      .join('\n'),
+  })
 
 /**
  * An action's own function gave values the model does not allow, and nothing was
@@ -25,3 +60,7 @@ export class InvalidChange extends Schema.TaggedError<InvalidChange>()('InvalidC
   model: Schema.String,
   action: Schema.String,
 }) {}
+disclose(InvalidChange, {
+  message: "This app's own rule gave a value it does not allow, so nothing changed.",
+  next: 'Try different input. If that fails too, tell whoever runs this app.',
+})

@@ -1,0 +1,211 @@
+import type { ExposedOperation } from '@ta-sdk/core'
+import * as Effect from 'effect/Effect'
+import * as Schema from 'effect/Schema'
+import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
+import { maxList } from './definition.ts'
+import { InvalidInput, invalidInput } from './errors.ts'
+import { inspect, inspectFailure, type InspectedField, type InspectedInput, jsonForm } from './inspect.ts'
+import { type AnyModel, type Operations, runAction } from './model.ts'
+
+/** The operations of one model that can be exposed: the built-in ones and its actions. */
+export type OperationName<M> =
+  | 'create'
+  | 'update'
+  | 'delete'
+  | 'find'
+  | 'list'
+  | {
+      [K in keyof M]: M[K] extends ActionReference ? K : never
+    }[keyof M]
+
+/** What JSON Schema alone does not say about a value. */
+const formats: Partial<Record<InspectedInput['type'], string>> = {
+  email: 'An email address.',
+  url: 'A full http or https address.',
+  date: 'A calendar day, as YYYY-MM-DD.',
+  datetime: 'A moment in time, as ISO 8601 text.',
+}
+
+type Json = ExposedOperation['input']
+
+/** Adds what each named field means to the JSON Schema that holds it. */
+const describeInputs = (
+  json: Json,
+  inputs: Readonly<Record<string, InspectedInput>>,
+  startOf: (key: string) => unknown = () => undefined,
+): Json => {
+  const properties = { ...(json['properties'] as Record<string, object> | undefined) }
+  for (const [key, { type, required }] of Object.entries(inputs)) {
+    const start = required ? undefined : startOf(key)
+    const words = [
+      formats[type],
+      start === undefined ? undefined : `Starts as ${JSON.stringify(start)} when left out.`,
+    ].filter((part) => part !== undefined)
+    if (words.length > 0) properties[key] = { ...properties[key], description: words.join(' ') }
+  }
+  return { ...json, properties }
+}
+
+const version = {
+  id: Schema.String.annotate({ description: 'The id of the record.' }),
+  revision: Schema.Int.annotate({
+    description: 'The revision you last read. The call is refused if the record changed since.',
+  }),
+}
+
+/** Says what an action sets, without naming a field callers cannot read. */
+const changesText = (
+  changes: ActionChanges,
+  fields: Readonly<Record<string, InspectedField>>,
+): string => {
+  if ('fromInput' in changes) return `Sets ${changes.fromInput.join(', ')} to what you give.`
+  if ('decidedBy' in changes) {
+    return "The app's own rule decides what changes, so read the record it returns."
+  }
+  const all = Object.entries(changes.to)
+  const shown = all.filter(([key]) => fields[key]?.access !== 'private')
+  const sets = shown.map(([key, value]) => `${key} to ${JSON.stringify(value)}`).join(', ')
+  if (shown.length === all.length) return `Sets ${sets}.`
+  return sets ? `Sets ${sets}, and changes data you cannot see.` : 'Changes data you cannot see.'
+}
+
+/** One operation before it is named: what it takes, and how the model runs that. */
+interface Prepared {
+  readonly kind: ExposedOperation['kind']
+  readonly description: string
+  readonly schema: Schema.Top
+  readonly describe?: (json: Json) => Json
+  readonly run: (input: any) => Effect.Effect<any, unknown, Operations>
+}
+
+/**
+ * Offers the named operations of a model to outside callers, such as an MCP
+ * server from `@ta-sdk/interop/mcp`. Nothing else of the model is offered. It
+ * gives no permission: every call still needs the operation's grant.
+ *
+ * Each operation is named after its grant, such as `ArchiveContact`, and is
+ * described from the same definition the app runs.
+ *
+ * @experimental
+ */
+export const expose = <const M extends AnyModel>(
+  model: M,
+  names: ReadonlyArray<OperationName<M>>,
+): ReadonlyArray<ExposedOperation<Operations>> => {
+  const { definition } = model
+  const { name, actions } = definition
+  const { fields, operations } = inspect(model)
+  const members = model as any
+
+  const startOf = (key: string) => fields[key]?.default
+  const editable = Object.values(fields).some(({ access }) => access === 'editable')
+  const readable = Object.keys(fields).filter((key) => fields[key]?.access !== 'private')
+  const record = ['id', 'revision', 'createdAt', 'updatedAt', ...readable].join(', ')
+  /** Describes the fields inside one property, such as `changes`. */
+  const within =
+    (property: string, inputs: Readonly<Record<string, InspectedInput>> = {}) =>
+    (json: Json): Json => {
+      const properties = json['properties'] as Record<string, Json>
+      return {
+        ...json,
+        properties: { ...properties, [property]: describeInputs(properties[property]!, inputs) },
+      }
+    }
+
+  const prepared: Record<string, Prepared> = {
+    create: {
+      kind: 'create',
+      description: `Creates a ${name} record. Returns it: ${record}.`,
+      schema: editable ? definition.input : nothing,
+      describe: (json) => describeInputs(json, operations['create']?.input ?? {}, startOf),
+      run: (input) => members.create(input),
+    },
+    update: {
+      kind: 'change',
+      description:
+        `Changes the fields you give on one ${name} record and leaves the rest. ` +
+        `Returns the record: ${record}.`,
+      schema: Schema.Struct({ ...version, changes: editable ? definition.changes : nothing }),
+      describe: within('changes', operations['update']?.input),
+      run: ({ id, revision, changes }) => members.update(id, changes, { revision }),
+    },
+    delete: {
+      kind: 'delete',
+      description: `Deletes one ${name} record for good. Returns its id as \`deleted\`.`,
+      schema: Schema.Struct(version),
+      run: ({ id, revision }) => Effect.as(members.delete(id, { revision }), { deleted: id }),
+    },
+    find: {
+      kind: 'read',
+      description: `Finds one ${name} record by its id. Returns it: ${record}.`,
+      schema: Schema.Struct({ id: version.id }),
+      run: ({ id }) => members.find(id),
+    },
+    list: {
+      kind: 'read',
+      description:
+        `Lists the ${name} records you may see, oldest first and at most ${maxList}. ` +
+        `Returns them as \`records\`, each with ${record}.`,
+      schema: nothing,
+      run: () => Effect.map(members.list(), (records) => ({ records })),
+    },
+  }
+  for (const action of actions) {
+    const { key, input, changes } = action
+    const run = runAction(action)
+    const inspected = operations[key]
+    const inputs = inspected?.input
+    const takesNothing = input === nothing
+    const optional = inputs && Object.values(inputs).every(({ required }) => !required)
+    const given = optional ? Schema.optionalKey(input) : input
+    prepared[key] = {
+      kind: 'change',
+      description: [
+        `Runs \`${key}\` on one ${name} record.`,
+        changesText(inspected?.changes ?? changes, fields),
+        `Returns the record: ${record}.`,
+      ].join(' '),
+      schema: Schema.Struct({
+        ...version,
+        ...(takesNothing ? {} : { input: given }),
+      }),
+      ...(takesNothing ? {} : { describe: within('input', inputs) }),
+      run: ({ id, revision, input: sent }) => run({ id, revision }, sent),
+    }
+  }
+
+  return names.map((key, index) => {
+    const at = `${name}.${String(key)}`
+    const operation = Object.hasOwn(prepared, key) ? prepared[key as string] : undefined
+    const inspected = operations[key as string]
+    if (!operation || !inspected) {
+      const known = Object.keys(prepared).join(', ')
+      throw new TypeError(`${at} cannot be exposed, because ${name} has no such operation. It has ${known}.`)
+    }
+    if (names.indexOf(key) !== index) throw new TypeError(`${at} is exposed twice.`)
+    const { kind, description, schema, describe = (json) => json, run } = operation
+    // Any caller can send bad JSON, also to a read that no typed code can call wrongly.
+    const failures = new Map(
+      [...inspected.failures, inspectFailure(InvalidInput)].flatMap(({ code, message }) =>
+        message === undefined ? [] : [[code, { code, message }]],
+      ),
+    )
+    // Callers send JSON, so a date arrives as text. The model then checks what this gives.
+    const decode = Schema.decodeUnknownEffect(
+      Schema.toCodecJson(Schema.toEncoded(schema)) as Schema.Codec<unknown>,
+      strict,
+    )
+    return {
+      name: inspected.grant,
+      description,
+      kind,
+      input: describe(jsonForm(schema) as Json),
+      failures: [...failures.values()],
+      run: (input) =>
+        decode(input).pipe(
+          Effect.mapError((error) => invalidInput(name, error)),
+          Effect.flatMap(run),
+        ),
+    }
+  })
+}
