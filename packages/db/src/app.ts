@@ -1,19 +1,12 @@
 import * as Domain from '@alchemy.run/domain'
-import { type AccessEvidence, AccessLive } from '@ta-sdk/core'
+import { type AccessEvidence, AccessLive, RequestHeaders } from '@ta-sdk/core'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
-import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { Database } from './database.ts'
 import { databaseHost, hostTables } from './host.ts'
 import { type AnyModel, Operations } from './model.ts'
-
-/** The headers `AccessEvidence` checks for the current request. Empty means no caller. */
-export const RequestHeaders = Context.Reference<Readonly<Record<string, string>>>(
-  '@ta-sdk/db/RequestHeaders',
-  { defaultValue: () => ({}) },
-)
 
 /**
  * Runs the given models on the database and access evidence the app provides.

@@ -181,6 +181,11 @@ const isDay = (value: string) => {
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)
 }
 
+/** Full ISO text with a zone. `Date` alone also takes `May 6`, and moves 30 February to March. */
+export const isMoment = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(value) &&
+  isDay(value.slice(0, 10))
+
 /**
  * `URL` alone also accepts `javascript:` links. It drops spaces, line breaks
  * and invisible characters without a word, and reads `\` and a third slash as
@@ -199,7 +204,11 @@ const wholeText = Schema.String.check(
 export const text: Limited<string> = new Field('text', wholeText, plain('text'))
 export const email: Limited<string> = new Field(
   'text',
-  wholeText.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)),
+  wholeText.check(
+    Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+      expected: 'an email address such as sam@example.com',
+    }),
+  ),
   plain('email'),
 )
 /** A full `http` or `https` address, kept as the text the caller sent. */
@@ -251,6 +260,9 @@ export const oneOf = <const Choices extends readonly [string, ...Array<string>]>
 export const startOf = ({ settings }: AnyField): unknown =>
   settings.default === undefined && settings.optional && settings.nullable ? null : settings.default
 
+/** What every ID of the model with this prefix looks like. */
+export const isIdOf = (prefix: string) => new RegExp(`^${prefix}_.`)
+
 /**
  * Points to one record of another model in the same workspace. The field is
  * stored and read as an ID: `company: belongsTo(Company)` gives `companyId`.
@@ -261,7 +273,7 @@ export const belongsTo = <M extends { readonly isId: (value: any) => boolean; re
   definition,
 }: M): Field<Id<M>, false, false, 'private', 'link'> => {
   const { name, prefix, table } = definition
-  const id = Schema.String.check(Schema.isPattern(new RegExp(`^${prefix}_.`)))
+  const id = Schema.String.check(Schema.isPattern(isIdOf(prefix)))
   return new Field('text', id as never, { ...plain('id'), target: { name, prefix, table } })
 }
 

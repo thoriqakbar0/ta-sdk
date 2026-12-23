@@ -1,4 +1,4 @@
-import { AccessEvidence } from '@ta-sdk/core'
+import { AccessEvidence, RequestHeaders } from '@ta-sdk/core'
 import {
   boolean,
   createTables,
@@ -7,7 +7,6 @@ import {
   type Id,
   model,
   models,
-  RequestHeaders,
   text,
 } from '@ta-sdk/db'
 import { describe, expect, expectTypeOf, it } from '@effect/vitest'

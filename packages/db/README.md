@@ -56,10 +56,19 @@ restore needs the grant RestoreContact
 It covers every field and operation. Without `String` you get the same facts as
 plain data. It names private fields, so keep it on the server.
 
+`expose` offers operations to AI agents, and only the ones you name:
+
+```ts
+const Tools = mcp('Crm', [expose(Contact, ['find', 'archive'])]) // mcp is from @ta-sdk/interop/mcp
+```
+
+See [@ta-sdk/interop](../interop/README.md).
+
 For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 - **Access.** Each call needs a grant: `CreateContact`, `UpdateContact`,
-  `DeleteContact`, `FindContact` or `ListContact`. Pass the request's headers with `RequestHeaders`.
+  `DeleteContact`, `FindContact` or `ListContact`, which covers `first`, `count` and `exists` too. Pass the request's headers with `RequestHeaders`
+  from `@ta-sdk/core`.
 - **Scope.** Records belong to the caller's workspace, or to the caller when
   there is none. Unique values are unique within that scope.
 - **Reading many.** `where` narrows, `orderBy` sorts, and nothing runs until you
@@ -125,7 +134,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `companyId`, which callers pass as `{ companyId: company.id }`. It has the same
   modifiers as other fields. An ID that is not in the caller's scope fails with
   `MissingReference`. Deleting a record that others point to fails with
-  `StillReferenced`. The database enforces both.
+  `StillReferenced`. The database enforces both. An action's own `input` keeps the
+  names you give it, so `input: { company: belongsTo(Company) }` takes `company`.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
@@ -149,7 +159,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   before your code runs, and before the grant, so bad input gives `InvalidInput`
   to any caller.
 - **Bad values.** `InvalidInput` means the caller sent something the model does
-  not allow, and says which field. `InvalidChange` means an action's function
+  not allow. Its `issue` names every wrong field and the rule it broke. `InvalidChange` means an action's function
   gave such a value. It names the action, not the value, which may be private.
 - **Deletion.** `delete` removes the record for good and frees its unique
   values. Its past values stay in the event log and in stored receipts, so this

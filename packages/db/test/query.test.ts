@@ -1,4 +1,4 @@
-import { AccessEvidence } from '@ta-sdk/core'
+import { AccessEvidence, type NotFound } from '@ta-sdk/core'
 import {
   belongsTo,
   boolean,
@@ -6,6 +6,7 @@ import {
   Database,
   date,
   datetime,
+  expose,
   inspect,
   integer,
   model,
@@ -213,6 +214,34 @@ for (const [name, database] of databases) {
             const one = yield* Deal.where({ title: { oneOf: [`${title}!`] } }).list()
             expect(one.map((deal) => deal.title)).toEqual([`${title}!`])
           }
+        }).pipe(as('ana'), Effect.provide(app), Effect.provide(migrated)),
+      slow,
+    )
+
+    it.live(
+      'gives agents the same filters, as JSON',
+      () =>
+        Effect.gen(function* () {
+          const seen = new Date('2026-01-01T10:00:00.000Z')
+          const a = yield* Deal.create({ title: 'aa', seats: 1, seen })
+          const b = yield* Deal.create({ title: 'bb', seats: 2 })
+          const tools = expose(Deal, ['list', 'first', 'count', 'exists'])
+          expect(tools.map((tool) => tool.name)).toEqual(['ListDeal', 'FirstDeal', 'CountDeal', 'ExistsDeal'])
+          expect(JSON.stringify(tools)).not.toContain('secret')
+          const [all, first, count, exists] = tools.map(({ run }) => run) as Array<(typeof tools)[number]['run']>
+          expect(yield* all!({})).toEqual({ records: [a, b] })
+          expect(yield* all!({ where: { seats: { min: 2 } } })).toEqual({ records: [b] })
+          expect(yield* all!({ where: { seen: { max: '2026-01-01T10:00:00Z' } } })).toEqual({ records: [a] })
+          expect(yield* first!({ orderBy: { seats: 'desc' } })).toEqual(b)
+          expect(yield* tagOf(first!({ where: { seats: 3 } }) as Effect.Effect<object, NotFound, Operations>)).toBe('NotFound')
+          expect(yield* count!({ where: { seen: null } })).toEqual({ count: 1 })
+          expect(yield* exists!({ where: { title: { oneOf: ['cc'] } } })).toEqual({ exists: false })
+          const bad = [{ secret: 'hidden' }, { seen: 'May 6' }, { seen: { min: '2026-02-30T00:00:00Z' } }, { title: {} }]
+          for (const where of bad) {
+            const failed = yield* Effect.flip(count!({ where }))
+            expect(failed, JSON.stringify(where)).toMatchObject({ _tag: 'InvalidInput' })
+          }
+          expect(yield* Effect.flip(count!({ orderBy: { seats: 'asc' } }))).toMatchObject({ _tag: 'InvalidInput' })
         }).pipe(as('ana'), Effect.provide(app), Effect.provide(migrated)),
       slow,
     )

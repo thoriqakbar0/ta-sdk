@@ -5,7 +5,7 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
-import { error, publicError } from '@ta-sdk/core'
+import { disclose, error, publicError, publicMessageOf } from '@ta-sdk/core'
 
 const DealNotOpen = error('DealNotOpen', 'This deal is closed.')
 const InsufficientStock = error('InsufficientStock', {
@@ -85,6 +85,28 @@ it.effect('gives the generic view of anything without a declared public message'
   }),
 )
 
+it.effect('says what to do next, and shows a field only when the class says so', () =>
+  Effect.gen(function* () {
+    const Late = error('Late', { message: 'Too late.', next: 'Book again.', fields: { by: Schema.Int } })
+    expect(publicError(yield* Late({ by: 5 }).pipe(Effect.flip))).toEqual({
+      code: 'Late',
+      message: 'Too late.',
+      next: 'Book again.',
+    })
+
+    class Refused extends Schema.TaggedError<Refused>()('Refused', {
+      shown: Schema.String,
+      hidden: Schema.String,
+    }) {}
+    const refused = new Refused({ shown: 'size', hidden: 'secret' })
+    expect(publicError(refused)).toEqual(generic)
+    expect(publicMessageOf(Refused)).toBeUndefined()
+    disclose(Refused, { message: 'Refused.', detail: ({ shown }) => shown })
+    expect(publicError(refused)).toEqual({ code: 'Refused', message: 'Refused.', detail: 'size' })
+    expect(publicMessageOf(Refused)).toBe('Refused.')
+  }),
+)
+
 it.effect('treats values that do not fit the fields as a defect', () =>
   Effect.gen(function* () {
     const exit = yield* InsufficientStock({ available: 1.5, requested: 2 }).pipe(Effect.exit)
@@ -101,6 +123,8 @@ it('refuses a field that would replace the code', () => {
 it('refuses an empty public message', () => {
   expect(() => error('Broken', '')).toThrow('empty message')
   expect(() => error('Broken', { message: ' ' })).toThrow('empty message')
+  expect(() => error('Broken', { message: 'No.', next: '' })).toThrow('next step')
+  expect(() => error('Broken', { next: 'Wait.' })).toThrow('no message')
 })
 
 it('infers the values it takes and the failure it gives', () => {

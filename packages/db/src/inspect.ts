@@ -1,7 +1,7 @@
-import { AccessDenied, NotFound, publicError } from '@ta-sdk/core'
+import { AccessDenied, NotFound, publicMessageOf } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
-import { type ActionChanges, type ErrorClass, strict, tagOf } from './action.ts'
-import { InvalidInput } from './errors.ts'
+import { type ActionChanges, type ErrorClass, ownErrors, strict, tagOf } from './action.ts'
+import { InvalidInput, StillReferenced } from './errors.ts'
 import { type AnyField, type Fields, isNumeric, startOf } from './fields.ts'
 import type { AnyModel } from './model.ts'
 
@@ -34,6 +34,8 @@ export interface InspectedFailure {
   readonly code: string
   /** The message callers may see. Missing when the error declares none. */
   readonly message?: string
+  /** When it can happen, if that depends on more than this model. */
+  readonly onlyIf?: string
 }
 
 export interface InspectedOperation {
@@ -92,7 +94,7 @@ const inspectField = (field: AnyField): InspectedField => {
 const inputs = (fields: Fields, required: (field: AnyField) => boolean) =>
   mapFields(fields, (field): InspectedInput => ({ ...rulesOf(field), required: required(field) }))
 
-const jsonForm = (takes: Schema.Top) => {
+export const jsonForm = (takes: Schema.Top) => {
   const { schema, definitions } = Schema.toJsonSchemaDocument(takes, strict)
   return Object.keys(definitions).length === 0 ? schema : { ...schema, $defs: definitions }
 }
@@ -102,10 +104,10 @@ const actionInput = (takes: Fields | Schema.Top) =>
     ? { inputAsJson: jsonForm(takes) }
     : { input: inputs(takes, ({ settings }) => !settings.optional) }
 
-const inspectFailure = (error: ErrorClass): InspectedFailure => {
-  // `publicError` goes by class, so an empty instance is enough.
-  const { code, message } = publicError(Object.create(error.prototype))
-  return { code: tagOf(error), ...(code === undefined ? {} : { message }) }
+export const inspectFailure = (error: ErrorClass): InspectedFailure => {
+  const message = publicMessageOf(error)
+  const onlyIf = error === StillReferenced ? { onlyIf: 'another model points here' } : {}
+  return { code: tagOf(error), ...(message === undefined ? {} : { message }), ...onlyIf }
 }
 
 const limitsText = ({ type, min, max }: FieldRules) => {
@@ -165,8 +167,15 @@ const changesText = (changes: ActionChanges) => {
     .join(', ')
 }
 
-const failureText = ({ code, message }: InspectedFailure) =>
-  message === undefined ? code : `${code} ${JSON.stringify(message)}`
+/** The SDK's own messages are the same everywhere, so only the app's are printed. */
+const failureText = ({ code, message, onlyIf }: InspectedFailure) =>
+  [
+    code,
+    message === undefined || ownErrors.includes(code) ? '' : JSON.stringify(message),
+    onlyIf === undefined ? '' : `(only if ${onlyIf})`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 const operationText = (name: string, operation: InspectedOperation) =>
   [

@@ -118,7 +118,8 @@ export const prepareQuery = (
 
   const matches = (key: string, given: any): ReadonlyArray<SQL | undefined> => {
     const column = table[key]
-    if (given === null || typeof given !== 'object' || given instanceof Date) return [equals(column, given)]
+    const isTests = typeof given === 'object' && given !== null && !(given instanceof Date)
+    if (!isTests) return [equals(column, given)]
     return [
       'not' in given ? differs(column, given.not) : undefined,
       'oneOf' in given ? oneOf(column, given.oneOf) : undefined,
@@ -133,7 +134,11 @@ export const prepareQuery = (
     orderBy: optional(Object.fromEntries(Object.keys(conditions).map((key) => [key, direction]))),
     /** Every condition of every `where` must hold. */
     matching: (filters: ReadonlyArray<Readonly<Record<string, unknown>>>) =>
-      and(...filters.flatMap(Object.entries).flatMap(([key, given]) => matches(key, given))),
+      and(
+        ...filters.flatMap((filter) =>
+          Object.entries(filter).flatMap(([key, given]) => matches(key, given)),
+        ),
+      ),
     /** Records that are equal so far come oldest first. */
     order: (orders: ReadonlyArray<readonly [string, 'asc' | 'desc']>) => [
       ...orders.map(([key, way]) => (way === 'asc' ? asc(table[key]) : desc(table[key]))),

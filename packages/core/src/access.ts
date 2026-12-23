@@ -4,6 +4,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as RpcMiddleware from 'effect/rpc/RpcMiddleware'
 import * as Schema from 'effect/Schema'
+import { disclose } from './error.ts'
 
 /**
  * Who is calling, as verified on the server. `scope` is the tenant the call
@@ -30,6 +31,16 @@ export class CurrentActor extends Domain.RequestContext<CurrentActor>()(
 export class AccessDenied extends Schema.TaggedError<AccessDenied>()('AccessDenied', {
   operation: Schema.String,
 }) {}
+disclose(AccessDenied, {
+  message: 'You may not run this operation.',
+  next: 'Do not retry. Ask whoever runs this app to allow it.',
+})
+
+/** The headers `AccessEvidence` checks for the current request. Empty means no caller. */
+export const RequestHeaders = Context.Reference<Readonly<Record<string, string>>>(
+  '@ta-sdk/core/RequestHeaders',
+  { defaultValue: () => ({}) },
+)
 
 /**
  * Supplies the verified actor and the names of the operations it may run in its

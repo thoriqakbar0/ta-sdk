@@ -571,11 +571,11 @@ when work on those capabilities resumes. Interop is independent of both.
     input, and get structured results or errors with meaningful exit codes.
     Test the same operation through MCP. Deny revoked access on both paths
     and reject remote CLI calls that rely on a developer login (SEC-06.3.3).
-  - [ ] Prototype an MCP server without AI or agent packages or model
+  - [x] Prototype an MCP server without AI or agent packages or model
     credentials. Expose one typed operation and verify that revoking
     access blocks the next call before execution (PKG-01.4).
-  - [ ] MCP server generation
-  - [ ] Operation-to-tool mapping
+  - [~] MCP server (`mcp` over stdio; HTTP with per-request headers is not built)
+  - [x] Operation-to-tool mapping (`expose`)
   - [ ] Resources
   - [ ] Authentication
   - [ ] Scoped permissions

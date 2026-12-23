@@ -39,6 +39,12 @@ const receipts = sqliteTable(
 
 export const hostTables = [events, states, receipts]
 
+/**
+ * How often a delete refused for a link runs again when no model here explains it.
+ * After that, a model this app does not list must be pointing to the record.
+ */
+const maxUnexplained = 2
+
 /** Each lost race means another writer committed, so this is reached only by a fault. */
 const maxAttempts = 100
 
@@ -55,7 +61,8 @@ type Mappings = ReadonlyMap<string, RowMapping>
 
 /**
  * Says which link the database refused, since SQLite does not. Gives nothing
- * when another commit has settled it since, so the write can run again.
+ * when another commit has settled it since, so the write can run again. With
+ * `last`, a delete is refused even when no model here points to the record.
  */
 const refusedLink = Effect.fn(function* (
   drizzle: Database['Service']['drizzle'],
@@ -63,6 +70,7 @@ const refusedLink = Effect.fn(function* (
   name: string,
   scope: string,
   event: Record<string, any>,
+  last: boolean,
 ) {
   const exists = (table: RowMapping['table'], column: string, id: string) =>
     Effect.map(
@@ -92,7 +100,7 @@ const refusedLink = Effect.fn(function* (
       if (yield* exists(table, field, event['id'])) by.push(model)
     }
   }
-  return by.length > 0 ? { _tag: 'StillReferenced', model: name, by } : undefined
+  return by.length > 0 || last ? { _tag: 'StillReferenced', model: name, by } : undefined
 })
 
 const storeAggregate = Effect.fn(function* (
@@ -163,7 +171,14 @@ const storeAggregate = Effect.fn(function* (
         if (written.failure.foreignKey) {
           const { scope } = decided.state as { scope: string }
           for (const { event } of decided.events) {
-            const rejection = yield* refusedLink(drizzle, mappings, kit.name, scope, event as never)
+            const rejection = yield* refusedLink(
+              drizzle,
+              mappings,
+              kit.name,
+              scope,
+              event as never,
+              maxAttempts - left >= maxUnexplained,
+            )
             if (rejection) return { _tag: 'Rejected', rejection }
           }
           if (left > 1) return yield* attempt(left - 1)

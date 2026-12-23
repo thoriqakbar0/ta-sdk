@@ -1,5 +1,5 @@
 export type { Action, ActionError, ActionReference } from './action.ts'
-export { createTables, models, RequestHeaders } from './app.ts'
+export { createTables, models } from './app.ts'
 export { Database, type Query, WriteFailed, writeFailed } from './database.ts'
 export { maxList, type Version } from './definition.ts'
 export {
@@ -10,6 +10,7 @@ export {
   NotUnique,
   StillReferenced,
 } from './errors.ts'
+export { expose, type OperationName } from './expose.ts'
 export {
   belongsTo,
   boolean,

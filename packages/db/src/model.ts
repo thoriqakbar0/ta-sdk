@@ -3,18 +3,21 @@ import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Schema from 'effect/Schema'
-import type {
-  ActionArguments,
-  ActionErrors,
-  ActionHandlers,
-  ActionReference,
-  Actions,
-  CheckedActions,
+import {
+  type ActionArguments,
+  type ActionErrors,
+  type ActionHandlers,
+  type ActionReference,
+  type Actions,
+  type CheckedActions,
+  type PreparedAction,
+  strict,
 } from './action.ts'
 import { define, type Definition, systemFields, Version } from './definition.ts'
 import {
   type Conflict,
-  InvalidInput,
+  type InvalidInput,
+  invalidInput,
   type MissingReference,
   type NotUnique,
   type StillReferenced,
@@ -24,6 +27,7 @@ import {
   type CreateInput,
   type Fields,
   type IdOf,
+  isIdOf,
   type PublicRecord,
   type Stored,
   stored,
@@ -151,7 +155,19 @@ const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-
 /** Names JavaScript itself calls on values, so a method there would run by surprise. */
 const calledByJavaScript = ['then', 'toJSON']
 
-const strict = { onExcessProperty: 'error' } as const
+const call = (operation: string, input: unknown) =>
+  Effect.flatMap(Operations, (operations) => operations.call(operation, input))
+
+/** Checks an action's input, runs it on one version of a record, and gives the changed data. */
+export const runAction = ({ model, operation, input }: PreparedAction) => {
+  const decodeInput = Schema.decodeUnknownEffect(input, strict)
+  return (version: Version, given: unknown = {}): Effect.Effect<object, any, Operations> =>
+    decodeInput(given).pipe(
+      Effect.mapError((error) => invalidInput(model, error)),
+      Effect.flatMap((valid) => call(operation, { ...version, input: valid })),
+      Effect.map((receipt) => receipt.reply),
+    )
+}
 
 const build = <Name extends string, F extends Fields, A>(
   name: Name,
@@ -159,10 +175,8 @@ const build = <Name extends string, F extends Fields, A>(
   actions: Actions<F>,
 ): Model<Name, F, A> => {
   const definition = define(name, fields, actions)
-  const call = (operation: string, input: unknown) =>
-    Effect.flatMap(Operations, (operations) => operations.call(operation, input))
   const checked = <T>(result: Effect.Effect<T, Schema.SchemaError>) =>
-    Effect.mapError(result, (error) => new InvalidInput({ model: name, issue: String(error) }))
+    Effect.mapError(result, (error) => invalidInput(name, error))
   const decode = Schema.decodeUnknownEffect(definition.input, strict)
   const decodeChanges = Schema.decodeUnknownEffect(definition.changes, strict)
   /** A record carries more than its version, so the rest is dropped here. */
@@ -177,19 +191,14 @@ const build = <Name extends string, F extends Fields, A>(
   const methods = Object.defineProperties(
     {},
     Object.fromEntries(
-      definition.actions.map(({ key, operation, input }) => {
-        const decodeInput = Schema.decodeUnknownEffect(input, strict)
-        const run = (version: Version, given: unknown = {}) =>
-          checked(decodeInput(given)).pipe(
-            Effect.flatMap((valid) => call(operation, { ...version, input: valid })),
-            Effect.map((receipt) => withMethods(receipt.reply)),
-          )
+      definition.actions.map((action) => {
+        const run = runAction(action)
         return [
-          key,
+          action.key,
           {
             get(this: Version) {
               const { id, revision } = this
-              return (given?: unknown) => run({ id, revision }, given)
+              return (given?: unknown) => Effect.map(run({ id, revision }, given), withMethods)
             },
           },
         ]
@@ -201,7 +210,10 @@ const build = <Name extends string, F extends Fields, A>(
 
   const decodeFilter = Schema.decodeUnknownExit(definition.query.where, strict)
   const decodeOrder = Schema.decodeUnknownExit(definition.query.orderBy, strict)
-  type Chosen = Effect.Effect<{ readonly where: ReadonlyArray<object>; readonly orderBy: ReadonlyArray<unknown> }, any>
+  type Chosen = Effect.Effect<
+    { readonly where: ReadonlyArray<object>; readonly orderBy: ReadonlyArray<unknown> },
+    any
+  >
   const reads = (chosen: Chosen): Reads<Name, F, A, any> => {
     const run = (read: 'all' | 'first' | 'count') =>
       Effect.flatMap(chosen, (query) => call(`List${name}`, { read, ...query }))
@@ -212,13 +224,17 @@ const build = <Name extends string, F extends Fields, A>(
         return key === 'where' ? [copy] : Object.entries(copy)
       })
       return reads(
-        Effect.zipWith(chosen, checked(added), (query, more) => ({ ...query, [key]: [...query[key], ...more] })),
+        Effect.zipWith(chosen, checked(added), (query, more) => ({
+          ...query,
+          [key]: [...query[key], ...more],
+        })),
       )
     }
     return {
       where: (filter) => add(decodeFilter(filter), 'where'),
       orderBy: (order) => add(decodeOrder(order), 'orderBy'),
-      list: () => Effect.map(run('all'), (records: ReadonlyArray<object>) => records.map(withMethods)),
+      list: () =>
+        Effect.map(run('all'), (records: ReadonlyArray<object>) => records.map(withMethods)),
       first: () =>
         Effect.flatMap(run('first'), ([record]: ReadonlyArray<object>) =>
           record ? Effect.succeed(withMethods(record)) : Effect.fail(new NotFound({ model: name })),
@@ -252,7 +268,7 @@ const build = <Name extends string, F extends Fields, A>(
       ),
     find: (id) => Effect.map(call(`Find${name}`, { id }), withMethods),
     isId: (value): value is IdOf<Name> =>
-      typeof value === 'string' && value.startsWith(`${definition.prefix}_`),
+      typeof value === 'string' && isIdOf(definition.prefix).test(value),
     actions: (added) => {
       for (const key of Object.keys(added)) {
         const taken =

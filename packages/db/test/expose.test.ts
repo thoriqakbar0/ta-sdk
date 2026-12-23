@@ -1,0 +1,115 @@
+import { publicError } from '@ta-sdk/core'
+import {
+  belongsTo,
+  datetime,
+  expose,
+  integer,
+  MissingReference,
+  model,
+  NotUnique,
+  number,
+  Operations,
+  StillReferenced,
+  text,
+} from '@ta-sdk/db'
+import { expect, it } from '@effect/vitest'
+import * as Effect from 'effect/Effect'
+import * as Schema from 'effect/Schema'
+
+const Note = model('Note', { body: text.default('empty').editable() }).actions({
+  clear: { set: { body: '' } },
+  edit: { input: { body: text.optional() }, set: (_, { body }) => ({ body }) },
+})
+
+it('refuses to expose what the model does not have', () => {
+  // @ts-expect-error a misspelled operation
+  expect(() => expose(Note, ['clera'])).toThrow('Note.clera cannot be exposed')
+  // @ts-expect-error a field is not an operation
+  expect(() => expose(Note, ['body'])).toThrow('Note.body cannot be exposed')
+  // @ts-expect-error a member of the model that callers cannot run
+  expect(() => expose(Note, ['actions'])).toThrow('Note.actions cannot be exposed')
+  // @ts-expect-error a name every object inherits
+  expect(() => expose(Note, ['toString'])).toThrow('Note.toString cannot be exposed')
+  expect(() => expose(Note, ['clear', 'clear'])).toThrow('Note.clear is exposed twice')
+})
+
+it('describes defaults and input that may be left out', () => {
+  const [create, clear, edit] = expose(Note, ['create', 'clear', 'edit'])
+  expect(create?.input).toMatchObject({
+    properties: { body: { description: 'Starts as "empty" when left out.' } },
+  })
+  expect(clear?.input['required']).toEqual(['id', 'revision'])
+  expect(clear?.input['properties']).not.toHaveProperty('input')
+  expect(edit?.input['required']).toEqual(['id', 'revision'])
+  expect(edit?.input['properties']).toHaveProperty('input')
+})
+
+it('explains links between models, and names no private one', () => {
+  const Page = model('Page', { note: belongsTo(Note).editable() })
+  const [create, remove] = expose(Page, ['create', 'delete'])
+  expect(create?.input).toMatchObject({
+    properties: { noteId: { description: 'The id of a Note record.' } },
+  })
+  expect(create?.failures.map(({ code }) => code)).toContain('MissingReference')
+  expect(remove?.failures.map(({ code }) => code)).toContain('StillReferenced')
+
+  const refusal = { model: 'Page', field: 'noteId' }
+  expect(publicError(new MissingReference(refusal))).toMatchObject({ detail: 'noteId' })
+  // The agent did not send a private field, so it is not told to fix its input.
+  for (const failure of [
+    new MissingReference({ model: 'Page' }),
+    new NotUnique({ model: 'Page', fields: [] }),
+  ]) {
+    const shown = publicError(failure)
+    expect(shown).not.toHaveProperty('detail')
+    expect(shown.next).toBe('Do not retry. Tell whoever runs this app.')
+  }
+  const kept = new StillReferenced({ model: 'Note', by: ['Page'] })
+  expect(publicError(kept)).toMatchObject({ code: 'StillReferenced', detail: 'Page' })
+})
+
+it('sends the limits of a number', () => {
+  const Seat = model('Seat', {
+    row: integer.min(1).max(5).editable(),
+    price: number.min(0.5).nullable().editable(),
+  })
+  const [create] = expose(Seat, ['create'])
+  expect(create?.input).toMatchObject({
+    properties: { row: { minimum: 1, maximum: 5 }, price: { minimum: 0.5 } },
+  })
+})
+
+it.effect('takes only a full moment for a date, so no other one is stored', () => {
+  const Visit = model('Visit', { at: datetime.nullable().editable() }).actions({
+    move: { input: Schema.Struct({ to: Schema.Array(Schema.Date) }), set: (_, { to }) => ({ at: to[0] ?? null }) },
+  })
+  const [create, move] = expose(Visit, ['create', 'move'])
+  const ran: Array<unknown> = []
+  const operations = {
+    call: (_: string, input: any) =>
+      Effect.sync(() => {
+        ran.push(input.fields?.at ?? input.input?.to?.[0])
+        return { reply: {} }
+      }),
+  }
+  return Effect.gen(function* () {
+    const version = { id: 'visit_1', revision: 1 }
+    const wrong = ['2026-02-30T00:00:00Z', 'May 6', '2026-05-06', '2026-05-06T10:00:00', '2026-05-06T24:00:00Z', '1']
+    for (const at of wrong) {
+      expect(yield* Effect.flip(create!.run({ at }))).toMatchObject({
+        _tag: 'InvalidInput',
+        issue: expect.stringMatching(/^at: /),
+      })
+      expect(yield* Effect.flip(move!.run({ ...version, input: { to: [at] } }))).toMatchObject({
+        issue: expect.stringMatching(/^input\.to\.0: /),
+      })
+    }
+    expect(ran).toEqual([])
+    yield* create!.run({ at: '2024-02-29T09:30:00.120+02:00' })
+    yield* create!.run({ at: '2026-05-06T10:00Z' })
+    yield* move!.run({ ...version, input: { to: ['2026-05-06T10:00:00Z'] } })
+    const ten = new Date('2026-05-06T10:00:00.000Z')
+    expect(ran).toEqual([new Date('2024-02-29T07:30:00.120Z'), ten, ten])
+    yield* create!.run({ at: null })
+  }).pipe(Effect.provideService(Operations, operations))
+})
