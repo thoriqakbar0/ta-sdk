@@ -101,8 +101,13 @@ for (const [name, database] of databases) {
           expect(updated).toMatchObject(filled)
           yield* same(updated)
 
+          const zeroed = yield* Lead.update(updated, { code: -0, score: -0 })
+          yield* same(zeroed)
+          const won0 = yield* zeroed.win({ on: '2026-12-23', at: midnight, worth: -0 })
+          expect([zeroed.code, zeroed.score, won0.score].map((n) => Object.is(n, 0))).toEqual([true, true, true])
+          const filledAgain = yield* Lead.update(won0, filled)
           // Left out stays, null clears.
-          const cleared = yield* updated.plan({ born: null, seen: new Date(8.64e15) })
+          const cleared = yield* filledAgain.plan({ born: null, seen: new Date(8.64e15) })
           expect(cleared).toMatchObject({ born: null, seen: new Date(8.64e15), code: -7 })
           yield* same(cleared)
           const emptied = yield* Lead.update(cleared, { code: null })
@@ -143,7 +148,8 @@ for (const [name, database] of databases) {
             code: [1.5, '1'],
           }
           // Browsers trim these without a word, so what is stored would differ from what opens.
-          bad['site']?.push(' https://a.io', 'https://a.io\n')
+          bad['site']?.push(' https://a.io', 'https://a.io\n', 'https:///evil.com')
+          bad['site']?.push('https://a.io\\b', 'https://exa\u00admple.com', 'https://a\u200b.io')
           for (const [field, values] of Object.entries(bad)) {
             for (const value of values) {
               const input = { [field]: value } as object
@@ -257,4 +263,5 @@ it('refuses declarations that cannot work', () => {
   start.setFullYear(1999)
   expect(field.settings.default).toEqual(midnight)
   expect(email.min(6).settings.min).toBe(6)
+  expect(Object.is(number.default(-0).settings.default, 0)).toBe(true)
 })

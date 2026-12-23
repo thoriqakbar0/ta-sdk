@@ -60,7 +60,7 @@ export interface Inspection {
 const rulesOf = ({ settings: { type, nullable, choices, min, max } }: AnyField): FieldRules => ({
   type,
   nullable,
-  ...(choices === undefined ? {} : { choices }),
+  ...(choices === undefined ? {} : { choices: [...choices] }),
   ...(min === undefined ? {} : { min }),
   ...(max === undefined ? {} : { max }),
 })
