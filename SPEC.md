@@ -2269,7 +2269,7 @@ const InvoiceAlreadyPaid = error(
 )
 const InsufficientStock = error('InsufficientStock', {
   message: 'Insufficient stock.',
-  fields: { available: integer, requested: integer },
+  fields: { available: Schema.Int, requested: Schema.Int },
 })
 const PaymentProviderUnavailable = error('PaymentProviderUnavailable')
 ```

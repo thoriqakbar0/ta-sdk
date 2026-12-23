@@ -10,9 +10,31 @@ not published, and names marked `@experimental` may change.
   the next one.
 - `CurrentActor` is the verified actor inside a handler.
 - `optional` turns `NotFound` into `null` and keeps every other failure.
+- `error` declares a business failure. `publicError` gives the view of any
+  failure that is safe to send to a caller.
+
+```ts
+const DealNotOpen = error('DealNotOpen', 'This deal is closed.')
+const InsufficientStock = error('InsufficientStock', {
+  message: 'Insufficient stock.',
+  fields: { available: Schema.Int, requested: Schema.Int },
+})
+const ProviderDown = error('ProviderDown')
+
+yield* InsufficientStock({ available: 3, requested: 5 })
+```
+
+List `InsufficientStock.schema` in a Domain command's `rejects`. Server code can
+then catch the failure by its code and read its fields.
+
+`publicError` keeps the code and message and drops the fields. A failure without
+a message, such as `ProviderDown`, becomes a generic message with no code.
+Nothing calls it for you yet: a Domain Api returns the whole failure, fields
+included, so pass failures through `publicError` before they leave the server.
 
 `Access` protects only operations that list it, and only calls made through a
 Domain Api, including in-process ones. A command sent straight to an aggregate
 skips it.
 
-`test/access.test.ts` is a complete server-only example.
+`test/access.test.ts` is a complete server-only example, and
+`test/error.test.ts` shows failures passing through a command.
