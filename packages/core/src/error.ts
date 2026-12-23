@@ -40,7 +40,8 @@ const publicErrors = new WeakMap<object, PublicError>()
 
 /**
  * Declares a business failure. `publicError` shows its code and message only
- * when it has a message, and never its fields. Values that do not fit the
+ * when it has a message, and never its fields. Declare each code once and share
+ * it, because a command tells failures apart by their code. Values that do not fit the
  * fields are a defect.
  *
  * @experimental
@@ -51,6 +52,9 @@ export const error = <const Code extends string, const F extends OwnFields = {}>
 ): DeclaredError<Code, F> => {
   const { message, fields = {} as F } = typeof options === 'string' ? { message: options } : options
   if (Object.hasOwn(fields, '_tag')) throw new TypeError(`${code} may not have a field named _tag.`)
+  if (message?.trim() === '') {
+    throw new TypeError(`${code} has an empty message. Leave it out to keep the failure private.`)
+  }
   const schema = Domain.Rejection(code, fields)
   if (message !== undefined) publicErrors.set(schema.prototype, Object.freeze({ code, message }))
   const fail = (values?: any) => Effect.suspend(() => Effect.fail(new schema(values as never)))

@@ -18,6 +18,7 @@ import {
 import { describe, expect, expectTypeOf, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
 import { as, databases, tagOf } from './databases.fixture.test.ts'
 
 const midnight = new Date('2026-01-01T00:00:00.000Z')
@@ -222,6 +223,12 @@ it('infers what callers send and read', () => {
     oneOf('a').max(1),
   ]
   expectTypeOf(noLimits).toBeFunction()
+})
+
+it('counts an emoji as one character', () => {
+  const allows = (field: { readonly schema: Schema.Codec<string> }) => Schema.is(field.schema)
+  expect(['😀', 'é', 'ab', '😀😀'].map(allows(text.max(1)))).toEqual([true, true, false, false])
+  expect(['😀', 'ab', '😀😀'].map(allows(text.min(2)))).toEqual([false, true, true])
 })
 
 it('refuses declarations that cannot work', () => {

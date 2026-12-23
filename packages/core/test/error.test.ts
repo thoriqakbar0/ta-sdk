@@ -98,6 +98,11 @@ it('refuses a field that would replace the code', () => {
   expect(() => error('Broken', { fields: { _tag: Schema.String } })).toThrow('_tag')
 })
 
+it('refuses an empty public message', () => {
+  expect(() => error('Broken', '')).toThrow('empty message')
+  expect(() => error('Broken', { message: ' ' })).toThrow('empty message')
+})
+
 it('infers the values it takes and the failure it gives', () => {
   type Stock = { readonly available: number; readonly requested: number }
   expectTypeOf(DealNotOpen).parameters.toEqualTypeOf<[]>()
