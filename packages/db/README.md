@@ -4,11 +4,12 @@ Models stored in your app's own database. Not published, and still
 experimental: names and signatures may change.
 
 ```ts
+import { error } from '@ta-sdk/core'
 import { boolean, email, model, models, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
-import { Layer, Schema } from 'effect'
+import { Layer } from 'effect'
 
-class AlreadyArchived extends Schema.TaggedError<AlreadyArchived>()('AlreadyArchived', {}) {}
+const AlreadyArchived = error('AlreadyArchived', 'This contact is already archived.')
 
 export const Contact = model('Contact', {
   name: text.min(2).max(100).editable(),
@@ -18,7 +19,7 @@ export const Contact = model('Contact', {
   archive: {
     errors: [AlreadyArchived],
     *run(contact) {
-      if (contact.archived) return yield* new AlreadyArchived()
+      if (contact.archived) return yield* AlreadyArchived()
       return { archived: true }
     },
   },
@@ -58,9 +59,10 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   change. Copying a record with `{ ...contact }` leaves its actions behind.
 - **Rules.** Use `run` instead of `set` when an action can refuse. It gets the
   current record, returns the new values from an Effect or a generator, and may
-  fail only with an error listed in `errors`. The caller gets that same error,
-  and nothing is written. Any other error is treated as a bug: the caller sees no
-  typed failure, and the server log names the action.
+  fail only with an error listed in `errors`. Make one with `error` from
+  `@ta-sdk/core`, or list a tagged Effect error class. The caller gets that
+  same error, and nothing is written. Any other error is treated as a bug: the
+  caller sees no typed failure, and the server log names the action.
 - **Input.** `input` says what the caller passes to `run` or a `set` function:
   fields of the model as `['name']`, new ones as `{ reason: text.optional() }`,
   or an Effect Schema. It is checked before your code runs.

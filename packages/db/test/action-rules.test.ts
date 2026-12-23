@@ -1,4 +1,4 @@
-import { AccessEvidence, CurrentActor } from '@ta-sdk/core'
+import { AccessEvidence, CurrentActor, error, publicError } from '@ta-sdk/core'
 import { boolean, Conflict, createTables, InvalidInput, model, models, text } from '@ta-sdk/db'
 import { describe, expect, expectTypeOf, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
@@ -6,9 +6,11 @@ import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 import { as, databases, tagOf } from './databases.fixture.test.ts'
 
-class DealNotOpen extends Schema.TaggedError<DealNotOpen>()('DealNotOpen', {
-  stage: Schema.String,
-}) {}
+const DealNotOpen = error('DealNotOpen', {
+  message: 'This deal is closed.',
+  fields: { stage: Schema.String },
+})
+/** Made with Effect itself, which `errors` accepts too. */
 class NotOwner extends Schema.TaggedError<NotOwner>()('NotOwner', {}) {}
 
 const Deal = model('Deal', {
@@ -21,7 +23,7 @@ const Deal = model('Deal', {
   win: {
     errors: [DealNotOpen],
     *run(deal) {
-      if (deal.stage !== 'open') return yield* new DealNotOpen({ stage: deal.stage })
+      if (deal.stage !== 'open') return yield* DealNotOpen({ stage: deal.stage })
       return { stage: 'won' }
     },
   },
@@ -30,7 +32,7 @@ const Deal = model('Deal', {
     run: (deal) =>
       deal.stage === 'open'
         ? Effect.succeed({ stage: 'lost' })
-        : Effect.fail(new DealNotOpen({ stage: deal.stage })),
+        : DealNotOpen({ stage: deal.stage }),
   },
   give: {
     input: { to: text.min(2), because: text.optional() },
@@ -76,8 +78,12 @@ for (const [name, database] of databases) {
           expect(won).toMatchObject({ stage: 'won', revision: 2 })
           for (const again of [won.win(), won.lose()]) {
             const refused = yield* Effect.flip(again)
-            expect(refused).toBeInstanceOf(DealNotOpen)
+            expect(refused).toBeInstanceOf(DealNotOpen.schema)
             expect(refused).toMatchObject({ stage: 'won' })
+            expect(publicError(refused)).toEqual({
+              code: 'DealNotOpen',
+              message: 'This deal is closed.',
+            })
           }
           // The old copy still says open. The rule must not run on it.
           expect(yield* tagOf(deal.lose())).toBe('Conflict')
@@ -124,10 +130,12 @@ it.live('treats an error missing from `errors` as a bug, and changes nothing', (
   const Loose = Base.actions({
     // @ts-expect-error NotOwner is not listed
     close: { run: () => Effect.fail(new NotOwner()) },
+    // @ts-expect-error DealNotOpen is not listed
+    reopen: { errors: [NotOwner], run: () => DealNotOpen({ stage: 'won' }) },
     // @ts-expect-error a function result must be the new values
     wait: { set: async () => ({ done: true }) },
   })
-  const grants = new Set(['CreateBase', 'FindBase', 'CloseBase', 'WaitBase'])
+  const grants = new Set(['CreateBase', 'FindBase', 'CloseBase', 'ReopenBase', 'WaitBase'])
   const loose = models('Loose', [Loose]).pipe(
     Layer.provide(
       Layer.succeed(AccessEvidence, {
@@ -137,7 +145,7 @@ it.live('treats an error missing from `errors` as a bug, and changes nothing', (
   )
   return Effect.gen(function* () {
     const record = (yield* Loose.create({ title: 'x' })) as any
-    for (const action of ['close', 'wait']) {
+    for (const action of ['close', 'reopen', 'wait']) {
       const exit = yield* Effect.exit(record[action]() as Effect.Effect<unknown, unknown>)
       expect(exit._tag).toBe('Failure')
       expect(String((exit as any).cause)).not.toContain('Fail(')
@@ -157,9 +165,11 @@ it('infers input, record and failures', () => {
     [input: { readonly to: string; readonly because?: string }]
   >()
   expectTypeOf<Parameters<Found['repeat']>>().toEqualTypeOf<[input: { readonly times: string }]>()
-  type Fails<K extends 'win' | 'tidy'> = Effect.Error<ReturnType<Found[K]>>
-  expectTypeOf<Extract<Fails<'win'>, DealNotOpen>>().toEqualTypeOf<DealNotOpen>()
-  expectTypeOf<Extract<Fails<'tidy'>, DealNotOpen>>().toEqualTypeOf<never>()
+  type Fails<K extends 'win' | 'give' | 'tidy'> = Effect.Error<ReturnType<Found[K]>>
+  type NotOpen = InstanceType<typeof DealNotOpen.schema>
+  expectTypeOf<Extract<Fails<'win'>, { _tag: 'DealNotOpen' }>>().toEqualTypeOf<NotOpen>()
+  expectTypeOf<Extract<Fails<'give'>, { _tag: 'NotOwner' }>>().toEqualTypeOf<NotOwner>()
+  expectTypeOf<Extract<Fails<'tidy'>, { _tag: 'DealNotOpen' }>>().toEqualTypeOf<never>()
   expectTypeOf<Conflict | InvalidInput>().toExtend<Fails<'win'>>()
 })
 
@@ -176,6 +186,7 @@ it('refuses rules that cannot work, in types and when declared', () => {
   expect(() => Base.actions({ close: { input: { by: text.default('x') }, run } })).toThrow('ignored')
   expect(() => Base.actions({ close: { errors: [Conflict], run } })).toThrow('Conflict')
   expect(() => Base.actions({ close: { errors: [NotOwner, NotOwner], run } })).toThrow('NotOwner')
+  expect(() => Base.actions({ close: { errors: [error('Conflict')], run } })).toThrow('Conflict')
   // @ts-expect-error the model has no such field
   Base.actions({ close: { run: () => Effect.succeed({ closed: true }) } })
   // @ts-expect-error `note` is not in the input

@@ -5,8 +5,10 @@ import * as Schema from 'effect/Schema'
 import { Conflict, InvalidChange, InvalidInput, NotUnique } from './errors.ts'
 import type { AnyField, EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
 
-/** A tagged error class, such as one made with `Schema.TaggedError`. */
-export type ErrorClass = Domain.Command.Any['rejects'][number]
+type ErrorClass = Domain.Command.Any['rejects'][number]
+
+/** A failure made with `error` from `@ta-sdk/core`, or a tagged Effect error class. */
+export type ActionError = ErrorClass | { readonly schema: ErrorClass }
 
 /** What an action asks of its caller: fields of the model, new fields, or an Effect Schema. */
 type InputShape = ReadonlyArray<PropertyKey> | Readonly<Record<string, AnyField>> | Schema.Top
@@ -23,7 +25,7 @@ type Handler<F extends Fields, Input, Result> = (record: PublicRecord<F>, input:
  */
 export interface Action<F extends Fields, Input = any> {
   readonly input?: InputShape
-  readonly errors?: ReadonlyArray<ErrorClass>
+  readonly errors?: ReadonlyArray<ActionError>
   readonly set?: Patch<F> | ReadonlyArray<EditableKey<F>> | Handler<F, Input, Patch<F>>
   readonly run?: Handler<
     F,
@@ -61,7 +63,7 @@ type Received<F extends Fields, I> = I extends Schema.Top ? I['Type'] : Sent<F, 
 export type ActionHandlers<F extends Fields, Inputs> = {
   readonly [K in keyof Inputs]: {
     readonly input?: Inputs[K]
-    readonly errors?: ReadonlyArray<ErrorClass>
+    readonly errors?: ReadonlyArray<ActionError>
     readonly set?: object | Handler<F, Received<F, Inputs[K]>, object>
     readonly run?: Handler<F, Received<F, Inputs[K]>, object>
   }
@@ -83,7 +85,7 @@ export type ActionErrors<A> =
 
 /** The failures an action lists in `errors`. */
 type ListedErrors<A> = A extends { readonly errors: ReadonlyArray<infer C> }
-  ? C extends new (...args: any) => infer E
+  ? C extends (new (...args: any) => infer E) | { readonly schema: new (...args: any) => infer E }
     ? E
     : never
   : never
@@ -216,7 +218,8 @@ export const prepareAction = (
     throw new TypeError(`${at} needs a camelCase name of letters and digits.`)
   }
   if (!isPlainObject(action)) throw new TypeError(`${at} must be an object with \`set\` or \`run\`.`)
-  const { set, run, input, errors = [] } = action as Action<any>
+  const { set, run, input, errors: listed = [] } = action as Action<any>
+  const errors = listed.map((error) => (Schema.isSchema(error) ? error : error.schema))
   if ((set === undefined) === (run === undefined)) {
     throw new TypeError(`${at} needs \`set\` or \`run\`, and not both.`)
   }
