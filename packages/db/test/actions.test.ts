@@ -194,7 +194,7 @@ it('refuses actions that cannot work, in types and when declared', () => {
   // @ts-expect-error `set` is missing
   expect(() => Base.actions({ close: {} })).toThrow('needs `set`')
   expect(() => Base.actions({ close: { set: { title: 'x' } } })).toThrow('does not allow')
-  expect(() => Base.actions({ close: { set: {} } })).toThrow('needs `set`')
+  expect(() => Base.actions({ close: { set: {} } })).toThrow('needs new values')
   expect(() => Base.actions({ close: { set: [] } })).toThrow('selects no fields')
   expect(() => Base.actions({ Close: { set: { done: true } } })).toThrow('camelCase')
   // @ts-expect-error a computed change must use the model's fields

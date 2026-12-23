@@ -5,9 +5,9 @@ import * as Schema from 'effect/Schema'
 import type {
   ActionArguments,
   ActionErrors,
+  ActionHandlers,
   ActionReference,
   Actions,
-  ActionShapes,
   CheckedActions,
 } from './action.ts'
 import { define, type Definition, systemFields, Version } from './definition.ts'
@@ -73,8 +73,11 @@ interface ModelMembers<F extends Fields, A> {
    * Adds named changes that callers run on a record, as in `contact.archive()`.
    * Each needs its own grant, such as `ArchiveContact`. Call it again to add more.
    */
-  readonly actions: <const Added extends ActionShapes<F>>(
-    added: Added & CheckedActions<F, Added, keyof F | keyof A | Reserved>,
+  readonly actions: <
+    const Inputs extends Readonly<Record<string, unknown>>,
+    const Added extends CheckedActions<F, Added, keyof F | keyof A | Reserved>,
+  >(
+    added: ActionHandlers<F, Inputs> & Added,
   ) => Model<F, A & Added>
 }
 
