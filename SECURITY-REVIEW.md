@@ -1,7 +1,7 @@
 # Security review of the ta-sdk design
 
 Reviewed the working [spec](SPEC.md) through 05.18.3, the locked
-[roadmap](TODO.md) entries and local AEL contracts. This is a design review.
+[roadmap](TODO.md) entries and local AEL contracts, since removed. This is a design review.
 No running SDK, deployed provider or credential was tested. Only decisions
 marked locked are accepted. Priorities reflect potential impact if a contract is
 implemented without the missing check.
@@ -306,7 +306,7 @@ while local detection continues. See
 
 Run these cases against the real entry points and supported adapters as
 they become available. Record the stage, provider mode and observed result.
-Track open decisions in TODO.md. Passing AEL checks alone cannot establish
+Track open decisions in TODO.md. A design check alone cannot establish
 runtime isolation.
 
 [ref1]: https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html
