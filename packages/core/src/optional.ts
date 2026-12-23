@@ -1,10 +1,15 @@
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
+import { disclose } from './error.ts'
 
 /** No record matched. */
 export class NotFound extends Schema.TaggedError<NotFound>()('NotFound', {
   model: Schema.String,
 }) {}
+disclose(NotFound, {
+  message: 'There is no such record, or you may not see it.',
+  next: 'Check the id. The record may have been deleted.',
+})
 
 /**
  * Turns `NotFound` into `null`, as in `Contact.find(id).pipe(optional)`.
