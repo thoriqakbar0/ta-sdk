@@ -23,6 +23,7 @@ const Deal = model('Deal', {
   seller: belongsTo(Person).nullable().optional().editable(),
 }).actions({
   hand: { set: ['buyerId'] },
+  release: { set: { sellerId: null } },
   credit: { input: { to: text }, set: (_, { to }) => ({ referrerId: to as Id<typeof Person> }) },
 })
 const list = [Company, Person, Deal]
@@ -93,6 +94,11 @@ for (const [name, database] of databases) {
           }
           expect(yield* Company.find(acme.id)).toEqual(acme)
 
+          // An app that does not know about deals still gets the reason, and quickly.
+          const admin = models('Admin', [Company]).pipe(Layer.provide(evidence))
+          const blind = yield* Effect.flip(Company.delete(acme).pipe(Effect.provide(admin)))
+          expect(blind).toMatchObject({ _tag: 'StillReferenced', by: [] })
+
           yield* Deal.delete(deal)
           yield* Company.delete(acme)
           expect(yield* tagOf(Company.find(acme.id))).toBe('NotFound')
@@ -141,9 +147,15 @@ it('infers IDs and explains itself', () => {
   expect(fields['companyId']).toMatchObject({ type: 'id', of: 'Company', access: 'editable' })
   expect(String(inspect(Deal))).toContain('companyId   Company ID, callers read and set it')
   expect(operations['create']?.failures.map(({ code }) => code)).toContain('MissingReference')
+  expect(operations['release']?.failures.map(({ code }) => code)).not.toContain('MissingReference')
+  const Quiet = model('Quiet', { company: belongsTo(Company).nullable().optional().unique() })
+  const codes = inspect(Quiet).operations['create']?.failures.map(({ code }) => code)
+  expect(codes).toEqual(['AccessDenied', 'InvalidInput'])
 })
 
 it('refuses a link that cannot work', () => {
+  expect(() => model('Task_line', {})).toThrow('Use letters and digits')
+  expect(Company.isId('company_')).toBe(false)
   expect(() => models('Crm', [Deal, Person])).toThrow('points to Company, which Crm does not list')
   expect(() => model('Bad', { company: belongsTo(Company), companyId: text })).toThrow('companyId')
 })

@@ -242,6 +242,9 @@ export const oneOf = <const Choices extends readonly [string, ...Array<string>]>
 export const startOf = ({ settings }: AnyField): unknown =>
   settings.default === undefined && settings.optional && settings.nullable ? null : settings.default
 
+/** What every ID of the model with this prefix looks like. */
+export const isIdOf = (prefix: string) => new RegExp(`^${prefix}_.`)
+
 /**
  * Points to one record of another model in the same workspace. The field is
  * stored and read as an ID: `company: belongsTo(Company)` gives `companyId`.
@@ -252,7 +255,7 @@ export const belongsTo = <M extends { readonly isId: (value: any) => boolean; re
   definition,
 }: M): Field<Id<M>, false, false, 'private', 'link'> => {
   const { name, prefix, table } = definition
-  const id = Schema.String.check(Schema.isPattern(new RegExp(`^${prefix}_.`)))
+  const id = Schema.String.check(Schema.isPattern(isIdOf(prefix)))
   return new Field('text', id as never, { ...plain('id'), target: { name, prefix, table } })
 }
 

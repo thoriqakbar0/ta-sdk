@@ -100,7 +100,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `companyId`, which callers pass as `{ companyId: company.id }`. It has the same
   modifiers as other fields. An ID that is not in the caller's scope fails with
   `MissingReference`. Deleting a record that others point to fails with
-  `StillReferenced`. The database enforces both.
+  `StillReferenced`. The database enforces both. An action's own `input` keeps the
+  names you give it, so `input: { company: belongsTo(Company) }` takes `company`.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
