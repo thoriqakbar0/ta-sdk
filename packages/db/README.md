@@ -62,10 +62,14 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   fail only with an error listed in `errors`. Make one with `error` from
   `@ta-sdk/core`, or list a tagged Effect error class. The caller gets that
   same error, and nothing is written. Any other error is treated as a bug: the
-  caller sees no typed failure, and the server log names the action.
+  caller sees no typed failure, and the server log names the action. Two actions
+  can share an error, but two errors of one model cannot share a code.
+  A value returned as `undefined` leaves its field unchanged.
 - **Input.** `input` says what the caller passes to `run` or a `set` function:
   fields of the model as `['name']`, new ones as `{ reason: text.optional() }`,
-  or an Effect Schema. It is checked before your code runs.
+  or an Effect Schema that works both ways, so not a one-way hash. It is checked
+  before your code runs, and before the grant, so bad input gives `InvalidInput`
+  to any caller.
 - **Bad values.** `InvalidInput` means the caller sent something the model does
   not allow, and says which field. `InvalidChange` means an action's function
   gave such a value. It names the action, not the value, which may be private.

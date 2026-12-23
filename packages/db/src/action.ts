@@ -5,7 +5,7 @@ import * as Schema from 'effect/Schema'
 import { Conflict, InvalidChange, InvalidInput, NotUnique } from './errors.ts'
 import type { AnyField, EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
 
-type ErrorClass = Domain.Command.Any['rejects'][number]
+export type ErrorClass = Domain.Command.Any['rejects'][number]
 
 /** A failure made with `error` from `@ta-sdk/core`, or a tagged Effect error class. */
 export type ActionError = ErrorClass | { readonly schema: ErrorClass }
@@ -101,13 +101,16 @@ type CheckedValues<F extends Fields, P> = [Exclude<KeyOf<P>, keyof F>] extends [
     : Mistake<'this returns values the model does not allow'>
   : Mistake<`this returns ${Exclude<KeyOf<P>, keyof F> & string}, which the model lacks`>
 
-type CheckedRun<F extends Fields, A, R> = [Exclude<Failure<Steps<R>>, ListedErrors<A>>] extends [
-  never,
-]
-  ? [Exclude<Needs<Steps<R>>, CurrentActor>] extends [never]
-    ? CheckedValues<F, Changes<R>>
-    : Mistake<'run uses a service. Only CurrentActor is available'>
-  : Mistake<'run can fail with an error missing from `errors`'>
+type IsNever<T> = [T] extends [never] ? true : false
+
+type CheckedRun<F extends Fields, A, R> =
+  IsNever<Exclude<R, Effect.Effect<any, any, any> | Generator<any, any, any>>> extends false
+    ? Mistake<'run must return an Effect or be a generator. Use `set` for plain values'>
+    : IsNever<Exclude<Failure<Steps<R>>, ListedErrors<A>>> extends false
+      ? Mistake<'run can fail with an error missing from `errors`'>
+      : IsNever<Exclude<Needs<Steps<R>>, CurrentActor>> extends false
+        ? Mistake<'run uses a service. Only CurrentActor is available'>
+        : CheckedValues<F, Changes<R>>
 
 /** Function results become a `Mistake` or nothing. A function type here would stop inference. */
 type CheckedAction<F extends Fields, A> = A extends { readonly run: (...args: any) => infer R }
@@ -151,6 +154,10 @@ export interface PreparedAction extends ActionReference {
 const nothing: Schema.Codec<object> = Schema.Record(Schema.String, Schema.Never)
 
 const strict = { onExcessProperty: 'error' } as const
+
+/** The code callers match on. An error's identifier can differ from it. */
+export const tagOf = (error: ErrorClass): string =>
+  (error as unknown as { fields: { _tag: { schema: { literal: string } } } }).fields._tag.schema.literal
 
 /** The SDK's own failures. An action may not reuse their tags for something else. */
 const ownErrors = [
@@ -233,7 +240,7 @@ export const prepareAction = (
   const reference = { model, operation, key, errors }
 
   if (typeof set === 'function' || run !== undefined) {
-    const tags = errors.map((error) => (error as { identifier?: string }).identifier ?? error.name)
+    const tags = errors.map(tagOf)
     const taken = tags.find((tag, index) => ownErrors.includes(tag) || tags.indexOf(tag) !== index)
     if (taken) throw new TypeError(`${at} lists ${taken}, which already means something else.`)
 
@@ -241,7 +248,9 @@ export const prepareAction = (
       if (!isPlainObject(values)) {
         throw new TypeError(`${at} must give the new values as a plain object.`)
       }
-      return Schema.decodeUnknownEffect(patch, strict)(values).pipe(
+      // An optional input passed straight on is `undefined` when the caller left it out.
+      const given = Object.entries(values).filter(([, value]) => value !== undefined)
+      return Schema.decodeUnknownEffect(patch, strict)(Object.fromEntries(given)).pipe(
         // The refused values may be private, so only the action is named.
         Effect.mapError(
           () => new InvalidChange({ model, action: key }),
@@ -251,6 +260,9 @@ export const prepareAction = (
     const handle = (record: object, given: object): Effect.Effect<unknown, unknown, CurrentActor> => {
       if (!run) return Effect.succeed((set as Function)(record, given))
       const result = run(record as never, given)
+      if (!Effect.isEffect(result) && typeof result?.next !== 'function') {
+        throw new TypeError(`${at} must return an Effect from \`run\`, or be a generator.`)
+      }
       const effect = Effect.isEffect(result) ? result : Effect.gen(() => result as never)
       return Effect.catch(effect as Effect.Effect<unknown, unknown, CurrentActor>, (error) =>
         errors.some((declared) => error instanceof declared)
