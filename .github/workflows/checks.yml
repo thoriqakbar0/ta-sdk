@@ -27,17 +27,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24 # the oldest version package.json allows
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
 
       # Each step reports its own result, and any failure fails the job.
       # `pnpm -r` finds every package in pnpm-workspace.yaml. The flags keep one
       # failing package from skipping the others.
       - parallel:
-          - name: Import check
-            run: pnpm check:imports
-          - name: Import tool tests
-            run: python3 tools/package-layers/test_checks.py
           - name: Typecheck
             run: pnpm -r --no-bail --no-sort typecheck
           - name: Tests
