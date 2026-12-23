@@ -2,7 +2,7 @@ import type * as Domain from '@alchemy.run/domain'
 import type { CurrentActor } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
-import { Conflict, InvalidInput, NotUnique } from './errors.ts'
+import { Conflict, InvalidChange, InvalidInput, NotUnique } from './errors.ts'
 import type { AnyField, EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
 
 /** A tagged error class, such as one made with `Schema.TaggedError`. */
@@ -76,8 +76,13 @@ type NoOthers<Given, Allowed extends PropertyKey> = {
   readonly [K in Exclude<KeyOf<Given>, Allowed>]: Mistake<`${K & string} is not allowed here`>
 }
 
+/** What else an action can fail with. Only a function can give values nobody checked before. */
+export type ActionErrors<A> =
+  | ListedErrors<A>
+  | (A extends { readonly run: any } | { readonly set: (...args: any) => any } ? InvalidChange : never)
+
 /** The failures an action lists in `errors`. */
-export type ActionErrors<A> = A extends { readonly errors: ReadonlyArray<infer C> }
+type ListedErrors<A> = A extends { readonly errors: ReadonlyArray<infer C> }
   ? C extends new (...args: any) => infer E
     ? E
     : never
@@ -94,7 +99,7 @@ type CheckedValues<F extends Fields, P> = [Exclude<KeyOf<P>, keyof F>] extends [
     : Mistake<'this returns values the model does not allow'>
   : Mistake<`this returns ${Exclude<KeyOf<P>, keyof F> & string}, which the model lacks`>
 
-type CheckedRun<F extends Fields, A, R> = [Exclude<Failure<Steps<R>>, ActionErrors<A>>] extends [
+type CheckedRun<F extends Fields, A, R> = [Exclude<Failure<Steps<R>>, ListedErrors<A>>] extends [
   never,
 ]
   ? [Exclude<Needs<Steps<R>>, CurrentActor>] extends [never]
@@ -146,7 +151,14 @@ const nothing: Schema.Codec<object> = Schema.Record(Schema.String, Schema.Never)
 const strict = { onExcessProperty: 'error' } as const
 
 /** The SDK's own failures. An action may not reuse their tags for something else. */
-const ownErrors = ['AccessDenied', 'NotFound', Conflict.name, InvalidInput.name, NotUnique.name]
+const ownErrors = [
+  'AccessDenied',
+  'NotFound',
+  Conflict.name,
+  InvalidChange.name,
+  InvalidInput.name,
+  NotUnique.name,
+]
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   if (typeof value !== 'object' || value === null) return false
@@ -229,7 +241,7 @@ export const prepareAction = (
       return Schema.decodeUnknownEffect(patch, strict)(values).pipe(
         // The refused values may be private, so only the action is named.
         Effect.mapError(
-          () => new InvalidInput({ model, issue: `${key} gives values ${model} does not allow` }),
+          () => new InvalidChange({ model, action: key }),
         ),
       )
     }

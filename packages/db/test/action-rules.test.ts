@@ -99,8 +99,9 @@ for (const [name, database] of databases) {
             expect(yield* tagOf(give(bad))).toBe('InvalidInput')
           }
           expect(yield* tagOf(deal.repeat({ times: '1.5' }))).toBe('InvalidInput')
-          expect(yield* tagOf(deal.repeat({ times: '9' }))).toBe('InvalidInput')
+          expect(yield* tagOf(deal.repeat({ times: '9' }))).toBe('InvalidChange')
           const leaked = yield* Effect.flip(deal.leak())
+          expect(leaked).toMatchObject({ _tag: 'InvalidChange', action: 'leak' })
           expect(JSON.stringify(leaked)).not.toMatch(/far too long|secret/)
           expect(yield* Deal.find(deal.id)).toEqual(deal)
 

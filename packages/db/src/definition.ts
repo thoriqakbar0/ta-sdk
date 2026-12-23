@@ -7,7 +7,7 @@ import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type Actions, prepareAction } from './action.ts'
 import { Database } from './database.ts'
-import { Conflict, InvalidInput, NotUnique } from './errors.ts'
+import { Conflict, InvalidChange, NotUnique } from './errors.ts'
 import type { Fields } from './fields.ts'
 import type { RowMapping } from './host.ts'
 
@@ -160,7 +160,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       middleware: [Access],
       input: { ...Version.fields, input },
       events: [Updated],
-      rejects: [NotFound, Conflict, NotUnique, InvalidInput, ...errors],
+      rejects: [NotFound, Conflict, NotUnique, InvalidChange, ...errors],
       reply: record.fields,
     }),
   )

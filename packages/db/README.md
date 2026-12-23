@@ -64,6 +64,9 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 - **Input.** `input` says what the caller passes to `run` or a `set` function:
   fields of the model as `['name']`, new ones as `{ reason: text.optional() }`,
   or an Effect Schema. It is checked before your code runs.
+- **Bad values.** `InvalidInput` means the caller sent something the model does
+  not allow, and says which field. `InvalidChange` means an action's function
+  gave such a value. It names the action, not the value, which may be private.
 - **Deletion.** `delete` removes the record for good and frees its unique
   values. Its past values stay in the event log and in stored receipts, so this
   is not erasure of personal data.
