@@ -6,7 +6,9 @@
   import only from a lower layer.
 - **Exact list:** `allowed.py` reads `allowed-imports.json`, which covers every
   planned package. An import that is not on it fails, even a downward one.
-  Adding an entry is the owner's decision.
+  Adding an entry is the owner's decision. The SDK dependencies in each
+  `package.json` must match it too, except `@ta-sdk/testing` as a
+  development dependency.
 
 `test_checks.py` proves that each check fails on a forbidden import.
 

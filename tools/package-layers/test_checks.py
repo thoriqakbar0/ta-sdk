@@ -76,6 +76,22 @@ class ImportChecks(unittest.TestCase):
         self.add_package("unplanned")
         self.assert_allowed(1, "not in the allowed list: packages/unplanned/src")
 
+    def test_declared_dependencies(self):
+        def declare(field, name):
+            self.write("packages/db/package.json", json.dumps({field: {name: "workspace:*"}}))
+
+        for field, name in [("dependencies", "@ta-sdk/core"), ("devDependencies", "@ta-sdk/testing")]:
+            declare(field, name)
+            self.assert_allowed(0)
+        for field, name in [
+            ("dependencies", "@ta-sdk/auth"),
+            ("peerDependencies", "@ta-sdk/cli"),
+            ("devDependencies", "@ta-sdk/auth"),
+            ("dependencies", "@ta-sdk/testing"),
+        ]:
+            declare(field, name)
+            self.assert_allowed(1, f"packages/db/package.json {field} -> {name}")
+
 
 if __name__ == "__main__":
     unittest.main()
