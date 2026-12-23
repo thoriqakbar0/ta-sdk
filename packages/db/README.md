@@ -4,12 +4,17 @@ Models stored in your app's own database. Not published, and still
 experimental: names and signatures may change.
 
 ```ts
-import { email, model, models, text } from '@ta-sdk/db'
+import { boolean, email, model, models, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
 
 export const Contact = model('Contact', {
   name: text.min(2).max(100).editable(),
   email: email.unique().editable(),
+  archived: boolean.default(false).readonly(),
+}).actions({
+  archive: { set: { archived: true } },
+  rename: { set: ['name'] },
+  toggle: { set: (contact) => ({ archived: !contact.archived }) },
 })
 
 export const App = models('Crm', [Contact]).pipe(
@@ -19,7 +24,9 @@ export const App = models('Crm', [Contact]).pipe(
 
 const contact = yield* Contact.create({ name: 'Sam', email: 'sam@example.com' })
 const renamed = yield* Contact.update(contact, { name: 'Sarah' })
-yield* Contact.delete(renamed)
+const archived = yield* renamed.archive()
+const again = yield* archived.rename({ name: 'Sam' })
+yield* Contact.delete(again)
 ```
 
 For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
@@ -33,6 +40,15 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
+- **Actions.** `set` holds the new values, the editable fields the caller
+  supplies, or a pure function of the current record. An action may change any
+  field, also ones callers cannot set. Each needs its own grant, such as
+  `ArchiveContact`, and `Contact.archive.operation` holds that name. It runs on
+  the revision its record was read at, and fails with `Conflict` after another
+  change. Copying a record with `{ ...contact }` leaves its actions behind.
+- **Bad values.** `InvalidInput` means the caller sent something the model does
+  not allow, and says which field. `InvalidChange` means an action's function
+  gave such a value. It names the action, not the value, which may be private.
 - **Deletion.** `delete` removes the record for good and frees its unique
   values. Its past values stay in the event log and in stored receipts, so this
   is not erasure of personal data.
@@ -41,7 +57,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 ## Not built yet
 
-Soft deletion and restore, clearing an optional field, erasure, filters, pagination, relationships, migrations, PostgreSQL,
-live reads, scheduled commands and Domain projections, policies and views.
-`list` returns at most 1000 records. `createTables` fills an empty database for
-tests and local use.
+Actions with their own input, rules or failures, soft deletion and restore,
+clearing an optional field, erasure, filters, pagination, relationships,
+migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
+policies and views. `list` returns at most 1000 records. `createTables` fills an
+empty database for tests and local use.

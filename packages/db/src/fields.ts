@@ -94,6 +94,27 @@ export type CreateInput<F extends Fields> = Flat<
 /** What a caller may send to `update`: any editable fields. Fields left out stay as they are. */
 export type Changes<F extends Fields> = Partial<CreateInput<F>>
 
+/** The names of the fields a caller may set. */
+export type EditableKey<F extends Fields> = {
+  [K in keyof F]: Of<F[K]>['access'] extends 'editable' ? K : never
+}[keyof F]
+
+/** What an action may change: any field of the model, private ones included. */
+export type Patch<F extends Fields> = { readonly [K in keyof F]?: Of<F[K]>['value'] }
+
+/** The chosen fields as a caller supplies them. Only optional fields may be left out. */
+export type Selected<F extends Fields, K> = Flat<
+  {
+    readonly [P in K & keyof F as May<Of<F[P]>['optional']> extends true ? never : P]: Of<
+      F[P]
+    >['value']
+  } & {
+    readonly [P in K & keyof F as May<Of<F[P]>['optional']> extends true ? P : never]?: Of<
+      F[P]
+    >['value']
+  }
+>
+
 /** What a caller may read: system fields, and fields marked readonly or editable. */
 export type PublicRecord<F extends Fields> = Flat<
   {
