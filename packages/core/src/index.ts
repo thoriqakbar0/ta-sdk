@@ -1,4 +1,13 @@
-export { Access, AccessDenied, AccessEvidence, AccessLive, Actor, CurrentActor } from './access.ts'
-export { error, publicError } from './error.ts'
+export {
+  Access,
+  AccessDenied,
+  AccessEvidence,
+  AccessLive,
+  Actor,
+  CurrentActor,
+  RequestHeaders,
+} from './access.ts'
+export { disclose, error, publicError, publicMessageOf } from './error.ts'
 export type { DeclaredError, PublicError } from './error.ts'
+export type { ExposedOperation } from './operation.ts'
 export { NotFound, optional } from './optional.ts'

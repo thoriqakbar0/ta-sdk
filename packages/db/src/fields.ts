@@ -172,6 +172,11 @@ const isDay = (value: string) => {
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)
 }
 
+/** Full ISO text with a zone. `Date` alone also takes `May 6`, and moves 30 February to March. */
+export const isMoment = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(value) &&
+  isDay(value.slice(0, 10))
+
 /**
  * `URL` alone also accepts `javascript:` links. It drops spaces, line breaks
  * and invisible characters without a word, and reads `\` and a third slash as
@@ -190,7 +195,11 @@ const wholeText = Schema.String.check(
 export const text: Limited<string> = new Field('text', wholeText, plain('text'))
 export const email: Limited<string> = new Field(
   'text',
-  wholeText.check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)),
+  wholeText.check(
+    Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+      expected: 'an email address such as sam@example.com',
+    }),
+  ),
   plain('email'),
 )
 /** A full `http` or `https` address, kept as the text the caller sent. */

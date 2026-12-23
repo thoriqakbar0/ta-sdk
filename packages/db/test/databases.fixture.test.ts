@@ -1,4 +1,5 @@
-import { type Database, RequestHeaders } from '@ta-sdk/db'
+import { RequestHeaders } from '@ta-sdk/core'
+import type { Database } from '@ta-sdk/db'
 import { D1 } from '@ta-sdk/db/d1'
 import { SQLite } from '@ta-sdk/db/sqlite'
 import * as Effect from 'effect/Effect'

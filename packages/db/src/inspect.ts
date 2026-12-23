@@ -1,6 +1,6 @@
-import { AccessDenied, publicError } from '@ta-sdk/core'
+import { AccessDenied, publicMessageOf } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
-import { type ActionChanges, type ErrorClass, strict, tagOf } from './action.ts'
+import { type ActionChanges, type ErrorClass, ownErrors, strict, tagOf } from './action.ts'
 import { InvalidInput, StillReferenced } from './errors.ts'
 import { type AnyField, type Fields, isNumeric, startOf } from './fields.ts'
 import type { AnyModel } from './model.ts'
@@ -92,7 +92,7 @@ const inspectField = (field: AnyField): InspectedField => {
 const inputs = (fields: Fields, required: (field: AnyField) => boolean) =>
   mapFields(fields, (field): InspectedInput => ({ ...rulesOf(field), required: required(field) }))
 
-const jsonForm = (takes: Schema.Top) => {
+export const jsonForm = (takes: Schema.Top) => {
   const { schema, definitions } = Schema.toJsonSchemaDocument(takes, strict)
   return Object.keys(definitions).length === 0 ? schema : { ...schema, $defs: definitions }
 }
@@ -102,11 +102,10 @@ const actionInput = (takes: Fields | Schema.Top) =>
     ? { inputAsJson: jsonForm(takes) }
     : { input: inputs(takes, ({ settings }) => !settings.optional) }
 
-const inspectFailure = (error: ErrorClass): InspectedFailure => {
-  // `publicError` goes by class, so an empty instance is enough.
-  const { code, message } = publicError(Object.create(error.prototype))
+export const inspectFailure = (error: ErrorClass): InspectedFailure => {
+  const message = publicMessageOf(error)
   const onlyIf = error === StillReferenced ? { onlyIf: 'another model points here' } : {}
-  return { code: tagOf(error), ...(code === undefined ? {} : { message }), ...onlyIf }
+  return { code: tagOf(error), ...(message === undefined ? {} : { message }), ...onlyIf }
 }
 
 const limitsText = ({ type, min, max }: FieldRules) => {
@@ -165,10 +164,11 @@ const changesText = (changes: ActionChanges) => {
     .join(', ')
 }
 
+/** The SDK's own messages are the same everywhere, so only the app's are printed. */
 const failureText = ({ code, message, onlyIf }: InspectedFailure) =>
   [
     code,
-    message === undefined ? '' : JSON.stringify(message),
+    message === undefined || ownErrors.includes(code) ? '' : JSON.stringify(message),
     onlyIf === undefined ? '' : `(only if ${onlyIf})`,
   ]
     .filter(Boolean)

@@ -2,18 +2,21 @@ import type { AccessDenied, NotFound } from '@ta-sdk/core'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
-import type {
-  ActionArguments,
-  ActionErrors,
-  ActionHandlers,
-  ActionReference,
-  Actions,
-  CheckedActions,
+import {
+  type ActionArguments,
+  type ActionErrors,
+  type ActionHandlers,
+  type ActionReference,
+  type Actions,
+  type CheckedActions,
+  type PreparedAction,
+  strict,
 } from './action.ts'
 import { define, type Definition, systemFields, Version } from './definition.ts'
 import {
   type Conflict,
-  InvalidInput,
+  type InvalidInput,
+  invalidInput,
   type MissingReference,
   type NotUnique,
   type StillReferenced,
@@ -121,7 +124,19 @@ const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-
 /** Names JavaScript itself calls on values, so a method there would run by surprise. */
 const calledByJavaScript = ['then', 'toJSON']
 
-const strict = { onExcessProperty: 'error' } as const
+const call = (operation: string, input: unknown) =>
+  Effect.flatMap(Operations, (operations) => operations.call(operation, input))
+
+/** Checks an action's input, runs it on one version of a record, and gives the changed data. */
+export const runAction = ({ model, operation, input }: PreparedAction) => {
+  const decodeInput = Schema.decodeUnknownEffect(input, strict)
+  return (version: Version, given: unknown = {}): Effect.Effect<object, any, Operations> =>
+    decodeInput(given).pipe(
+      Effect.mapError((error) => invalidInput(model, error)),
+      Effect.flatMap((valid) => call(operation, { ...version, input: valid })),
+      Effect.map((receipt) => receipt.reply),
+    )
+}
 
 const build = <Name extends string, F extends Fields, A>(
   name: Name,
@@ -129,10 +144,8 @@ const build = <Name extends string, F extends Fields, A>(
   actions: Actions<F>,
 ): Model<Name, F, A> => {
   const definition = define(name, fields, actions)
-  const call = (operation: string, input: unknown) =>
-    Effect.flatMap(Operations, (operations) => operations.call(operation, input))
   const checked = <T>(result: Effect.Effect<T, Schema.SchemaError>) =>
-    Effect.mapError(result, (error) => new InvalidInput({ model: name, issue: String(error) }))
+    Effect.mapError(result, (error) => invalidInput(name, error))
   const decode = Schema.decodeUnknownEffect(definition.input, strict)
   const decodeChanges = Schema.decodeUnknownEffect(definition.changes, strict)
   /** A record carries more than its version, so the rest is dropped here. */
@@ -147,19 +160,14 @@ const build = <Name extends string, F extends Fields, A>(
   const methods = Object.defineProperties(
     {},
     Object.fromEntries(
-      definition.actions.map(({ key, operation, input }) => {
-        const decodeInput = Schema.decodeUnknownEffect(input, strict)
-        const run = (version: Version, given: unknown = {}) =>
-          checked(decodeInput(given)).pipe(
-            Effect.flatMap((valid) => call(operation, { ...version, input: valid })),
-            Effect.map((receipt) => withMethods(receipt.reply)),
-          )
+      definition.actions.map((action) => {
+        const run = runAction(action)
         return [
-          key,
+          action.key,
           {
             get(this: Version) {
               const { id, revision } = this
-              return (given?: unknown) => run({ id, revision }, given)
+              return (given?: unknown) => Effect.map(run({ id, revision }, given), withMethods)
             },
           },
         ]
