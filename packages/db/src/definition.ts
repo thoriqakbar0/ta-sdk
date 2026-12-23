@@ -26,7 +26,7 @@ import {
 } from './errors.ts'
 import { type AnyField, type Fields, isIdOf, startOf, type Target } from './fields.ts'
 import type { RowMapping } from './host.ts'
-import { maxValues, prepareQuery } from './query.ts'
+import { prepareQuery } from './query.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
 
@@ -47,7 +47,7 @@ const scopeOf = (actor: typeof CurrentActor.Service) =>
 
 interface ListInput {
   readonly read: 'all' | 'first' | 'count'
-  readonly where: ReadonlyArray<Readonly<Record<string, unknown>>>
+  readonly where: ReadonlyArray<readonly [string, unknown]>
   readonly orderBy: ReadonlyArray<readonly [string, 'asc' | 'desc']>
 }
 
@@ -328,8 +328,8 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const List = Domain.Query(`List${name}`, {
     input: {
       read: Schema.Literals(['all', 'first', 'count']),
-      where: Schema.Array(query.where),
-      orderBy: Schema.Array(Schema.Tuple([Schema.String, Schema.Literals(['asc', 'desc'])])),
+      where: query.conditions,
+      orderBy: query.order,
     },
     success: Schema.Union([Schema.Array(record), Schema.Int]),
     middleware: [Access],
@@ -356,19 +356,18 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       const { drizzle } = yield* Database
       return Effect.fn(function* ({ read, where, orderBy }: ListInput) {
         const scope = scopeOf(yield* CurrentActor)
-        const matching = and(eq(table['scope'], scope), query.matching(where))
-        const counted = drizzle.select({ total: count() }).from(table).where(matching)
-        const { length } = counted.toSQL().params
-        if (length > maxValues) {
-          const issue = `This filter holds ${length} values, more than the ${maxValues} allowed.`
-          return yield* new InvalidInput({ model: name, issue })
+        const filter = query.matching(where)
+        if (typeof filter === 'string') return yield* new InvalidInput({ model: name, issue: filter })
+        const matching = and(eq(table['scope'], scope), filter)
+        if (read === 'count') {
+          const counted = drizzle.select({ total: count() }).from(table).where(matching)
+          return (yield* counted.pipe(Effect.orDie))[0]?.total ?? 0
         }
-        if (read === 'count') return (yield* counted.pipe(Effect.orDie))[0]?.total ?? 0
         const rows = yield* drizzle
           .select()
           .from(table)
           .where(matching)
-          .orderBy(...query.order(orderBy))
+          .orderBy(...query.sorting(orderBy))
           .limit(read === 'first' ? 1 : maxList)
           .pipe(Effect.orDie)
         return rows.map(toRecord)

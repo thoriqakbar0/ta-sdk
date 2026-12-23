@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
+import { SQLiteDialect } from 'drizzle-orm/sqlite-core/dialect'
 import * as Schema from 'effect/Schema'
 import { type AnyField, type Fields, isOrdered, type PublicRecord } from './fields.ts'
 
@@ -48,8 +49,11 @@ export type Order<F extends Fields> = {
   readonly [K in ReadableKey<F> | 'id' | 'revision' | 'createdAt' | 'updatedAt']?: 'asc' | 'desc'
 }
 
-/** D1 refuses a statement with more bound values, so both databases do. */
-export const maxValues = 100
+/** D1 refuses much larger statements: 100 bound values, or about 100 joined conditions. */
+const maxValues = 90
+const maxConditions = 50
+
+const dialect = new SQLiteDialect()
 
 interface Filterable {
   readonly value: Schema.Codec<any>
@@ -100,6 +104,10 @@ export const prepareQuery = (
       ),
     ) as Schema.Codec<Readonly<Record<string, T>>>
   const direction = Schema.Literals(['asc', 'desc'])
+  const pairs = (schemas: Readonly<Record<string, Schema.Codec<any>>>) =>
+    Schema.Union(
+      Object.entries(schemas).map(([key, schema]) => Schema.Tuple([Schema.Literal(key), schema])),
+    )
 
   const oneOf = (column: any, values: ReadonlyArray<unknown>) => {
     const filled = values.filter((value) => value !== null)
@@ -115,6 +123,8 @@ export const prepareQuery = (
   const equals = (column: any, value: unknown) => (value === null ? isNull(column) : eq(column, value))
   const differs = (column: any, value: unknown) =>
     value === null ? isNotNull(column) : or(ne(column, value), isNull(column))
+
+  const valuesIn = (part: SQL) => dialect.sqlToQuery(part).params.length
 
   const matches = (key: string, given: any): ReadonlyArray<SQL | undefined> => {
     const column = table[key]
@@ -132,15 +142,27 @@ export const prepareQuery = (
     keys: Object.keys(conditions),
     where: optional(conditions),
     orderBy: optional(Object.fromEntries(Object.keys(conditions).map((key) => [key, direction]))),
-    /** Every condition of every `where` must hold. */
-    matching: (filters: ReadonlyArray<Readonly<Record<string, unknown>>>) =>
-      and(
-        ...filters.flatMap((filter) =>
-          Object.entries(filter).flatMap(([key, given]) => matches(key, given)),
-        ),
-      ),
+    /**
+     * The same two as pairs of a field and what it takes. As pairs, a field that
+     * callers may not name fails, where a struct would drop it and match more.
+     */
+    conditions: Schema.Array(pairs(conditions)),
+    order: Schema.Array(Schema.Tuple([Schema.Literals(Object.keys(conditions)), direction])),
+    /** Every condition of every `where` must hold. Gives a text when there are too many. */
+    matching: (filters: ReadonlyArray<readonly [string, unknown]>) => {
+      const given = filters.flatMap(([key, value]) => matches(key, value))
+      const all = given.filter((part) => part !== undefined)
+      if (all.length > maxConditions) {
+        return `This filter has ${all.length} conditions, more than the ${maxConditions} allowed.`
+      }
+      const values = all.reduce((total, part) => total + valuesIn(part), 0)
+      if (values > maxValues) {
+        return `This filter holds ${values} values, more than the ${maxValues} allowed.`
+      }
+      return and(...all)
+    },
     /** Records that are equal so far come oldest first. */
-    order: (orders: ReadonlyArray<readonly [string, 'asc' | 'desc']>) => [
+    sorting: (orders: ReadonlyArray<readonly [string, 'asc' | 'desc']>) => [
       ...orders.map(([key, way]) => (way === 'asc' ? asc(table[key]) : desc(table[key]))),
       asc(table['createdAt']),
       asc(table['id']),

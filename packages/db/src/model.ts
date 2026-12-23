@@ -169,6 +169,12 @@ export const runAction = ({ model, operation, input }: PreparedAction) => {
     )
 }
 
+/** What a query has collected so far, already checked. */
+interface Selection {
+  readonly where: ReadonlyArray<unknown>
+  readonly orderBy: ReadonlyArray<unknown>
+}
+
 const build = <Name extends string, F extends Fields, A>(
   name: Name,
   fields: F,
@@ -210,29 +216,32 @@ const build = <Name extends string, F extends Fields, A>(
 
   const decodeFilter = Schema.decodeUnknownExit(definition.query.where, strict)
   const decodeOrder = Schema.decodeUnknownExit(definition.query.orderBy, strict)
-  type Chosen = Effect.Effect<
-    { readonly where: ReadonlyArray<object>; readonly orderBy: ReadonlyArray<unknown> },
-    any
-  >
-  const reads = (chosen: Chosen): Reads<Name, F, A, any> => {
+  const reads = (chosen: Effect.Effect<Selection, any>): Reads<Name, F, A, any> => {
     const run = (read: 'all' | 'first' | 'count') =>
       Effect.flatMap(chosen, (query) => call(`List${name}`, { read, ...query }))
-    // Checked and copied here, so later changes to the caller's object do not count.
-    const add = (exit: Exit.Exit<object, Schema.SchemaError>, key: 'where' | 'orderBy') => {
-      const added = Exit.map(exit, (value) => {
-        const copy = structuredClone(value)
-        return key === 'where' ? [copy] : Object.entries(copy)
-      })
-      return reads(
-        Effect.zipWith(chosen, checked(added), (query, more) => ({
-          ...query,
-          [key]: [...query[key], ...more],
+    const add = (added: Exit.Exit<object, Schema.SchemaError>) =>
+      reads(
+        Effect.zipWith(chosen, checked(added), ({ where, orderBy }, more: Partial<Selection>) => ({
+          where: [...where, ...(more.where ?? [])],
+          orderBy: [...orderBy, ...(more.orderBy ?? [])],
         })),
       )
-    }
     return {
-      where: (filter) => add(decodeFilter(filter), 'where'),
-      orderBy: (order) => add(decodeOrder(order), 'orderBy'),
+      // Checked and copied here, so later changes to the caller's object do not count.
+      where: (filter) =>
+        add(
+          Exit.map(decodeFilter(filter), (valid) => ({
+            where: Object.entries(structuredClone(valid)),
+          })),
+        ),
+      orderBy: (order) => {
+        // Checking puts the fields in the model's order, but the caller's order decides.
+        const asked = Object.keys(order)
+        const inOrder = (valid: Readonly<Record<string, unknown>>) => ({
+          orderBy: asked.map((key) => [key, valid[key]]),
+        })
+        return add(Exit.map(decodeOrder(order), inOrder))
+      },
       list: () =>
         Effect.map(run('all'), (records: ReadonlyArray<object>) => records.map(withMethods)),
       first: () =>

@@ -94,8 +94,9 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   a new query, so you can keep one and build on it.
   Without `orderBy` the oldest comes first, and age also settles ties. Empty
   fields sort lowest, and capitals before small letters. `first` fails with
-  `NotFound` when nothing matches. `count` has no limit. Up to 100 values fit in
-  one query. A `oneOf` list counts as one, except on `number` fields.
+  `NotFound` when nothing matches. `count` has no limit. One query
+  takes up to 50 conditions and 90 values, and more fails with `InvalidInput`. A
+  `oneOf` list counts as one value, except on `number` fields.
 - **IDs.** Each model has its own ID type, `Id<typeof Contact>`, written
   `contact_…`. A deal's ID passed to `Contact.find` is a type error. Check text
   from outside, such as a URL, with `Contact.isId(text)`.

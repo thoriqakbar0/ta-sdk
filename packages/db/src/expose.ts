@@ -95,7 +95,8 @@ interface Prepared {
   readonly description: string
   readonly schema: Schema.Top
   readonly describe?: (json: Json) => Json
-  readonly run: (input: any) => Effect.Effect<any, unknown, Operations>
+  /** `sent` is the same input as the caller wrote it, with its keys in their order. */
+  readonly run: (input: any, sent: any) => Effect.Effect<any, unknown, Operations>
 }
 
 /**
@@ -151,8 +152,9 @@ export const expose = <const M extends AnyModel>(
     'Every condition in `where` must hold, and without it all match. ' +
     '`null` means empty, and `min` and `max` include both ends.'
   const sorting = 'Oldest first, unless `orderBy` says otherwise.'
-  const chosen = (input: { readonly where?: object; readonly orderBy?: object }) =>
-    members.where(input.where ?? {}).orderBy(input.orderBy ?? {})
+  // The order of the keys in `orderBy` decides, and only what was sent still has it.
+  const chosen = ({ where = {} }: { where?: object }, { orderBy = {} }: { orderBy?: object } = {}) =>
+    members.where(where).orderBy(orderBy)
 
   const prepared: Record<string, Prepared> = {
     create: {
@@ -189,14 +191,14 @@ export const expose = <const M extends AnyModel>(
         `Lists the ${name} records you may see that match, at most ${maxList}. ${matching} ${sorting} ` +
         `Returns them as \`records\`, each with ${record}.`,
       ...sorted,
-      run: (input) => Effect.map(chosen(input).list(), (records) => ({ records })),
+      run: (input, sent) => Effect.map(chosen(input, sent).list(), (records) => ({ records })),
     },
     first: {
       kind: 'read',
       description:
         `Finds the first ${name} record that matches. ${matching} ${sorting} Returns it: ${record}.`,
       ...sorted,
-      run: (input) => chosen(input).first(),
+      run: (input, sent) => chosen(input, sent).first(),
     },
     count: {
       kind: 'read',
@@ -268,7 +270,7 @@ export const expose = <const M extends AnyModel>(
           Effect.mapError((error) => invalidInput(name, error)),
           Effect.flatMap((valid) => {
             const wrong = wrongMoments(input, valid)
-            if (wrong.length === 0) return run(valid)
+            if (wrong.length === 0) return run(valid, input)
             const issue = wrong.map((path) => `${path}: Expected ISO 8601 text with a zone and a real day`)
             return Effect.fail(new InvalidInput({ model: name, issue: issue.join('\n') }))
           }),

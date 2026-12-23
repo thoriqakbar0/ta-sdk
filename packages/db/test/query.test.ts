@@ -146,6 +146,18 @@ for (const [name, database] of databases) {
           expect(yield* owners({ owner: 'desc' })).toEqual(['amy', 'Zed', 'Bob', undefined])
           expect(yield* owners({ seats: 'desc' })).toEqual(['Zed', 'Bob', 'amy', undefined])
           expect(yield* owners({ seats: 'desc', owner: 'asc' })).toEqual(['Bob', 'Zed', undefined, 'amy'])
+          // The order they are named in counts, not the order the model declares them in.
+          expect(yield* owners({ owner: 'asc', seats: 'desc' })).toEqual([undefined, 'Bob', 'Zed', 'amy'])
+          const [first] = expose(Deal, ['first'])
+          const youngest = { createdAt: 'desc', seats: 'desc' }
+          for (const [orderBy, owner] of [
+            [{ owner: 'desc', seats: 'desc' }, 'amy'],
+            [{ seats: 'desc', owner: 'desc' }, 'Zed'],
+          ] as const) {
+            expect(yield* first!.run({ orderBy })).toMatchObject({ owner })
+            expect((yield* Deal.orderBy(orderBy).first()).owner).toBe(owner)
+          }
+          expect(yield* first!.run({ orderBy: youngest })).not.toHaveProperty('owner')
           expect(yield* owners({ createdAt: 'desc' })).toEqual([undefined, 'Bob', 'amy', 'Zed'])
           const chained = Deal.orderBy({ seats: 'desc' }).orderBy({ owner: 'asc' })
           expect((yield* chained.where({ seats: 2 }).first()).owner).toBe('Bob')
@@ -203,9 +215,37 @@ for (const [name, database] of databases) {
           const ids = Array.from({ length: 5000 }, (_, index) => `deal_${index}` as const)
           expect(yield* Deal.where({ id: { oneOf: [...ids, id] } }).count()).toBe(1)
           const amounts = (length: number) => ({ amount: { oneOf: Array.from({ length }, (_, i) => i / 7) } })
-          expect(yield* Deal.where(amounts(99)).count()).toBe(0)
-          const tooMany = yield* Effect.flip(Deal.where(amounts(100)).list())
-          expect(tooMany).toMatchObject({ _tag: 'InvalidInput', issue: expect.stringContaining('101 values') })
+          const chained = (length: number) =>
+            Array.from({ length }).reduce<ReturnType<typeof Deal.where>>(
+              (query) => query.where({ owner: { not: 'x' } }),
+              Deal.where({ seats: 1 }),
+            )
+          for (const full of [Deal.where(amounts(90)), chained(44).where({ title: { oneOf: ['zz'] } })]) {
+            const answers = yield* Effect.all([full.list(), full.count(), full.exists(), tagOf(full.first())])
+            expect(answers).toEqual([[], 0, false, 'NotFound'])
+          }
+          for (const [query, issue] of [
+            [Deal.where(amounts(91)), '91 values'],
+            [chained(50), '51 conditions'],
+          ] as const) {
+            for (const failed of [yield* Effect.flip(query.list()), yield* Effect.flip(query.count())]) {
+              expect(failed).toMatchObject({ _tag: 'InvalidInput', issue: expect.stringContaining(issue) })
+            }
+          }
+
+          // Whoever calls the operation without `where` gets the same refusals.
+          const { call } = yield* Operations
+          const known = { read: 'all', where: [['seats', 1]], orderBy: [['seats', 'asc']] }
+          expect(yield* call('ListDeal', known)).toHaveLength(1)
+          for (const [where, orderBy] of [
+            [[['titel', 'aa']], []],
+            [[['secret', 'hidden']], []],
+            [[{ seats: 1 }], []],
+            [[], [['secret', 'asc']]],
+          ]) {
+            const direct = yield* Effect.exit(call('ListDeal', { read: 'all', where, orderBy }))
+            expect(direct._tag).toBe('Failure')
+          }
 
           const odd = ['a\0b', 'a', "o'k", '%', '👍"\\']
           for (const title of odd) yield* Deal.create({ title: `${title}!`, seats: 2 })
