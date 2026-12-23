@@ -1,0 +1,44 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels its older run. Runs on main always finish.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Installs the pnpm version named in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # the oldest version package.json allows
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Each step reports its own result, and any failure fails the job.
+      # `pnpm -r` finds every package in pnpm-workspace.yaml.
+      - parallel:
+          - name: Import check
+            run: pnpm check:imports
+          - name: Import tool tests
+            run: python3 tools/package-layers/test_checks.py
+          - name: Typecheck
+            run: pnpm -r --no-bail typecheck
+          - name: Tests
+            run: pnpm -r --no-bail test
