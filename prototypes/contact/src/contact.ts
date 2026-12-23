@@ -19,11 +19,13 @@ export class ContactCreated extends Domain.Event('ContactCreated', {
 
 export class ContactExists extends Domain.Rejection('ContactExists') {}
 
+export class EmailTaken extends Domain.Rejection('EmailTaken') {}
+
 export class CreateContact extends Domain.Command('CreateContact', {
   middleware: [Access],
   input: { contactId: Schema.String, name: Schema.String, email: Schema.String },
   events: [ContactCreated],
-  rejects: [ContactExists],
+  rejects: [ContactExists, EmailTaken],
 }) {}
 
 export class Contact extends Domain.Aggregate('Contact', {
@@ -91,4 +93,31 @@ export class CrmApi extends Domain.Api('CrmApi', {
   model: Crm,
   commands: ['CreateContact'],
   queries: ['ListContacts'],
+}) {}
+
+/** The same contact with its row written by the platform, so no projection is needed. */
+export class ListStoredContacts extends Domain.Query('ListStoredContacts', {
+  input: {},
+  success: Schema.Array(ContactRow),
+  middleware: [Access],
+}) {}
+
+export const ListStoredContactsLive = ListStoredContacts.toLayer(
+  Effect.gen(function* () {
+    const store = yield* ContactStore
+    return Effect.fn(function* () {
+      return yield* store.list((yield* CurrentActor).workspaceId)
+    })
+  }),
+)
+
+export class SqlCrm extends Domain.Model('SqlCrm', {
+  aggregates: [Contact],
+  queries: [ListStoredContacts],
+}) {}
+
+export class SqlCrmApi extends Domain.Api('SqlCrmApi', {
+  model: SqlCrm,
+  commands: ['CreateContact'],
+  queries: ['ListStoredContacts'],
 }) {}

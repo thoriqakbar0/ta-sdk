@@ -35,6 +35,24 @@ afterwards, through a projection. Two tests record what follows:
    Cloudflare, Rivet and Effect Cluster. None is a plain Node process with a
    SQLite file.
 
+## A mapping that closes both gaps
+
+`src/sql-platform.ts` hosts the aggregate in the app's own database through
+Domain's exported `Platform` service. Each command writes its events, state,
+receipt and row in one SQLite transaction or one D1 batch. The tests in
+`test/sql-platform.test.ts` pass on both databases:
+
+- A duplicate email is refused with `EmailTaken`. No event, receipt or row
+  stays, and the ID is still free.
+- After a restart, a resent command returns its first receipt, and an existing
+  ID is refused.
+- Of ten writers racing for one email or one ID, one wins.
+
+It covers create and list only. Projections, policies, views, live updates,
+scheduled commands and rewrites still use the in-memory host, so a database
+host for those is the remaining work. The `Platform` contract is exported but
+belongs to a beta, so each Domain upgrade needs these tests.
+
 ## Smaller notes
 
 - Domain's receipt type does not fit its own `atLeast` option when

@@ -5,10 +5,10 @@ import { describe, expect, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as SqlClient from 'effect/sql/SqlClient'
-import { Miniflare } from 'miniflare'
 import { AccessLive, Evidence } from '../src/access.ts'
 import { ContactRowsLive, Crm, CrmApi, ListContactsLive } from '../src/contact.ts'
 import { ContactStore, createTable, D1Store, SqliteStore } from '../src/store.ts'
+import { localD1 } from './local-d1.ts'
 
 const migrate = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -23,37 +23,9 @@ const Sqlite = SqliteStore.pipe(
 )
 
 const LocalD1 = Layer.unwrap(
-  Effect.gen(function* () {
-    const flare = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
-          new Miniflare({
-            workers: [
-              {
-                config: {
-                  name: 'local-d1',
-                  compatibilityDate: '2026-12-01',
-                  env: { DB: { type: 'd1' } },
-                  manifest: {
-                    mainModule: 'index.mjs',
-                    modulesRoot: '/',
-                    modules: {
-                      'index.mjs': {
-                        type: 'esm',
-                        contents: 'export default { fetch: () => new Response() }',
-                      },
-                    },
-                  },
-                },
-              },
-            ],
-          }),
-      ),
-      (instance) => Effect.promise(() => instance.dispose()),
-    )
-    const db = yield* Effect.promise(() => flare.getD1Database('DB'))
-    return D1Store.pipe(Layer.provide(migrate), Layer.provide(D1Client.layer({ db: db as never })))
-  }),
+  Effect.map(localD1, (db) =>
+    D1Store.pipe(Layer.provide(migrate), Layer.provide(D1Client.layer({ db }))),
+  ),
 )
 
 type Granted = Record<string, { workspaceId: string; grants: Set<string> }>
