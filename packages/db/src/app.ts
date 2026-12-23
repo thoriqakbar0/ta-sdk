@@ -7,7 +7,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { Database } from './database.ts'
 import { databaseHost, hostTables } from './host.ts'
-import { type Model, Operations } from './model.ts'
+import { type AnyModel, Operations } from './model.ts'
 
 /** The headers `AccessEvidence` checks for the current request. Empty means no caller. */
 export const RequestHeaders = Context.Reference<Readonly<Record<string, string>>>(
@@ -22,9 +22,15 @@ export const RequestHeaders = Context.Reference<Readonly<Record<string, string>>
  */
 export const models = (
   name: string,
-  list: ReadonlyArray<Model<any>>,
+  list: ReadonlyArray<AnyModel>,
 ): Layer.Layer<Operations, never, Database | AccessEvidence> => {
   const definitions = list.map(({ definition }) => definition)
+  // Domain lets two models share a command name. One grant would then allow both.
+  const seen = new Set<string>()
+  for (const operation of definitions.flatMap(({ operations }) => operations)) {
+    if (seen.has(operation)) throw new TypeError(`Two operations are named ${operation}. Rename one.`)
+    seen.add(operation)
+  }
   const Hosted = Domain.Model(name, {
     aggregates: definitions.map(({ aggregate }) => aggregate),
     queries: definitions.flatMap(({ queries }) => queries),
@@ -82,7 +88,7 @@ const createStatements = (table: SQLiteTable): ReadonlyArray<string> => {
 }
 
 /** Creates every table in an empty database. For tests and local use until migrations exist. */
-export const createTables = Effect.fn(function* (list: ReadonlyArray<Model<any>>) {
+export const createTables = Effect.fn(function* (list: ReadonlyArray<AnyModel>) {
   const { execute } = yield* Database
   const tables = [...hostTables, ...list.map(({ definition }) => definition.table)]
   yield* Effect.forEach(tables.flatMap(createStatements), execute, { discard: true })

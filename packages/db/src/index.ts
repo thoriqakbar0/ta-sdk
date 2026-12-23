@@ -1,13 +1,7 @@
+export type { Action, ActionReference } from './action.ts'
 export { createTables, models, RequestHeaders } from './app.ts'
 export { Database, type Query, WriteFailed, writeFailed } from './database.ts'
+export { maxList, type Version } from './definition.ts'
+export { Conflict, InvalidChange, InvalidInput, NotUnique } from './errors.ts'
 export { boolean, type Changes, type CreateInput, email, type PublicRecord, text } from './fields.ts'
-export {
-  Conflict,
-  InvalidInput,
-  maxList,
-  type Model,
-  model,
-  NotUnique,
-  Operations,
-  type Version,
-} from './model.ts'
+export { type Model, model, type ModelRecord, Operations } from './model.ts'

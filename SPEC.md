@@ -203,7 +203,7 @@ review visible when a rule grows from one reviewer to a shared policy.
 
 ```ts
 const editorial = approval({ by: Editor })
-const Article = model(articleFields)
+const Article = model('Article', articleFields)
   .use(approvable)
   .actions({
     publish: {
@@ -493,7 +493,9 @@ against native Alchemy Domain before committing to it.
 ### 01 — Models as Effect schemas
 
 A **model** is an Effect Schema enriched with persistence metadata, relationships
-and typed operations. Export the model by name from a singular file in `models/`.
+and typed operations. Its first argument names it. The name sets the table, the ID
+prefix, the operations and their grants, so renaming a variable or file never moves
+data. Export the model by name from a singular file in `models/`.
 Alchemy Domain executes its operations. The mapping from SDK models to Domain
 models remains open.
 
@@ -504,7 +506,7 @@ import { model, text, email, date, boolean, oneOf, belongsTo, auditable } from '
 import { Branch } from '~/models/branch'
 import { Company } from '~/models/company'
 
-export const Contact = model({
+export const Contact = model('Contact', {
   name: text.min(2).max(100).index().editable(),
   email: email.unique().editable(),
   phone: text.optional().editable(),
@@ -773,7 +775,7 @@ rules as generated writes. Keep server-managed fields protected from generic
 client writes.
 
 ```ts
-export const Deal = model(dealFields).actions({
+export const Deal = model('Deal', dealFields).actions({
   win: {
     *run(deal) {
       if (deal.stage !== 'open') {
@@ -821,7 +823,7 @@ them with `.use()` to preserve the boundaries between contributions.
 Defer multiple arguments to a single call.
 
 ```ts
-const Article = model({ title: text(), published: boolean().default(false) })
+const Article = model('Article', { title: text(), published: boolean().default(false) })
   .actions(publishing)
   .use(timestamps)
   .actions({ rename: { set: ['title'] } })
@@ -858,7 +860,7 @@ const manageable = (initial: string) =>
     .use(archivable)
     .actions({ qualify: { set: { status: 'qualified' } } })
 
-const Contact = model({ name: text() }).use(manageable('new'))
+const Contact = model('Contact', { name: text() }).use(manageable('new'))
 ```
 
 Use the same authoring contract for application, SDK and third-party
@@ -878,8 +880,8 @@ or required arguments. Apply this convention to SDK, application and
 third-party behaviors. A factory with required arguments has no bare form.
 
 ```ts
-const Article = model(articleFields).use(approvable)
-const PriorityLead = model(leadFields).use(manageable('priority'))
+const Article = model('Article', articleFields).use(approvable)
+const PriorityLead = model('PriorityLead', leadFields).use(manageable('priority'))
 ```
 
 Default and configured forms use the same composition and conflict checks.
@@ -1022,7 +1024,7 @@ must record neither event and leave both balances unchanged.
 same form in a record action and on each participant in a decision.
 
 ```ts
-const BaseDeal = model(dealFields)
+const BaseDeal = model('BaseDeal', dealFields)
 export const DealWon = BaseDeal.event({ amount: integer })
 
 export const Deal = BaseDeal.actions({
@@ -1630,7 +1632,7 @@ explicit strategy overrides when needed. Defer override syntax until a
 concrete use case requires it.
 
 ```ts
-const Contact = model({ owner: belongsTo(User) }).scope(workspace)
+const Contact = model('Contact', { owner: belongsTo(User) }).scope(workspace)
 const contacts = yield* Contact.with('owner').list()
 ```
 
@@ -1820,7 +1822,7 @@ import { api } from '@ta-sdk/core'
 import { model, text } from '@ta-sdk/db'
 import { workspace } from '@ta-sdk/tenancy'
 
-export const Document = model({
+export const Document = model('Document', {
   title: text.editable(),
 }).scope(workspace)
 
@@ -3051,10 +3053,10 @@ during registration.
 import { belongsTo, integer, model, text } from '@ta-sdk/db'
 import { workspace } from '@ta-sdk/tenancy'
 
-export const Branch = model({ name: text.editable() }).scope(workspace)
-export const Product = model({ name: text.editable() }).scope(workspace)
+export const Branch = model('Branch', { name: text.editable() }).scope(workspace)
+export const Product = model('Product', { name: text.editable() }).scope(workspace)
 
-export const Inventory = model({
+export const Inventory = model('Inventory', {
   product: belongsTo(Product),
   quantity: integer.default(0).readonly(),
 }).scope(Branch)
@@ -3138,7 +3140,7 @@ Use DECL-04.1 for a direct reviewer selector and a reusable policy.
 The application chooses the business states under APPROVAL-01.2.
 
 ```ts
-const Leave = model(leaveFields).use(approvable).actions({
+const Leave = model('Leave', leaveFields).use(approvable).actions({
   schedule: {
     approval: leave => leave.employee.manager,
     set: { status: 'scheduled' },
@@ -3146,7 +3148,7 @@ const Leave = model(leaveFields).use(approvable).actions({
 })
 
 const purchasing = approval({ by: DepartmentHead })
-const Order = model(orderFields).use(approvable).actions({
+const Order = model('Order', orderFields).use(approvable).actions({
   issue: {
     approval: purchasing,
     set: { status: 'issued' },
@@ -3216,7 +3218,7 @@ without requiring a business status field. Both forms support action-specific
 rules. Keep the default review independent of reviews for other actions.
 
 ```ts
-const Leave = model(leaveFields)
+const Leave = model('Leave', leaveFields)
   .use(approvable({ by: leave => leave.employee.manager }))
   .actions({
     extend: { approval: HR, set: ['end'] },
@@ -3454,7 +3456,7 @@ Require an explicit authorized choice when the relationship is ambiguous.
 ```ts
 import { billable } from '@ta-sdk/billing'
 
-const Workspace = model({ name: text() }).use(billable)
+const Workspace = model('Workspace', { name: text() }).use(billable)
 ```
 
 This declaration alone grants no billing authority, records no usage and
