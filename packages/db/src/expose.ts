@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
 import { maxList } from './definition.ts'
+import { isMoment, isNumeric } from './fields.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, jsonForm } from './inspect.ts'
 import { type AnyModel, type Operations, runAction } from './model.ts'
@@ -23,7 +24,7 @@ const formats: Partial<Record<InspectedInput['type'], string>> = {
   email: 'An email address.',
   url: 'A full http or https address.',
   date: 'A calendar day, as YYYY-MM-DD.',
-  datetime: 'A moment in time, as ISO 8601 text.',
+  datetime: 'A moment in time, as ISO 8601 text with a zone, such as 2026-12-23T09:30:00Z.',
 }
 
 type Json = ExposedOperation['input']
@@ -35,7 +36,14 @@ const describeInputs = (
   startOf: (key: string) => unknown = () => undefined,
 ): Json => {
   const properties = { ...(json['properties'] as Record<string, object> | undefined) }
-  for (const [key, { type, of, required }] of Object.entries(inputs)) {
+  for (const [key, { type, of, required, min, max }] of Object.entries(inputs)) {
+    if (isNumeric(type)) {
+      const limits = {
+        ...(min === undefined ? {} : { minimum: min }),
+        ...(max === undefined ? {} : { maximum: max }),
+      }
+      properties[key] = { ...properties[key], ...limits }
+    }
     const start = required ? undefined : startOf(key)
     const words = [
       of ? `The id of a ${of} record.` : formats[type],
@@ -67,6 +75,15 @@ const changesText = (
   const sets = shown.map(([key, value]) => `${key} to ${JSON.stringify(value)}`).join(', ')
   if (shown.length === all.length) return `Sets ${sets}.`
   return sets ? `Sets ${sets}, and changes data you cannot see.` : 'Changes data you cannot see.'
+}
+
+/** Where JSON text became a `Date` without being a full moment, as a path such as `changes.met`. */
+const wrongMoments = (sent: unknown, decoded: unknown, path = ''): ReadonlyArray<string> => {
+  if (decoded instanceof Date) return typeof sent === 'string' && isMoment(sent) ? [] : [path]
+  if (typeof decoded !== 'object' || decoded === null) return []
+  return Object.entries(decoded).flatMap(([key, value]) =>
+    wrongMoments((sent as Record<string, unknown>)[key], value, path ? `${path}.${key}` : key),
+  )
 }
 
 /** One operation before it is named: what it takes, and how the model runs that. */
@@ -204,7 +221,12 @@ export const expose = <const M extends AnyModel>(
       run: (input) =>
         decode(input).pipe(
           Effect.mapError((error) => invalidInput(name, error)),
-          Effect.flatMap(run),
+          Effect.flatMap((valid) => {
+            const wrong = wrongMoments(input, valid)
+            if (wrong.length === 0) return run(valid)
+            const issue = wrong.map((path) => `${path}: Expected ISO 8601 text with a zone and a real day`)
+            return Effect.fail(new InvalidInput({ model: name, issue: issue.join('\n') }))
+          }),
         ),
     }
   })

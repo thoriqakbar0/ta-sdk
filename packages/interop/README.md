@@ -97,13 +97,16 @@ grant to archive, so that call is refused:
   client of that server acts as that caller. Nothing the agent sends can change it.
 - **Input.** Changing a record takes its `id` and the `revision` last read, as in
   code. New values go under `changes` for `update`, and under `input` for an
-  action. Dates are ISO text.
+  action. Moments are full ISO text with a zone, such as `2026-12-23T09:30:00Z`.
+  Anything less is refused.
 - **Replies.** Public fields only. `list` gives `{ records }`, and `delete` gives
   `{ deleted }` with the id.
 - **Refusals.** A refused call has `isError`, a `code`, a `message`, often what to
   do `next`, and sometimes a `detail`, such as
   `name: Expected a string with at least 2 code points`. Give your own errors a
   `next` with `error('Code', { message, next })`.
+  When a private field is what failed, the agent is told not to retry.
+  `StillReferenced` names the models that point to the record, exposed or not.
 - **What stays hidden.** A failure without a public message, and any bug, reads
   `Something went wrong.` with no code. Your log names it. Descriptions never name
   private fields or private codes. If an action's own `input` asks for a private

@@ -278,7 +278,7 @@ It can refuse with:
         properties: {
           name: { type: 'string', minLength: 2, maxLength: 100 },
           email: { type: 'string', description: 'An email address.' },
-          met: { type: 'string', description: 'A moment in time, as ISO 8601 text.' },
+          met: { type: 'string', description: 'A moment in time, as ISO 8601 text with a zone, such as 2026-12-23T09:30:00Z.' },
         },
         required: ['name', 'email'],
         additionalProperties: false,

@@ -2,6 +2,12 @@ import { disclose } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
 import * as SchemaIssue from 'effect/SchemaIssue'
 
+/** For a private field, which the caller did not send and cannot fix. */
+const privateRefusal = {
+  message: 'The database refused data this app keeps private, so nothing changed.',
+  next: 'Do not retry. Tell whoever runs this app.',
+}
+
 /** Another record in the same scope already holds a unique value. `fields` leaves out private ones. */
 export class NotUnique extends Schema.TaggedError<NotUnique>()('NotUnique', {
   model: Schema.String,
@@ -10,6 +16,7 @@ export class NotUnique extends Schema.TaggedError<NotUnique>()('NotUnique', {
 disclose(NotUnique, {
   message: 'Another record already has a value that must be unique.',
   detail: ({ fields }) => fields.join(', '),
+  instead: ({ fields }) => (fields.length === 0 ? privateRefusal : undefined),
   next: 'Use a different value, or work with the record that has it.',
 })
 
@@ -24,6 +31,7 @@ export class MissingReference extends Schema.TaggedError<MissingReference>()('Mi
 disclose(MissingReference, {
   message: 'The input points to a record that does not exist, or that you may not see.',
   detail: ({ field }) => field,
+  instead: ({ field }) => (field === undefined ? privateRefusal : undefined),
   next: 'Find the record to point to, then use its id.',
 })
 

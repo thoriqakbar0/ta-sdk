@@ -44,6 +44,8 @@ interface PublicForm<E> {
   readonly next?: string
   /** Use only facts the caller may know, because this reads the failure's fields. */
   readonly detail?: (failure: E) => string | undefined
+  /** Other words for a case the usual ones do not fit. `undefined` keeps the usual ones. */
+  readonly instead?: (failure: E) => { readonly message: string; readonly next?: string } | undefined
 }
 
 /** Keyed by class prototype, so a value that only looks like a failure gets the generic view. */
@@ -116,7 +118,7 @@ export const error = <const Code extends string, const F extends OwnFields = {}>
 export const publicError = (failure: unknown): PublicError => {
   const form = publicForms.get(Object.getPrototypeOf(Object(failure)))
   if (!form) return generic
-  const { message, next } = form
+  const { message, next } = form.instead?.(failure) ?? form
   const detail = form.detail?.(failure)
   return {
     code: (failure as { readonly _tag: string })._tag,

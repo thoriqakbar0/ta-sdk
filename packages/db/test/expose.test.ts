@@ -1,6 +1,20 @@
 import { publicError } from '@ta-sdk/core'
-import { belongsTo, expose, MissingReference, model, StillReferenced, text } from '@ta-sdk/db'
+import {
+  belongsTo,
+  datetime,
+  expose,
+  integer,
+  MissingReference,
+  model,
+  NotUnique,
+  number,
+  Operations,
+  StillReferenced,
+  text,
+} from '@ta-sdk/db'
 import { expect, it } from '@effect/vitest'
+import * as Effect from 'effect/Effect'
+import * as Schema from 'effect/Schema'
 
 const Note = model('Note', { body: text.default('empty').editable() }).actions({
   clear: { set: { body: '' } },
@@ -41,7 +55,61 @@ it('explains links between models, and names no private one', () => {
 
   const refusal = { model: 'Page', field: 'noteId' }
   expect(publicError(new MissingReference(refusal))).toMatchObject({ detail: 'noteId' })
-  expect(publicError(new MissingReference({ model: 'Page' }))).not.toHaveProperty('detail')
+  // The agent did not send a private field, so it is not told to fix its input.
+  for (const failure of [
+    new MissingReference({ model: 'Page' }),
+    new NotUnique({ model: 'Page', fields: [] }),
+  ]) {
+    const shown = publicError(failure)
+    expect(shown).not.toHaveProperty('detail')
+    expect(shown.next).toBe('Do not retry. Tell whoever runs this app.')
+  }
   const kept = new StillReferenced({ model: 'Note', by: ['Page'] })
   expect(publicError(kept)).toMatchObject({ code: 'StillReferenced', detail: 'Page' })
+})
+
+it('sends the limits of a number', () => {
+  const Seat = model('Seat', {
+    row: integer.min(1).max(5).editable(),
+    price: number.min(0.5).nullable().editable(),
+  })
+  const [create] = expose(Seat, ['create'])
+  expect(create?.input).toMatchObject({
+    properties: { row: { minimum: 1, maximum: 5 }, price: { minimum: 0.5 } },
+  })
+})
+
+it.effect('takes only a full moment for a date, so no other one is stored', () => {
+  const Visit = model('Visit', { at: datetime.nullable().editable() }).actions({
+    move: { input: Schema.Struct({ to: Schema.Array(Schema.Date) }), set: (_, { to }) => ({ at: to[0] ?? null }) },
+  })
+  const [create, move] = expose(Visit, ['create', 'move'])
+  const ran: Array<unknown> = []
+  const operations = {
+    call: (_: string, input: any) =>
+      Effect.sync(() => {
+        ran.push(input.fields?.at ?? input.input?.to?.[0])
+        return { reply: {} }
+      }),
+  }
+  return Effect.gen(function* () {
+    const version = { id: 'visit_1', revision: 1 }
+    const wrong = ['2026-02-30T00:00:00Z', 'May 6', '2026-05-06', '2026-05-06T10:00:00', '2026-05-06T24:00:00Z', '1']
+    for (const at of wrong) {
+      expect(yield* Effect.flip(create!.run({ at }))).toMatchObject({
+        _tag: 'InvalidInput',
+        issue: expect.stringMatching(/^at: /),
+      })
+      expect(yield* Effect.flip(move!.run({ ...version, input: { to: [at] } }))).toMatchObject({
+        issue: expect.stringMatching(/^input\.to\.0: /),
+      })
+    }
+    expect(ran).toEqual([])
+    yield* create!.run({ at: '2024-02-29T09:30:00.120+02:00' })
+    yield* create!.run({ at: '2026-05-06T10:00Z' })
+    yield* move!.run({ ...version, input: { to: ['2026-05-06T10:00:00Z'] } })
+    const ten = new Date('2026-05-06T10:00:00.000Z')
+    expect(ran).toEqual([new Date('2024-02-29T07:30:00.120Z'), ten, ten])
+    yield* create!.run({ at: null })
+  }).pipe(Effect.provideService(Operations, operations))
 })
