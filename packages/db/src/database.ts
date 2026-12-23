@@ -26,7 +26,10 @@ interface QueryKind extends QueryEffectHKTBase {
 export class Database extends Context.Service<
   Database,
   {
-    readonly drizzle: Pick<SQLiteEffectDatabase<QueryKind, unknown>, 'select' | 'insert'>
+    readonly drizzle: Pick<
+      SQLiteEffectDatabase<QueryKind, unknown>,
+      'select' | 'insert' | 'update' | 'delete'
+    >
     /** Runs one statement outside any write. Used to create tables. */
     readonly execute: (sql: string) => Effect.Effect<void, WriteFailed>
     /** Runs every statement, or none of them. */

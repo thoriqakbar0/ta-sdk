@@ -19,7 +19,7 @@ const Contact = model('Contact', {
 const sam = { name: 'Sam', email: 'sam@example.com' }
 
 const setup = () => {
-  const all = ['CreateContact', 'FindContact', 'ListContact']
+  const all = ['Create', 'Update', 'Delete', 'Find', 'List'].map((verb) => `${verb}Contact`)
   const people: Record<string, { scope?: string; grants: Set<string> }> = {
     ana: { scope: 'w1', grants: new Set(all) },
     ben: { scope: 'w2', grants: new Set(all) },
@@ -157,6 +157,121 @@ for (const [name, database] of databases) {
       },
       slow,
     )
+
+    it.live(
+      'updates only what is given, for the revision the caller read',
+      () => {
+        const { app } = setup()
+        return Effect.gen(function* () {
+          const first = yield* Contact.create({ ...sam, phone: '1' })
+          const second = yield* Contact.update(first, { name: 'Sarah', active: false })
+          expect(second).toEqual({
+            ...first,
+            name: 'Sarah',
+            active: false,
+            revision: 2,
+            updatedAt: second.updatedAt,
+          })
+          expect(second.updatedAt.getTime()).toBeGreaterThanOrEqual(first.updatedAt.getTime())
+          expect(yield* Contact.find(first.id)).toEqual(second)
+
+          expect(yield* tagOf(Contact.update(first, { name: 'Late' }))).toBe('Conflict')
+          expect(yield* tagOf(Contact.delete(first))).toBe('Conflict')
+          expect(yield* Contact.update(second, {})).toEqual(second)
+          const third = yield* Contact.update(first.id, { phone: '2' }, { revision: 2 })
+          expect(third).toMatchObject({ name: 'Sarah', phone: '2', revision: 3 })
+          expect(yield* Contact.list()).toEqual([third])
+          // The private field survived every update.
+          const { drizzle } = yield* Database
+          const rows = yield* drizzle.select().from(Contact.definition.table)
+          expect(rows[0]).toMatchObject({ notes: 'secret' })
+        }).pipe(as('ana'), Effect.provide(app), Effect.provide(migrated))
+      },
+      slow,
+    )
+
+    it.live(
+      'refuses changes without the grant, from another scope or with bad input',
+      () => {
+        const { app } = setup()
+        return Effect.gen(function* () {
+          const contact = yield* Contact.create(sam).pipe(as('ana'))
+          const change = Contact.update(contact, { name: 'Taken' })
+          for (const [caller, expected] of [
+            ['lee', 'AccessDenied'],
+            ['ben', 'NotFound'],
+            ['w1', 'NotFound'],
+          ] as const) {
+            expect(yield* tagOf(change.pipe(as(caller)))).toBe(expected)
+            expect(yield* tagOf(Contact.delete(contact).pipe(as(caller)))).toBe(expected)
+          }
+          // Another scope cannot tell a wrong revision from a missing record.
+          const guess = Contact.delete(contact.id, { revision: 9 })
+          expect(yield* tagOf(guess.pipe(as('ben')))).toBe('NotFound')
+          for (const bad of [
+            { name: 'S' },
+            { status: 'customer' },
+            { notes: 'mine' },
+            { scope: 'workspace:w2' },
+            { revision: 7 },
+          ]) {
+            const update = Contact.update(contact, bad as { name: string })
+            expect(yield* tagOf(update.pipe(as('ana')))).toBe('InvalidInput')
+          }
+          const noRevision = Contact.delete(contact.id, {} as { revision: number })
+          expect(yield* tagOf(noRevision.pipe(as('ana')))).toBe('InvalidInput')
+          expect(yield* Contact.find(contact.id).pipe(as('ana'))).toEqual(contact)
+        }).pipe(Effect.provide(app), Effect.provide(migrated))
+      },
+      slow,
+    )
+
+    it.live(
+      'keeps unique values right through updates, deletes and a restart',
+      () => {
+        const { app } = setup()
+        return Effect.gen(function* () {
+          const restarted = <A, E, R>(use: Effect.Effect<A, E, R>) =>
+            use.pipe(Effect.provide(app, { local: true }))
+          const kim = yield* restarted(Contact.create({ name: 'Kim', email: 'kim@example.com' }))
+          const first = yield* restarted(Contact.create(sam))
+          expect(yield* restarted(tagOf(Contact.update(kim, { email: sam.email })))).toBe('NotUnique')
+          expect(yield* restarted(Contact.find(kim.id))).toEqual(kim)
+
+          yield* restarted(Contact.delete(first))
+          expect(yield* restarted(tagOf(Contact.find(first.id)))).toBe('NotFound')
+          expect(yield* restarted(tagOf(Contact.update(first, { name: 'Back' })))).toBe('NotFound')
+          expect(yield* restarted(tagOf(Contact.delete(first)))).toBe('NotFound')
+          const moved = yield* restarted(Contact.update(kim, { email: sam.email }))
+          expect(yield* restarted(Contact.list())).toEqual([moved])
+        }).pipe(as('ana'), Effect.provide(migrated))
+      },
+      slow,
+    )
+
+    it.live(
+      'lets one of ten racing changes win',
+      () => {
+        const { app } = setup()
+        return Effect.gen(function* () {
+          const contact = yield* Contact.create(sam)
+          const outcomes = yield* Effect.forEach(
+            Array.from({ length: 10 }, (_, n) => n),
+            (n) =>
+              Contact.update(contact, { name: `Racer ${n}` }).pipe(
+                Effect.map((updated) => updated.name),
+                Effect.catch((error) => Effect.succeed(error._tag)),
+              ),
+            { concurrency: 'unbounded' },
+          )
+          const winners = outcomes.filter((outcome) => outcome !== 'Conflict')
+          expect(winners).toHaveLength(1)
+          const found = yield* Contact.find(contact.id)
+          expect(found).toMatchObject({ name: winners[0], revision: 2 })
+        }).pipe(as('ana'), Effect.provide(app), Effect.provide(migrated))
+      },
+      slow,
+    )
   })
 }
 
@@ -168,6 +283,8 @@ it('infers what callers send and read', () => {
     readonly phone?: string
     readonly active?: boolean
   }>()
+  type Change = Parameters<typeof Contact.update>[1]
+  expectTypeOf<Change>().toEqualTypeOf<Partial<Input>>()
   type Found = Effect.Success<ReturnType<typeof Contact.find>>
   expectTypeOf<Found['status']>().toEqualTypeOf<string>()
   expectTypeOf<Found>().not.toHaveProperty('notes')

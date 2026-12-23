@@ -91,6 +91,9 @@ export type CreateInput<F extends Fields> = Flat<
   }
 >
 
+/** What a caller may send to `update`: any editable fields. Fields left out stay as they are. */
+export type Changes<F extends Fields> = Partial<CreateInput<F>>
+
 /** What a caller may read: system fields, and fields marked readonly or editable. */
 export type PublicRecord<F extends Fields> = Flat<
   {
