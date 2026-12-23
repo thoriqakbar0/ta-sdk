@@ -1,11 +1,9 @@
 import { AccessEvidence } from '@ta-sdk/core'
 import { boolean, createTables, Database, email, model, models, RequestHeaders, text } from '@ta-sdk/db'
-import { D1 } from '@ta-sdk/db/d1'
-import { SQLite } from '@ta-sdk/db/sqlite'
 import { describe, expect, expectTypeOf, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { localD1 } from './local-d1.fixture.test.ts'
+import { as, databases, tagOf } from './databases.fixture.test.ts'
 
 const Contact = model('Contact', {
   name: text.min(2).max(20).editable(),
@@ -40,15 +38,6 @@ const setup = () => {
   const app = models('Crm', [Contact]).pipe(Layer.provide(evidence))
   return { people, app }
 }
-
-const as = (id: string) => Effect.provideService(RequestHeaders, { 'x-actor': id })
-const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.map(Effect.flip(effect), (error) => error._tag)
-
-const databases: ReadonlyArray<readonly [string, Layer.Layer<Database>]> = [
-  ['SQLite', Layer.orDie(SQLite.layer({ filename: ':memory:' }))],
-  ['local D1', Layer.orDie(Layer.unwrap(Effect.map(localD1, D1.layer)))],
-]
 
 for (const [name, database] of databases) {
   const migrated = Layer.effectDiscard(Effect.orDie(createTables([Contact]))).pipe(
