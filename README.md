@@ -68,9 +68,9 @@ const won = yield* biggest.win()
 const Tools = mcp('Crm', [expose(Deal, ['list', 'win'])])
 ```
 
-An AI agent connected to this server has two tools, `ListDeal` and `WinDeal`, and no others. Each call
-needs the same grant and meets the same rules as Ana's. A refusal gives the
-agent a reason, and often what to do next.
+An AI agent connected to this server has two tools, `ListDeal` and `WinDeal`, and
+no others. Each call needs the same grant and meets the same rules as Ana's. A
+refusal gives the agent a reason, and often what to do next.
 
 ## What works today
 
@@ -107,6 +107,5 @@ file that an AI agent can run.
 | [TODO.md](TODO.md) | Which decisions are made and which are open. |
 
 **Changing the code?** `core` imports no other ta-sdk package. `db` and `interop`
-import only `core`. Run `pnpm typecheck`
-and `pnpm test` before you push. A change is done when someone who read only its
-README and types can predict what it does.
+import only `core`. Run `pnpm typecheck` and `pnpm test` before you push. A change
+is done when someone who read only its README and types can predict what it does.
