@@ -4,15 +4,26 @@ Models stored in your app's own database. Not published, and still
 experimental: names and signatures may change.
 
 ```ts
+import { error } from '@ta-sdk/core'
 import { boolean, email, model, models, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
+import { Layer } from 'effect'
+
+const AlreadyArchived = error('AlreadyArchived', 'This contact is already archived.')
 
 export const Contact = model('Contact', {
   name: text.min(2).max(100).editable(),
   email: email.unique().editable(),
   archived: boolean.default(false).readonly(),
 }).actions({
-  archive: { set: { archived: true } },
+  archive: {
+    errors: [AlreadyArchived],
+    *run(contact) {
+      if (contact.archived) return yield* AlreadyArchived()
+      return { archived: true }
+    },
+  },
+  restore: { set: { archived: false } },
   rename: { set: ['name'] },
   toggle: { set: (contact) => ({ archived: !contact.archived }) },
 })
@@ -46,6 +57,19 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `ArchiveContact`, and `Contact.archive.operation` holds that name. It runs on
   the revision its record was read at, and fails with `Conflict` after another
   change. Copying a record with `{ ...contact }` leaves its actions behind.
+- **Rules.** Use `run` instead of `set` when an action can refuse. It gets the
+  current record, returns the new values from an Effect or a generator, and may
+  fail only with an error listed in `errors`. Make one with `error` from
+  `@ta-sdk/core`, or list a tagged Effect error class. The caller gets that
+  same error, and nothing is written. Any other error is treated as a bug: the
+  caller sees no typed failure, and the server log names the action. Two actions
+  can share an error, but two errors of one model cannot share a code.
+  A value returned as `undefined` leaves its field unchanged.
+- **Input.** `input` says what the caller passes to `run` or a `set` function:
+  fields of the model as `['name']`, new ones as `{ reason: text.optional() }`,
+  or an Effect Schema that works both ways, so not a one-way hash. It is checked
+  before your code runs, and before the grant, so bad input gives `InvalidInput`
+  to any caller.
 - **Bad values.** `InvalidInput` means the caller sent something the model does
   not allow, and says which field. `InvalidChange` means an action's function
   gave such a value. It names the action, not the value, which may be private.
@@ -57,8 +81,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 ## Not built yet
 
-Actions with their own input, rules or failures, soft deletion and restore,
-clearing an optional field, erasure, filters, pagination, relationships,
-migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
+Custom action results, soft deletion and restore, clearing an optional field,
+erasure, filters, pagination, relationships, migrations, PostgreSQL, live reads, scheduled commands and Domain projections,
 policies and views. `list` returns at most 1000 records. `createTables` fills an
 empty database for tests and local use.

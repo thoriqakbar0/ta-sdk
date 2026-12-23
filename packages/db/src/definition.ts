@@ -5,7 +5,7 @@ import { integer, type SQLiteTable, sqliteTable, text, uniqueIndex } from 'drizz
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
-import { type Actions, prepareAction } from './action.ts'
+import { type Actions, type ErrorClass, prepareAction, tagOf } from './action.ts'
 import { Database } from './database.ts'
 import { Conflict, InvalidChange, NotUnique } from './errors.ts'
 import type { Fields } from './fields.ts'
@@ -155,12 +155,23 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const prepared = Object.entries(actions).map(([key, action]) =>
     prepareAction(name, fields, patch, key, action),
   )
-  const actionCommands = prepared.map(({ operation, input }) =>
+  // Domain keeps one class per code in a model, so a second would come back as the first.
+  const byCode = new Map<string, ErrorClass>()
+  for (const { key, errors } of prepared) {
+    for (const error of errors) {
+      const code = tagOf(error)
+      if ((byCode.get(code) ?? error) !== error) {
+        throw new TypeError(`${name}.${key} lists a second error named ${code}. Share one, or rename it.`)
+      }
+      byCode.set(code, error)
+    }
+  }
+  const actionCommands = prepared.map(({ operation, input, errors }) =>
     Domain.Command(operation, {
       middleware: [Access],
       input: { ...Version.fields, input },
       events: [Updated],
-      rejects: [NotFound, Conflict, NotUnique, InvalidChange],
+      rejects: [NotFound, Conflict, NotUnique, InvalidChange, ...errors],
       reply: record.fields,
     }),
   )
