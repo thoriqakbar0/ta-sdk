@@ -28,6 +28,7 @@ export const useReading = <Query extends object>(
   read: (operation: Operation) => Read<Query>,
   query: Query,
 ) => {
-  const { items, problem } = useList(operation ? asList(operation, read(operation)) : nothing, query as object)
+  const list = operation ? asList(operation, read(operation)) : nothing
+  const { items, problem } = useList(list, query as object)
   return { items: operation && items, problem }
 }

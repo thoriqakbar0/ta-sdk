@@ -58,12 +58,14 @@ export function Overview({ children, sums = noSums }: OverviewProps) {
 
 /** The usual charts of one model. */
 function Charts({ model, sum }: { model: Model; sum: Sum | undefined }) {
+  const dates = model.count ? model.fields.filter(isDated) : []
   return (
     <>
       {model.count && <ByState of={model.list} />}
       {sum && <ByState of={model.list} sum={sum} />}
-      {model.count &&
-        model.fields.filter(isDated).map(({ name }) => <ByWeek key={name} of={model.list} by={name} />)}
+      {dates.map(({ name }) => (
+        <ByWeek key={name} of={model.list} by={name} />
+      ))}
     </>
   )
 }

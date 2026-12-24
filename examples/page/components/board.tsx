@@ -87,8 +87,9 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
     return <p className="list-note list-loading">Loading</p>
   }
   if (records.length === 0) {
+    if (problem) return refusals([problem])
     const isNarrowed = Object.keys(query.filters).length > 0
-    return problem ? refusals([problem]) : <NoRecords model={model} place={place} isNarrowed={isNarrowed} />
+    return <NoRecords model={model} place={place} isNarrowed={isNarrowed} />
   }
 
   // A card that is gone cannot be dropped any more, also when nobody let go of it yet.

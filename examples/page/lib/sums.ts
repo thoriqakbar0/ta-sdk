@@ -12,12 +12,12 @@ export interface Sum<Name extends string = string> {
   readonly draw?: (sum: number) => ReactNode
 }
 
-type NumbersIn<Item> = {
-  [Name in keyof Item]-?: Item[Name] extends number | null ? Name : never
-}[keyof Item]
+type NumberIn<Item> = {
+  [Name in keyof Item & string]-?: Item[Name] extends number | null ? Name : never
+}[keyof Item & string]
 
 /** A `Sum` of the records of a list, so that a field that holds no number is a type error. */
-export type SumOf<Op extends ListOperation> = Sum<Exclude<NumbersIn<ItemOf<Op>>, 'revision'> & string>
+export type SumOf<Op extends ListOperation> = Sum<Exclude<NumberIn<ItemOf<Op>>, 'revision'>>
 
 export const drawSum = ({ draw = sayNumber }: Sum, sum: number): ReactNode => draw(sum)
 
@@ -60,7 +60,8 @@ export const readSums =
  */
 export const useSums = (model: Model, sum: Sum | undefined, where: Where, parts: ReadonlyArray<Where>) => {
   const field = summedField(model, sum)?.name ?? ''
-  const { items, problem } = useReading(field ? model.aggregate : undefined, readSums, { field, where, parts })
+  const aggregate = field ? model.aggregate : undefined
+  const { items, problem } = useReading(aggregate, readSums, { field, where, parts })
   // A list keeps what it had when it cannot be read again. An old sum would look like the new one.
   const [count, ...sums] = (problem ? [] : (items ?? [])) as ReadonlyArray<number>
   return { count, sums, problem }
