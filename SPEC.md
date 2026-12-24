@@ -489,7 +489,9 @@ The typed client is `client` from `@ta-sdk/interop/client`. It takes its types f
 the `Api` value the server runs, so nothing is generated and there is no separate
 `@ta-sdk/client` package. `@ta-sdk/react` holds the behavior pages share: running an
 operation, reading lists again after a change, wording refusals, and knowing what to
-offer. Components are files the app owns. React and Vite are approved for this
+offer. Components are files the app owns: the example CRM has a list, a board, a
+calendar, charts and settings, all drawn from `Api.outline`. A board moves a card only by
+running an action of the model. React and Vite are approved for this
 repository. PKG-01.9 still defers live queries and optimistic updates in
 `@ta-sdk/react`, and all of `@ta-sdk/forms` and `@ta-sdk/ui`. Preserve
 the browser contracts below for future work. Verify that a server-only

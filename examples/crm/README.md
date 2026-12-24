@@ -23,8 +23,9 @@ const pages = {
   Deal: (
     <ListScreen
       of={crm.ListDeal}
-      values={{ amount: (deal) => dollars.format(deal.amount) }}
+      values={{ amount: (deal) => <Money amount={deal.amount} /> }}
       Form={DealForm}
+      views={{ calendar: false }}
     />
   ),
 }
@@ -34,10 +35,41 @@ const pages = {
 | --- | --- |
 | How a value looks, in its column and in the record | `values` |
 | When an action such as Win is offered | `applies` |
+| Where an action leads on the board | `leadsTo`, for actions with a `run` function: [see below](#look-at-records-another-way) |
+| The list, board or calendar | `views`: your own component, or `false` to leave it out |
 | The form to add and edit | `Form`, a component that takes the props of [record-form.tsx](page/components/record-form.tsx) |
-| A whole page | Put your own component in `pages` instead of `<ListScreen>` |
+| A whole page | Put your own component in `pages` instead of `<ListScreen>`, or `false` to leave it out. `Overview` and `Settings` are pages too |
+| The charts on the first page | `Overview: <Overview>…</Overview>` in `pages`, with your own charts inside |
 | Colors, the font and round corners, light and dark | [page/theme.css](page/theme.css) |
 | Everything else | The component's own file in [page/components](page/components) |
+
+## Look at records another way
+
+Every list page offers the views its model can fill. The address holds the view, so a link or
+the Back button brings you to the same one.
+
+- **Board**, for a model with a state. A column for each state, and one for records without
+  any. Drag a card, or press its arrow, which also works by keyboard and touch. Both run an
+  action of the model, such as `WinDeal`, never a plain update. When the server refuses, the
+  card goes back and says why. An action that asks something opens its form first.
+- **Calendar**, for a model with a date. A month on a laptop, a list of days on a phone. It
+  goes by the first date of the model, and says how many records have none. For another date,
+  put `views={{ calendar: (props) => <Calendar {...props} by="startsOn" /> }}`.
+- **Overview**, the first page. How many there are of everything, and a chart for each state
+  and each date. The server counts, so a chart is never one page of a list. It says what it
+  covers. `NumberChart`, `BarChart` and `LineChart` in
+  [chart.tsx](page/components/chart.tsx) take any numbers you have.
+
+An action with `set` says by itself where it leads. One with `run` decides in its code, so the
+app says it: `leadsTo={{ win: 'won' }}`. Leave one out, and no card can be moved by it.
+
+## Settings
+
+A setting for the whole workspace is a model with one record, such as `Money` in
+[crm.ts](crm.ts). Name the model in [page/lib/pages.ts](page/lib/pages.ts), and its form stands
+on the Settings page instead of a page of its own. Roles decide who may change it, as they do
+for every model: Ben sees the currency, and only Ana may choose it. The currency is only how
+amounts are shown. Choosing another one converts nothing.
 
 ## Good to know
 
@@ -56,5 +88,6 @@ const pages = {
 - **Two people, one deal.** Who saves last is told that the deal changed, and keeps what they
   typed.
 
-Not built yet: charts, a calendar, a board, restoring deleted records, changing your name or
-password, and settings beyond Profile.
+Not built yet: restoring deleted records, saved views, and settings for one person. The API
+cannot do these yet: add up amounts, change your name or password, rename a workspace, invite
+people, and switch workspace.

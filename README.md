@@ -83,7 +83,7 @@ small CRM you can click. Win a deal as Ana, then log in as Ben: he has no Win bu
 the server would refuse him anyway. Sign up yourself, and you get your own empty workspace.
 
 Its pages draw themselves from the model. Add a field to `Deal`, and it is in the list, the
-record and the form. The [components](examples/crm/README.md) are files you own and change.
+record and the form, and on the board, the calendar or in a chart when it is a state or a date. The [components](examples/crm/README.md) are files you own and change.
 
 The page itself calls them as typed functions, with nothing generated:
 
@@ -111,7 +111,7 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model: lists, a board, a calendar, charts and settings. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
 | **Not yet** | Migrations, the `ta` command line, password reset, invitations, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
