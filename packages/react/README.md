@@ -132,7 +132,8 @@ values. Restoring deleted records is not read yet.
   changes, and call `crm.CountDeal()` directly when you only want an answer.
 - **Lists.** `items` is `undefined` until the first answer, also after the query changes. If
   reading again fails, the old items stay and `problem` says why. After an `AccessDenied` or
-  `NotLoggedIn` they go, because this person may no longer see them. An answer to an older
+  `NotLoggedIn` they go, because this person may no longer see them. They also go when the app no longer takes the
+  place where the next page starts, as after a lost branch, and the list starts again at its first page. An answer to an older
   question never replaces a newer one. Equal queries share one request. Nothing is kept once no
   component shows the list. After three pages, a change reads those three pages again.
 - **"Show the latest".** `useRefresh()` gives a function that reads everything again. Offer

@@ -206,6 +206,21 @@ describe('the pages of a list', () => {
     expect(list.titles()).toEqual(['a', 'b'])
     expect(list.get().problem).toBeUndefined()
   })
+
+  it('start again at the first one when the app no longer takes the cursor', async () => {
+    const { calls, list } = await twoPages()
+    list.more()
+    await settle()
+    const unfit = { code: 'InvalidInput', message: 'The input does not match.', detail: 'after: Another query' }
+    await calls[1]!.refuse(422, unfit)
+    // What was read before may no longer be theirs, so it does not wait for the new answer.
+    expect(list.get()).toMatchObject({ items: undefined, problem: undefined })
+    expect(calls[2]!.input).toEqual({ limit: 1 })
+    // A first page that does not fit is a mistake in the question, and asking again would not end.
+    await calls[2]!.refuse(422, unfit)
+    expect(list.get().problem?.code).toBe('InvalidInput')
+    expect(calls).toHaveLength(3)
+  })
 })
 
 describe('running an operation', () => {
@@ -456,6 +471,25 @@ describe('who is logged in', () => {
     void screen.refresh()
     await settle()
     expect(list.titles()).toBeUndefined()
+    await named('ListDeal').at(-1)!.give(page(['in Berlin']))
+    expect(list.titles()).toEqual(['in Berlin'])
+  })
+
+  it('takes them off too when that role was taken back between two pages', async () => {
+    const [berlin, london] = [{ within: 'berlin', grants: ['ListDeal'] }, { within: 'london', grants: ['ListDeal'] }]
+    const whoAmI = vi.fn(async () => ({ grants: [], branches: [berlin, london] }))
+    const { screen, named, show } = open({ whoAmI })
+    screen.session.start()
+    const list = show()
+    await settle()
+    await named('ListDeal')[0]!.give(page(['in London'], 'after-London'))
+    whoAmI.mockResolvedValue({ grants: [], branches: [berlin] })
+    list.more()
+    await settle()
+    await named('ListDeal')[1]!.refuse(422, { code: 'InvalidInput', message: 'The input does not match.' })
+    await settle()
+    expect(list.titles()).toBeUndefined()
+    expect(screen.session.state.get().session).toMatchObject({ me: { branches: [berlin] } })
     await named('ListDeal').at(-1)!.give(page(['in Berlin']))
     expect(list.titles()).toEqual(['in Berlin'])
   })
