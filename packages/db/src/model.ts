@@ -88,8 +88,9 @@ type Read<Name extends string> = Version & { readonly id: IdOf<Name> }
 type DeleteResult<E = StillReferenced> = Effect.Effect<void, WriteError | E, Operations>
 
 /**
- * Reads many records in the caller's scope. All of it needs the one grant
- * `List<Model>`. `where` and `orderBy` return a new query, so a query can be
+ * Reads many records in the caller's scope. All of it needs the grant `List<Model>`.
+ * Only `within` on a link to another model also needs the `List` grant of that model.
+ * `where` and `orderBy` return a new query, so a query can be
  * kept and reused. Nothing runs until one of the others is yielded, or its stream is run.
  */
 interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole, Own>
@@ -182,6 +183,7 @@ interface Recovery<Name extends string, F extends Fields, A> {
   /**
    * The deleted records in the caller's scope, read like any others. They have no actions.
    * All of it needs the grant `Restore<Model>`, because it is there for whoever may restore.
+   * Only `within` on a link to another model also needs the `List` grant of that model.
    */
   readonly deleted: Query<Name, Deleted<F>, {}, {}, unknown, false>
   /**

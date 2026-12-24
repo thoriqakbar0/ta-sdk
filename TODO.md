@@ -87,7 +87,7 @@ work. The implementation plan at the end tracks delivery separately.
     - [x] Relationship loading
     - [x] Many-to-many relationships
     - [x] Relationship filtering
-    - [~] Trees with `belongsTo(itself)`. Built, except filtering another model by a branch.
+    - [x] Trees with `belongsTo(itself)`. Built, also filtering another model by a branch.
     - [x] Constrained loading
     - [x] Named aggregates
     - [x] Field selection

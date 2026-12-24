@@ -74,7 +74,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   there is none. Unique values are unique within that scope.
 - **Reading many.** `where` narrows, `orderBy` sorts, and nothing runs until you
   end with `list`, `paginate`, `stream`, `first`, `count` or `exists`. All need only
-  `ListContact`:
+  `ListContact`, except `within` on a link to another model:
 
   ```ts
   const open = Deal.where({ stage: 'open', amount: { min: 1000 } })
@@ -207,6 +207,21 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   that may go in a circle, such as two people who are each other's partner. `within` leaves out the
   record you name. On a recoverable model it goes past deleted records to what is below them.
   In an action, name the model's own field, as in `input: ['parentId']`.
+
+  A link to such a model takes `within` too. It finds what belongs to that record or to any below it,
+  the record you name included, in one query:
+
+  ```ts
+  const Project = model('Project', { title: text.editable(), unit: belongsTo(Unit).editable() })
+
+  Project.where({ unitId: { within: nordics.id } }) // the projects of Nordics and of every unit below it
+  ```
+
+  The answer tells about the units, so it also needs the grant `ListUnit`, as loading them does. Without it
+  the read fails with `AccessDenied`. An ID from another workspace finds nothing.
+  Projects of a deleted unit are included, also when you name the deleted unit itself: they still exist,
+  and a total without them would be wrong. It works when callers can read exactly one link of `Unit` to itself. With none, or with two, `within` is a type error and fails
+  with `InvalidInput`.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
@@ -300,7 +315,7 @@ There are no migrations yet, so `.recoverable()` works only on a table that was 
 Custom action results, clearing an `.optional()` field
 that is not `.nullable()`, erasure, filters on related records, text search, bulk
 writes and restores, removing deleted records after a time, loading related records for agents and HTTP callers,
-cascading deletes, filtering other models by a whole branch, migrations, PostgreSQL, live
+cascading deletes, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`
 returns at most 1000 records. `createTables` fills an empty database for tests
 and local use.

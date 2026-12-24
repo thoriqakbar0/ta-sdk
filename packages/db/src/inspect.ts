@@ -2,7 +2,7 @@ import { AccessDenied, NotFound, publicMessageOf } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ErrorClass, ownErrors, strict, tagOf } from './action.ts'
 import { InvalidInput, StillReferenced } from './errors.ts'
-import { type AnyField, type Fields, isNumeric, startOf } from './fields.ts'
+import { type AnyField, type Fields, isNumeric, startOf, treeOf } from './fields.ts'
 import type { AnyModel } from './model.ts'
 import { maxPage } from './page.ts'
 
@@ -55,6 +55,11 @@ export interface InspectedOperation {
   readonly inputAsJson?: object
   /** The fields that `where` and `orderBy` take before this read. */
   readonly filters?: ReadonlyArray<string>
+  /**
+   * The grant a caller also needs to filter a field with `within`, by that field. Missing
+   * when no link here points into the tree of another model.
+   */
+  readonly withinNeeds?: Readonly<Record<string, string>>
   /** Where the new values come from. Missing when the operation sets none. */
   readonly changes?: ActionChanges
   readonly failures: ReadonlyArray<InspectedFailure>
@@ -166,6 +171,11 @@ const inputText = ({ onRecord, input, inputAsJson, filters }: InspectedOperation
   return parts.join(', ') || 'nothing'
 }
 
+const withinText = (needs: Readonly<Record<string, string>>) =>
+  Object.entries(needs)
+    .map(([key, grant]) => `the grant ${grant} for within on ${key}`)
+    .join(', ')
+
 const changesText = (changes: ActionChanges) => {
   if ('decidedBy' in changes) return `whatever its \`${changes.decidedBy}\` function returns`
   if ('fromInput' in changes) return changes.fromInput.join(', ')
@@ -188,6 +198,7 @@ const operationText = (name: string, operation: InspectedOperation) =>
   [
     `${name} needs the grant ${operation.grant}`,
     `  takes    ${inputText(operation)}`,
+    ...(operation.withinNeeds ? [`  also     ${withinText(operation.withinNeeds)}`] : []),
     ...(operation.changes ? [`  changes  ${changesText(operation.changes)}`] : []),
     `  fails    ${operation.failures.map(failureText).join(', ')}`,
   ].join('\n')
@@ -215,7 +226,7 @@ const inspectionText = ({ model, recoverable, fields, operations }: Inspection) 
  * @experimental
  */
 export const inspect = ({ definition }: AnyModel): Inspection => {
-  const { name, fields, actions, recoverable, rejects, query, deleted } = definition
+  const { name, table, fields, actions, recoverable, rejects, query, deleted } = definition
   const editable = Object.fromEntries(
     Object.entries(fields).filter(([, { settings }]) => settings.access === 'editable'),
   )
@@ -234,10 +245,21 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
   const fromInput = Object.keys(editable)
   const choice = { nullable: false, required: false }
   const oneId: InspectedOperation['input'] = { id: { type: 'id', nullable: false, of: name, required: true } }
+  const needs = query.keys.flatMap((key) => {
+    const field = fields[key]
+    const of = field && treeOf(key, field, table)?.of
+    return of ? [[key, `List${of}`] as const] : []
+  })
+  const withinNeeds = needs.length === 0 ? {} : { withinNeeds: Object.fromEntries(needs) }
   /** Every way to read many records, all through one Domain operation. */
   const readsOf = (grant: string, filters: ReadonlyArray<string>, runs = grant) => {
     const read = (also?: ReadonlyArray<ErrorClass>, input?: InspectedOperation['input']) =>
-      operation(grant, { onRecord: false, filters: [...filters], ...(input ? { input } : {}) }, also, runs)
+      operation(
+        grant,
+        { onRecord: false, filters: [...filters], ...withinNeeds, ...(input ? { input } : {}) },
+        also,
+        runs,
+      )
     return {
       list: read(),
       paginate: read([], {

@@ -42,6 +42,8 @@ export interface Target {
   readonly prefix: string
   readonly table: SQLiteTable & Record<string, any>
   readonly recoverable: boolean
+  /** Its link to itself, when callers can read exactly one. That one says what is below a record. */
+  readonly tree?: string | undefined
 }
 
 /** The model a field belongs to, as the target of `belongsTo(itself)`. */
@@ -59,10 +61,22 @@ export interface Link {
 }
 
 /**
- * `limited` fields take `.min()` and `.max()`. `ordered` ones have a before and an
- * after. A `link` is stored under its name with `Id` added.
+ * The tree that `within` follows for this link of the model in `table`: the link's own when it
+ * points to its own model, and otherwise that of the model it points to. Not every one has a tree.
  */
-type Kind = 'plain' | 'limited' | 'ordered' | 'link'
+export const treeOf = (key: string, { settings: { target } }: AnyField, table: Target['table']) => {
+  if (!target) return undefined
+  if (!('table' in target)) return { table, field: key, of: undefined }
+  return target.tree === undefined ? undefined : { table: target.table, field: target.tree, of: target.name }
+}
+
+/**
+ * `limited` fields take `.min()` and `.max()`. `ordered` ones have a before and an
+ * after. A link is stored under its name with `Id` added. A `treeLink` points to another model
+ * whose records form a tree that callers see.
+ */
+type Kind = 'plain' | 'limited' | 'ordered' | LinkKind
+export type LinkKind = 'link' | 'treeLink'
 
 export const isNumeric = (type: Settings['type']) => type === 'integer' || type === 'number'
 /** Whether a filter can ask for a lowest and a highest value. */
@@ -316,13 +330,14 @@ export const belongsTo = <
   M extends { readonly isId: (value: any) => boolean; readonly definition: Target | 'itself' },
 >({
   definition,
-}: M): Field<Id<M>, false, false, 'private', 'link'> => {
+}: M): Field<Id<M>, false, false, 'private', HasTree<M> extends true ? 'treeLink' : 'link'> => {
   if (definition === 'itself') {
     const target = { name: 'itself', prefix: 'itself' }
     return new Field('text', idOf('itself') as never, { ...plain('id'), target })
   }
-  const { name, prefix, table, recoverable } = definition
-  return new Field('text', idOf(prefix) as never, { ...plain('id'), target: { name, prefix, table, recoverable } })
+  const { name, prefix, table, recoverable, tree } = definition
+  const target = { name, prefix, table, recoverable, tree }
+  return new Field('text', idOf(prefix) as never, { ...plain('id'), target })
 }
 
 export type AnyField = Field<any, boolean, boolean, Access, Kind, boolean>
@@ -391,19 +406,38 @@ type Named<F extends AnyField, Name extends string> =
 
 /** The fields as stored and read. A relationship named `company` becomes `companyId`. */
 export type Stored<Declared extends Fields, Name extends string> = {
-  readonly [K in keyof Declared as Of<Declared[K]>['kind'] extends 'link'
+  readonly [K in keyof Declared as Of<Declared[K]>['kind'] extends LinkKind
     ? `${K & string}Id`
     : K]: Named<Declared[K], Name>
 }
 
 /** The fields that point to their own model. */
 export type OwnLink<Name extends string, F extends Fields> = {
-  [K in keyof F]: Of<F[K]>['kind'] extends 'link'
+  [K in keyof F]: Of<F[K]>['kind'] extends LinkKind
     ? NonNullable<Of<F[K]>['value']> extends IdOf<Name>
       ? K
       : never
     : never
 }[keyof F]
+
+export type IsOne<T> = [T] extends [never]
+  ? false
+  : (T extends unknown ? (value: T) => void : never) extends (value: infer All) => void
+    ? [T] extends [All]
+      ? true
+      : false
+    : false
+
+type Readable<F extends Fields> = {
+  [K in keyof F]: Of<F[K]>['access'] extends 'private' ? never : K
+}[keyof F]
+
+/** Whether callers see exactly one tree of this model. */
+type HasTree<M> = M extends { readonly '~related'?: infer Facts }
+  ? NonNullable<Facts> extends { readonly name: infer Name extends string; readonly fields: infer F extends Fields }
+    ? IsOne<OwnLink<Name, F> & Readable<F>>
+    : false
+  : false
 
 export const stored = <const Declared extends Fields, const Name extends string>(
   model: Name,

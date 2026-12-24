@@ -2,7 +2,7 @@ import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import type { Mistake } from './action.ts'
 import type { Definition } from './definition.ts'
-import type { Fields, IdOf } from './fields.ts'
+import type { Fields, IdOf, IsOne, LinkKind } from './fields.ts'
 import type { Operations } from './operations.ts'
 import { defaultRelated, maxRelated, type Page } from './page.ts'
 
@@ -63,7 +63,7 @@ type By<R> = About<R> extends { readonly by: infer Chosen } ? Chosen : never
 
 /** The links of these fields to the named model that callers can read, without their `Id`. */
 export type LinkTo<F extends Fields, Name extends string> = {
-  [K in keyof F]: F[K]['~types']['kind'] extends 'link'
+  [K in keyof F]: F[K]['~types']['kind'] extends LinkKind
     ? F[K]['~types']['access'] extends 'private'
       ? never
       : NonNullable<F[K]['~types']['value']> extends IdOf<Name>
@@ -73,14 +73,6 @@ export type LinkTo<F extends Fields, Name extends string> = {
         : never
     : never
 }[keyof F]
-
-type IsOne<T> = [T] extends [never]
-  ? false
-  : (T extends unknown ? (value: T) => void : never) extends (value: infer All) => void
-    ? [T] extends [All]
-      ? true
-      : false
-    : false
 
 /** Each relationship as given, or the reason it cannot be loaded. */
 export type CheckedLoads<Name extends string, F extends Fields, Taken, W> = {

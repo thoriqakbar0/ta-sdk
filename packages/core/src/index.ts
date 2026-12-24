@@ -5,6 +5,7 @@ export {
   AccessLive,
   Actor,
   CurrentActor,
+  InputGrants,
   RequestHeaders,
   SharedGrant,
 } from './access.ts'

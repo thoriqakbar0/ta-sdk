@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
 import type { ExposedModelOperation, RecoverableModel, RecoveryCalls } from './exposed-types.ts'
-import { isMoment, isNumeric } from './fields.ts'
+import { isMoment, isNumeric, treeOf } from './fields.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, type InspectedOperation, jsonForm } from './inspect.ts'
 import { type AnyModel, runAction } from './model.ts'
@@ -174,9 +174,16 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
     }
   }
   const { filtered, sorted, paged } = filtersOf(definition.query)
-  const trees = readable.filter((key) => fields[key]?.of === name)
-  const below = trees
-    .map((key) => ` \`${key}: { within: id }\` finds everything below that record, however deep.`)
+  const below = readable
+    .flatMap((key) => {
+      const tree = treeOf(key, definition.fields[key]!, definition.table)
+      if (!tree) return []
+      if (!tree.of) return [` \`${key}: { within: id }\` finds everything below that record, however deep.`]
+      return [
+        ` \`${key}: { within: id }\` finds what points to that ${tree.of} or to any below it, ` +
+          `and also needs the grant List${tree.of}.`,
+      ]
+    })
     .join('')
   const matching =
     'Every condition in `where` must hold, and without it all match. ' +

@@ -10,6 +10,8 @@ not published, and names marked `@experimental` may change.
   the next one.
 - `SharedGrant` annotates an operation that needs another operation's grant, such as a
   list of deleted records that needs the grant to restore them.
+- `InputGrants` annotates an operation whose input can ask for more than its own grant covers, such
+  as a filter that reads another model. The caller then needs those grants too.
 - `RequestHeaders` holds the headers `AccessEvidence` checks for this request.
 - `CurrentActor` is the verified actor inside a handler.
 - `optional` turns `NotFound` into `null` and keeps every other failure.

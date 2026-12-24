@@ -69,6 +69,17 @@ export const SharedGrant = Context.Reference<string | undefined>('@ta-sdk/core/S
 })
 
 /**
+ * Annotates an operation whose input can ask for more than its own grant covers. Gives the
+ * grants this input needs as well.
+ *
+ * @experimental
+ */
+export const InputGrants = Context.Reference<(input: any) => ReadonlyArray<string>>(
+  '@ta-sdk/core/InputGrants',
+  { defaultValue: () => () => [] },
+)
+
+/**
  * Domain middleware that refuses a call before its handler runs. It protects
  * only operations that list it, and only calls made through a Domain Api. A
  * command sent straight to an aggregate skips it.
@@ -85,10 +96,13 @@ export const AccessLive = Layer.effect(
   Access,
   Effect.gen(function* () {
     const evidence = yield* AccessEvidence
-    return Effect.fn(function* (handler, { headers, rpc }) {
+    return Effect.fn(function* (handler, { headers, payload, rpc }) {
       const found = yield* evidence.resolve(headers)
-      const operation = Context.get(rpc.annotations, SharedGrant) ?? rpc._tag
-      if (!found?.grants.has(operation)) return yield* new AccessDenied({ operation })
+      const own = Context.get(rpc.annotations, SharedGrant) ?? rpc._tag
+      const { input } = payload as { readonly input?: unknown }
+      const needed = [own, ...Context.get(rpc.annotations, InputGrants)(input)]
+      const missing = needed.find((grant) => !found?.grants.has(grant))
+      if (!found || missing !== undefined) return yield* new AccessDenied({ operation: missing ?? own })
       return yield* Effect.provideService(handler, CurrentActor, found.actor)
     })
   }),

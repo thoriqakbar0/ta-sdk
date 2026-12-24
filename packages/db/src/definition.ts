@@ -1,5 +1,5 @@
 import * as Domain from '@alchemy.run/domain'
-import { Access, CurrentActor, NotFound, SharedGrant } from '@ta-sdk/core'
+import { Access, CurrentActor, InputGrants, NotFound, SharedGrant } from '@ta-sdk/core'
 import {
   and,
   asc,
@@ -462,7 +462,10 @@ export const define = (
       middleware: [Access],
       rejects: listRejects,
     }) {
-      static override readonly rpc = (super.rpc as Rpc.Rpc<string>).annotate(SharedGrant, grant)
+      static override readonly rpc = (super.rpc as Rpc.Rpc<string>)
+        .annotate(SharedGrant, grant)
+        // What is in a branch tells about the tree, so it needs the grant that loading its records does.
+        .annotate(InputGrants, ({ where }: ListInput) => query.treesIn(where).map((of) => `List${of}`))
     }
     const layer = List.toLayer(
       Effect.gen(function* () {
@@ -655,11 +658,14 @@ export const define = (
     },
   }
 
+  const readableTrees = links.filter(({ field, own }) => own && isReadable(field))
+
   return {
     name,
     fields,
     prefix,
     links,
+    tree: readableTrees.length === 1 ? readableTrees[0]!.field : undefined,
     recoverable,
     /** The names no field or action may have. */
     managed,
