@@ -8,7 +8,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { type Model, offered } from './model.ts'
+import type { Model } from './model.ts'
+import { Offer, offeredSomewhere, spotOf } from './offered.ts'
 import type { InputOf, ItemOf, ListOperation, Only, Operation, OutputOf, QueryOf } from './operation.ts'
 import type { Problem } from './problem.ts'
 import { Runner } from './run.ts'
@@ -153,7 +154,27 @@ export const useModels = (models: ReadonlyArray<Model>): ReadonlyArray<Model> =>
   const screen = useScreen()
   const { session } = useWatched(screen.session.state)
   return useMemo(
-    () => models.flatMap((model) => offered(model, (operation) => screen.isAllowed(operation)) ?? []),
+    () => models.flatMap((model) => offeredSomewhere(model, screen) ?? []),
     [models, screen, session],
   )
+}
+
+/**
+ * The same model with only what this person may do to this record, such as no `remove` on a unit
+ * outside their branch. `create` is there when they may add one in the same place, so
+ * `useOffered(project, { unitId }).create` tells it of a unit alone.
+ *
+ * Give it a record that this person sees. For a role that sees more than it may change, it first
+ * reads what is below the branch, and offers nothing until it knows. The server decides on every call.
+ *
+ * @experimental
+ */
+export const useOffered = (model: Model, record: object): Model => {
+  const screen = useScreen()
+  const { session } = useWatched(screen.session.state)
+  const { id, place } = spotOf(model, record)
+  const offer = useMemo(() => new Offer(screen, model, { id, place }), [screen, session, model, id, place])
+  const found = useWatched(offer.below)
+  if (found.thrown) throw found.thrown.error
+  return useMemo(() => offer.in(found), [offer, found])
 }

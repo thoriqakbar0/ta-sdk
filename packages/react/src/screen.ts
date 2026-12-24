@@ -1,4 +1,5 @@
 import { List, type ListState, nothingYet } from './list.ts'
+import { isClosedToBranches } from './model.ts'
 import type { ListOperation, Operation } from './operation.ts'
 import { SessionReader, type WhoAmI } from './session.ts'
 
@@ -68,15 +69,23 @@ export class Screen {
   }
 
   /**
-   * What the page may offer. The server decides again on every call. A grant in one branch counts
-   * too, because it opens the page, so a record outside that branch can still be refused.
+   * What the page may offer. The server decides again on every call. Held in one branch counts too,
+   * because it opens the page. `Offer` tells for one record.
    */
-  isAllowed({ operation }: Pick<Operation, 'operation'>): boolean {
+  isAllowed(operation: Pick<Operation, 'operation'>): boolean {
+    return this.heldIn(operation).length > 0
+  }
+
+  /** The branches in which this person may run it, or `everywhere`. */
+  heldIn(called: Pick<Operation, 'operation'>): 'everywhere' | ReadonlyArray<string> {
+    const { operation } = called
     const { session } = this.session.state.get()
-    if (session.status === 'noLogin' || this.#alwaysAllowed.has(operation)) return true
-    if (session.status !== 'loggedIn') return false
+    if (session.status === 'noLogin' || this.#alwaysAllowed.has(operation)) return 'everywhere'
+    if (session.status !== 'loggedIn') return []
     const { grants, branches = [] } = session.me
-    return [grants, ...branches.map((branch) => branch.grants)].some((held) => held.includes(operation))
+    if (grants.includes(operation)) return 'everywhere'
+    if (isClosedToBranches(called)) return []
+    return branches.filter((branch) => branch.grants.includes(operation)).map(({ within }) => within)
   }
 
   /** Asks nothing yet. The first component that watches does, and the others share its answer. */
