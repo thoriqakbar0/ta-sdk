@@ -184,12 +184,10 @@ const storeAggregate = Effect.fn(function* (
 
   /**
    * Whether a repeated command may be answered although its record is gone for good. The log still
-   * tells its scope, and nothing tells its branch any more. So a role in one hears only of a removal.
+   * tells its scope, and nothing tells its branch any more. So a role in one hears nothing.
    */
-  const mayHear = (sight: Sight, { event }: { readonly event: Json }, seen: StoredResult) => {
-    const isRemoval = seen._tag === 'Accepted' && 'stored' in seen && seen.stored.reply === null
-    return (event as { readonly scope?: string }).scope === sight.scope && (!sight.within || isRemoval)
-  }
+  const mayHear = (sight: Sight, { event }: { readonly event: Json }) =>
+    !sight.within && (event as { readonly scope?: string }).scope === sight.scope
 
   const send: AggregateStore['send'] = (id, command, meta) => {
     const stream = streamOf(id)
@@ -203,7 +201,7 @@ const storeAggregate = Effect.fn(function* (
         if (scope !== undefined && !sight.reaches(scope, line)) return notFound
         if (seen) {
           const log = yield* eventsOf(stream)
-          if (scope === undefined && log[0] && !mayHear(sight, log[0], seen)) return notFound
+          if (scope === undefined && log[0] && !mayHear(sight, log[0])) return notFound
           if (reusedBy(seen, meta)) return { _tag: 'Reused', commandId: meta.commandId }
           return sendResultOf(stream, seen, log)
         }

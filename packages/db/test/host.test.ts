@@ -199,7 +199,7 @@ for (const [name, database] of databases) {
     )
 
     it.live(
-      'says nothing about a record that is gone for good, except that it is gone',
+      'says nothing about a record that is gone for good to a role in one branch',
       () =>
         Effect.gen(function* () {
           const { berlin, inBerlin } = yield* organisation
@@ -211,12 +211,13 @@ for (const [name, database] of databases) {
           const written = yield* send(greta, 'UpdateProject', update, 'write')
           const remove = { id, revision: 2 }
           expect(yield* send(greta, 'ForceDeleteProject', remove, 'remove')).toBeUndefined()
-          for (const caller of [greta, ana]) expect(yield* send(caller, 'ForceDeleteProject', remove, 'remove')).toBeUndefined()
+          expect(yield* send(ana, 'ForceDeleteProject', remove, 'remove')).toBeUndefined()
           expect(yield* send(ana, 'UpdateProject', update, 'write')).toEqual(written)
-          // Nobody can tell any more in which branch it was.
-          expect(yield* send(greta, 'UpdateProject', update, 'write')).toBe('NotFound')
-          for (const [tag, input, at] of [['UpdateProject', update, 'write'], ['ForceDeleteProject', remove, 'remove']] as const) {
-            expect(yield* send(other, tag, input, at)).toBe('NotFound')
+          // Nobody can tell any more in which branch it was, so it reads as an ID that never existed.
+          for (const caller of [greta, other]) {
+            for (const [tag, input, at] of [['UpdateProject', update, 'write'], ['ForceDeleteProject', remove, 'remove']] as const) {
+              expect(yield* send(caller, tag, input, at)).toBe('NotFound')
+            }
           }
         }).pipe(Effect.provide(appOn(database))) as Effect.Effect<void>,
       30_000,
