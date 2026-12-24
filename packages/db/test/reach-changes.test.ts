@@ -92,6 +92,11 @@ for (const [name, database] of databases) {
             const saved = yield* Project.update(project, { ...given, title: 'Saved', unitId: berlin.id })
             expect(saved).toMatchObject({ ...given, title: 'Saved' })
             expect(yield* Paper.update(inBerlin.paper, { title: 'Saved', payerId: europe.id })).toMatchObject({ title: 'Saved' })
+            // A loop through a hidden record is refused as any other, and only this tells of it.
+            const mine = yield* Project.create({ title: 'Mine', unitId: berlin.id })
+            const hidden = yield* Project.find(inLondon.project.id).pipe(as('ana'))
+            yield* Project.update(hidden, { afterId: mine.id }).pipe(as('ana'))
+            expect(yield* tagOf(Project.update(mine, { afterId: saved.id }))).toBe('UnderItself')
             // Taken away once, it cannot be put back.
             const without = yield* Project.update(saved, { helperId: null })
             expect(yield* Effect.flip(Project.update(without, { helperId: london.id }))).toMatchObject(missing('Project', 'helperId'))
@@ -231,7 +236,7 @@ for (const [name, database] of databases) {
             const moved = yield* Project.update(seen, { unitId: london.id })
             yield* Project.delete(moved)
 
-            // A grant for the whole workspace is never narrowed.
+            // A grant for the whole workspace is never narrowed. The README warns that this gives a hidden record away.
             manages(shop.id)
             greta.grants = new Set(['UpdateProject'])
             const { id, revision } = inLondon.project
@@ -317,7 +322,7 @@ for (const [name, database] of databases) {
 }
 
 it.live(
-  'reads the way up in the trip that loads the record on local D1, one row for each level',
+  'reads the way up in the trip that loads the record on local D1, two rows for each level',
   () =>
     Effect.gen(function* () {
       const d1 = (yield* localD1) as any
