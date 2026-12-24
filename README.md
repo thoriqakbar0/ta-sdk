@@ -87,6 +87,10 @@ record and the form. The first state of a model also gives it a board and a char
 gives it a chart, and its first date a calendar. The [components](examples/crm/README.md) are
 files you own and change.
 
+`pnpm organisation` starts another app on the same components: units in units, five levels deep.
+Each page covers a whole branch, and a unit follows the settings of the one above it until it
+[sets its own](examples/organisation/README.md).
+
 The page itself calls them as typed functions, with nothing generated:
 
 ```ts
@@ -141,6 +145,8 @@ Open the address it prints: there is nothing to build. Read
 | [packages/react](packages/react/README.md) | Calling operations and showing lists in your own React components. |
 | [packages/core](packages/core/README.md) | Access and errors, which every package shares. |
 | [examples/crm](examples/crm/README.md) | A whole CRM with its pages, and how to change them. |
+| [examples/organisation](examples/organisation/README.md) | A company with regions, branches and teams, and settings that follow the level above. |
+| [examples/page](examples/page/README.md) | The components both examples use, to copy into your app. |
 | [SPEC.md](SPEC.md) | Where this is going. Much of it is not built yet. |
 | [TODO.md](TODO.md) | Which decisions are made and which are open. |
 

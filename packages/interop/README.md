@@ -14,7 +14,7 @@ Not published, and still experimental: names and signatures may change.
 
 To see it in a browser, run `pnpm crm` from the root of this repository. The whole app
 is [examples/crm/crm.ts](../../examples/crm/crm.ts). Its
-[server.ts](../../examples/crm/server.ts) shows how to put `api` behind Node's own
+[server.ts](../../examples/page/server.ts) shows how to put `api` behind Node's own
 HTTP server, next to the log in of [@ta-sdk/auth](../auth/README.md).
 
 ```ts

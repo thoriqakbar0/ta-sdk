@@ -6,6 +6,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "crm": "node --disable-warning=ExperimentalWarning examples/crm/server.ts",
+    "organisation": "node --disable-warning=ExperimentalWarning examples/organisation/server.ts",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   }

@@ -1,0 +1,24 @@
+# What the example pages share
+
+The components, the styles, the log in and the small server that
+[examples/crm](../crm/README.md) and [examples/organisation](../organisation/README.md) both use. It is not a
+package to install, and nothing here is published.
+
+**In your own app, copy this folder into it.** Then every file is yours, and you change it like any
+other. Here two examples use one copy, so an edit shows in both.
+
+| Where | What |
+| --- | --- |
+| [components](components) | Everything you see, one file for each part, with its styles beside it |
+| [lib](lib) | What the components work out: addresses, words, dates, what a form sends |
+| [public/theme.css](public/theme.css) | Colors, the font and round corners. An example can change them in a file of its own |
+| [start.tsx](start.tsx) | Draws an app on its page |
+| [server.ts](server.ts) | Serves the pages from their source, with the API and the log in beside them |
+| [demo.ts](demo.ts) | People to try an example as |
+
+`Entrance` shows the log in, and then the app. `pages` names what is different from the usual
+list screen, by the name of a model:
+
+```tsx
+<Entrance pages={{ Overview: false, Project: <ListScreen of={api.ListProject} top={<Branch />} /> }} />
+```

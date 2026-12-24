@@ -729,8 +729,9 @@ before implementing the affected contracts.
 
 **PKG-01.9 (partly built)** `@ta-sdk/react` holds the behavior pages share, and reads
 what a model has to show from `Api.outline`. The components are files in the app:
-[examples/crm](examples/crm/README.md) has them, on Vite: lists, a board, a calendar,
-charts and workspace settings. Restoring deleted records, saved views and settings for one
+[examples/page](examples/page/README.md) has them, on Vite: lists, a board, a calendar,
+charts and workspace settings. Two examples use them: [examples/crm](examples/crm/README.md), and
+[examples/organisation](examples/organisation/README.md) with settings that follow the level above. Restoring deleted records, saved views and settings for one
 person are not built. The API cannot add up amounts, and has no operation to change a name or
 password, rename a workspace, invite people or switch workspace. Packages
 for forms and UI stay deferred: keep their tasks below as backlog.
@@ -837,6 +838,7 @@ Server work and optional HTTP and OpenAPI support can proceed independently.
   - [ ] AI coding agent instructions
 - [ ] Reference applications
   - [ ] Personal task manager
+  - [x] Organisation (`pnpm organisation`: units in units, numbers for a whole branch, settings that follow the level above)
   - [~] Multitenant CRM (`pnpm crm`: log in, workspaces, and pages for deals, companies, people and tasks)
   - [ ] Subscription-based SaaS
   - [ ] Multi-branch inventory system
