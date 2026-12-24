@@ -72,6 +72,15 @@ An AI agent connected to this server has two tools, `ListDeal` and `WinDeal`, an
 no others. Each call needs the same grant and meets the same rules as Ana's. A
 refusal gives the agent a reason, and often what to do next.
 
+## Open it in a browser
+
+```ts
+const Api = api('Crm', [expose(Deal, ['create', 'list', 'win'])])
+```
+
+A page calls the same operations over HTTP, as `POST /WinDeal`. `pnpm crm` starts a
+small CRM you can click. Win a deal as Ana, try it as Ben, then win one from an old tab.
+
 ## What works today
 
 This is early. You can't build a whole app with it yet, nothing is published to
@@ -79,8 +88,8 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, on SQLite and Cloudflare D1. AI agents over MCP on the same machine. |
-| **Not yet** | HTTP API, typed client, migrations, the `ta` command line, sign-in, billing. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, on SQLite and Cloudflare D1. An HTTP API. AI agents over MCP on the same machine. |
+| **Not yet** | Typed client for the HTTP API, migrations, the `ta` command line, sign-in, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
 
@@ -90,18 +99,20 @@ You need Node 24 or newer and pnpm.
 
 ```sh
 pnpm install
-pnpm test
+pnpm crm
 ```
 
-Then read [example/crm.ts](packages/interop/example/crm.ts), a complete app in one
-file that an AI agent can run.
+Open the address it prints, and read
+[open-crm/crm.ts](packages/interop/example/open-crm/crm.ts) beside it. That one file is
+the whole app behind the page. For one that an AI agent can run, read
+[example/crm.ts](packages/interop/example/crm.ts).
 
 ## Find your way
 
 | Where | What |
 | --- | --- |
 | [packages/db](packages/db/README.md) | Models: fields, actions, links, filters and `inspect`. Start here. |
-| [packages/interop](packages/interop/README.md) | Running your app's operations from AI agents. |
+| [packages/interop](packages/interop/README.md) | Running your app's operations over HTTP and from AI agents. |
 | [packages/core](packages/core/README.md) | Access and errors, which every package shares. |
 | [SPEC.md](SPEC.md) | Where this is going. Much of it is not built yet. |
 | [TODO.md](TODO.md) | Which decisions are made and which are open. |
