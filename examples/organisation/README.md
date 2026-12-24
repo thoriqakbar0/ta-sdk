@@ -61,19 +61,36 @@ it would have to read the levels above one by one.
 
 ## Who sees what
 
-| | Ana, owner | Ben, member | Cleo, guest |
-| --- | --- | --- | --- |
-| Units and their settings | changes them | sees them | sees them |
-| Projects | all | adds and changes them, never deletes | sees them |
-| People | all | adds and changes them, never deletes | does not see them |
+| | Ana, owner | Ben, member | Cleo, guest | Greta, manager of Berlin |
+| --- | --- | --- | --- | --- |
+| Units and their settings | changes them | sees them | sees them | changes Berlin and those below it |
+| Projects | all | adds and changes them, never deletes | sees them | all of Berlin and below |
+| People | all | adds and changes them, never deletes | does not see them | all of Berlin and below |
 
 Units are records with a grant of their own. Somebody who may list projects but not units would see no
 branch and no currency: the unit reads "Not visible to you", and a budget is a bare number.
 
-A role holds for the whole workspace. There is no role for one branch yet, so Ben cannot be
-somebody who manages only Berlin. The models are ready for one: `.access({ within: 'unit' })` says
-that a project is seen from its unit. [@ta-sdk/db](../../packages/db/README.md#work-in-one-branch) can keep
-reading and changing to one branch. `@ta-sdk/auth` cannot give such a role yet.
+Greta has the same list of rights as Ana. What differs is one word where she gets them, in [demo.ts](demo.ts):
+
+```ts
+await Auth.addMember({ personId, workspaceId, role: 'manager', within: berlin.id })
+```
+
+Now guess: how many projects does Greta count, and what does a link to London show her?
+
+She counts 6, where Ana counts 17. The link says "This unit is not there", as for a unit that never existed. Lists,
+numbers, choices in a form and changes all keep to Berlin, because the server does, and the models say how:
+`.access({ within: 'unit' })` means that a project is seen from its unit. If Ana moves Berlin Shop under London,
+Greta no longer has it from her next click on.
+
+She can rename Berlin and set its holidays, but not move or delete it. Its place belongs to whoever has the level above.
+
+The pages are not made for her yet, so some of what she sees is wrong or of no use:
+
+- Berlin has a Delete button, and a parent to choose. The server refuses both.
+- A setting that Berlin follows from above says "Not set", and budgets show no currency. Both come from Europe, which she cannot see.
+
+There is no page to give or take back a role. Only the app's own code can do that.
 
 ## Where the pages come from
 

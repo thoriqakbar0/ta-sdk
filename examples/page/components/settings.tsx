@@ -3,7 +3,7 @@ import { type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import type { Me } from '../lib/me.ts'
 import { SettingsContext, usePageModels } from '../lib/pages.ts'
 import { textOf } from '../lib/values.ts'
-import { capital, labelOf, oneOf } from '../lib/words.ts'
+import { capital, labelOf, oneOf, sayRoles } from '../lib/words.ts'
 import { LogOut } from './log-out.tsx'
 import { Mark } from './mark.tsx'
 import { Page } from './page.tsx'
@@ -12,7 +12,8 @@ import { Refusal, TryAgain } from './refusal.tsx'
 import './settings.css'
 
 /** Every setting that works today, by whose it is: yours first, then the workspace's. */
-export function Settings({ me: { person, workspace, role } }: { me: Me }) {
+export function Settings({ me }: { me: Me }) {
+  const { person, workspace } = me
   const { settings } = usePageModels()
   return (
     <Page title="Settings">
@@ -24,7 +25,7 @@ export function Settings({ me: { person, workspace, role } }: { me: Me }) {
               <Mark name={person.name} />
               <strong>{person.name}</strong>
             </div>
-            <Facts all={[['Email', person.email], ['Role', capital(role)]]} />
+            <Facts all={[['Email', person.email], ['Role', sayRoles(me)]]} />
             <div>
               <LogOut />
             </div>

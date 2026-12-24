@@ -80,7 +80,7 @@ const idIn = <Id>(added: ReadonlyMap<string, Id>, name: string): Id => {
 
 /** Fills the demo through the same two APIs the page uses, without a network between. */
 export const addDemo = async (fetch: (request: Request) => Promise<Response>) => {
-  const cookie = await addPeople(Auth, people)
+  const { cookie } = await addPeople(Auth, people)
   const crm = client<typeof Api>('http://localhost/api', { fetch, headers: () => ({ cookie }) })
 
   await crm.CreateMoney({ currency: 'USD' })

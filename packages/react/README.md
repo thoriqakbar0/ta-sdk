@@ -60,7 +60,7 @@ It only hides or disables a button. The server decides, on every call. `run` doe
 at `isAllowed` either: run something you may not, and the server refuses it with
 `AccessDenied`, which you get as `problem`.
 
-`isAllowed` is true when `grants` holds the operation's own name, when the operation is in
+`isAllowed` is true when `grants`, or those of one of the `branches`, holds the operation's own name, when the operation is in
 `alwaysAllowed` or is your `logOut`, or when the app has no log in. It is false until the page knows who is
 logged in. Some reads share the grant of another operation: `CountDeal` and `AggregateDeal` need `ListDeal`.
 For those it always says false, so ask about the other one: `useOperation(crm.ListDeal).isAllowed`.
@@ -115,7 +115,7 @@ values. Restoring deleted records is not read yet.
 ## What to expect
 
 - **Who is logged in.** `whoAmI` is any function that gives `{ grants }`, and whatever else
-  your pages show. For nobody it gives `null`, or is refused with `NotLoggedIn`, as the
+  your pages show. It can add `branches`, a list of `{ grants }` for roles that hold in one branch only. For nobody it gives `null`, or is refused with `NotLoggedIn`, as the
   `WhoAmI` of [@ta-sdk/auth](../auth/README.md) is. `useSession()` tells which it is:
   `checking`, `loggedIn` with `me`, `loggedOut`, `unknown` when the first question got no
   answer, or `noLogin`. It is asked again after every change, and when an operation or a
@@ -132,7 +132,8 @@ values. Restoring deleted records is not read yet.
   changes, and call `crm.CountDeal()` directly when you only want an answer.
 - **Lists.** `items` is `undefined` until the first answer, also after the query changes. If
   reading again fails, the old items stay and `problem` says why. After an `AccessDenied` or
-  `NotLoggedIn` they go, because this person may no longer see them. An answer to an older
+  `NotLoggedIn` they go, because this person may no longer see them. They also go when the app no longer takes the
+  place where the next page starts, as after a lost branch, and the list starts again at its first page. An answer to an older
   question never replaces a newer one. Equal queries share one request. Nothing is kept once no
   component shows the list. After three pages, a change reads those three pages again.
 - **"Show the latest".** `useRefresh()` gives a function that reads everything again. Offer

@@ -32,7 +32,7 @@ const run = async (cookie: string, operation: string, body: object = {}) => {
   return { status: response.status, body: (await response.json()) as any, cookie: cookies.join('; ') }
 }
 
-/** Logs in as Ana, the owner, Ben, a member, or Cleo, a guest. */
+/** Logs in as Ana, the owner, Ben, a member, Cleo, a guest, or Greta, who manages Berlin. */
 const enter = async (name: string) => {
   const response = await fetch(`${address}/demo-people`)
   const people = (await response.json()) as any

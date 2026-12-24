@@ -77,6 +77,12 @@ export class List {
     } catch (error) {
       if (turn !== this.#newest) return
       const problem = knownProblem(error, 'read')
+      if (after !== undefined && problem?.code === 'InvalidInput') {
+        // The app no longer takes this cursor, as when the person lost a branch, so what was read before
+        // may not be theirs any more. Only the first page can still be asked for.
+        this.#session.checkAfter(asked)
+        return this.forget()
+      }
       if (problem && isDenied(problem)) {
         // What this person may no longer see does not stay on the screen.
         this.#shown = 0

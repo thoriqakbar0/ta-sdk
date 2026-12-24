@@ -14,9 +14,11 @@ export function Entrance({ underLogIn, ...shell }: Props) {
   const session = useMe()
   if (session.status === 'checking') return null
   if (session.status === 'loggedIn') {
-    const { person, workspace, role } = session.me
-    // Somebody else gets new pages, so nothing the person before them read is left on one.
-    return <Shell key={`${person.id} ${workspace.id} ${role}`} me={session.me} {...shell} />
+    const { person, workspace, role, branches } = session.me
+    // Somebody else gets new pages, and so does somebody whose roles changed. So nothing that was read
+    // before is left on one.
+    const key = JSON.stringify([person.id, workspace.id, role, branches])
+    return <Shell key={key} me={session.me} {...shell} />
   }
   if (session.status === 'unknown') {
     return (

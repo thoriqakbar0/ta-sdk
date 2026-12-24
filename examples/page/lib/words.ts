@@ -34,5 +34,18 @@ export const manyOf = (model: Pick<Model, 'name'>) => {
   return [...words, plural(last)].join(' ')
 }
 
+interface Roles {
+  readonly role?: string
+  readonly branches: ReadonlyArray<{ readonly role: string }>
+}
+
+/** What somebody is here, such as `Guest, manager in one branch`. */
+export const sayRoles = ({ role, branches }: Roles) => {
+  const inBranches = [...Map.groupBy(branches, (one) => one.role)].map(
+    ([name, { length }]) => `${name} in ${length === 1 ? 'one branch' : `${length} branches`}`,
+  )
+  return capital([...(role ? [role] : []), ...inBranches].join(', ') || 'no role')
+}
+
 /** What a button says, such as `Win`. */
 export const verbOf = ({ key }: Pick<Change, 'key'>) => (key === 'update' ? 'Edit' : capital(spaced(key)))

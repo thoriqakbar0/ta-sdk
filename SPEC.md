@@ -1964,7 +1964,9 @@ authorize a sensitive action with stale authentication.
 **Built so far** in [`@ta-sdk/auth`](packages/auth/README.md): sign-up, log in and log
 out by email and password, with the ordinary `balanced` limits of 1 hour idle and 24
 hours in all. A workspace is a Better Auth organization, and its member's role decides
-the grants. Three things differ from the design until they are built:
+the grants for the whole workspace. Roles in one branch are rows of a table of ours, `branchRole`, one for each member
+and branch. They are read on every call and go with the membership. `Auth.addMember` and `Auth.removeMember` change both, with
+`within` for a branch, and check no grant, so only the app's server calls them. Three things differ from the design until they are built:
 
 - Any call counts as activity, because a background call cannot be told apart yet.
 - Log in opens the workspace joined last. A tab cannot select its own yet.
@@ -3178,7 +3180,7 @@ A visible record still holds the ID of a hidden one it links to, and loading tha
 to such a model always includes `null`.
 
 **Revocation.** Roles and the tree are read in every call, so a moved unit or a lost role counts from the next one.
-A cursor is bound to the branches it was made for (SEC-05).
+A cursor is bound to the branches it was made for (SEC-05). A stream asks again for every 250 records, and ends there.
 
 **Changes.** A command on a record outside the branch fails with `NotFound`, before its revision or its receipt is looked at.
 A move needs the operation at both ends: a caller with only the first gets `MissingReference`, and so does one who
@@ -3192,12 +3194,16 @@ record in the branches that allow the delete, whether or not the caller may read
 from another workspace. Once a record is gone for good nothing tells its branch, so a role in one branch
 then gets `NotFound` too, also when it repeats the delete itself. No app can send a command ID yet, so a create does not list this `NotFound`.
 
-**Not built.** Unique values in each branch, and giving such a role with `@ta-sdk/auth`. Following the
+**Giving it.** `Auth.addMember({ personId, workspaceId, role, within })` of `@ta-sdk/auth` gives such a role, and
+`Auth.removeMember` takes it back (SEC-06.2). Neither looks `within` up: an ID of nothing, or of another workspace, covers nothing.
+
+**Not built.** Unique values in each branch, giving a role from a page, and pages that offer a branch manager only what the
+server accepts. Following the
 tree through another record, such as a comment through its project, is not planned: the comment needs its own link.
 A transfer that changes a record in each of two branches will need permission at both ends, and commits both sides or neither. Watches and
 queued work will have to stop when a branch is lost, also when no record changed.
 
-**Verified** by `reach.test.ts`, `reach-changes.test.ts` and `host.test.ts` in `packages/db/test`, and `packages/interop/test/reach.test.ts`, on SQLite and local D1. Every
+**Verified** by `reach.test.ts`, `reach-changes.test.ts` and `host.test.ts` in `packages/db/test`, `packages/interop/test/reach.test.ts`, and with real sessions by `branch-role.test.ts` in `packages/auth/test` and `packages/interop/test`, on SQLite and local D1. Every
 operation that `inspect` lists runs against a record inside the branch, one outside and an ID that
 never existed. The last two answers must be equal, and an operation without an expected answer fails the test.
 

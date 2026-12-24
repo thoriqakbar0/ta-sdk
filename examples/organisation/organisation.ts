@@ -89,9 +89,11 @@ export const Auth = auth({
   database: new DatabaseSync(':memory:'),
   secret: randomBytes(32).toString('hex'),
   address: { hosts: ['localhost:*', '127.0.0.1:*'] },
-  // A role holds for the whole workspace, not for one branch of it.
+  // What each role may do. Where it holds is said when somebody gets it: see `addMember` in demo.ts.
   roles: {
     owner: everything,
+    // Given in one unit, it holds there and in all below it.
+    manager: everything,
     // Adds and edits projects and people, and leaves the units as they are.
     member: everything.filter((name) => !/^(Create|Update|Delete|Configure)Unit$|^Delete/.test(name)),
     // Sees the units and their projects, and not who works there.
