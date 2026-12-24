@@ -145,7 +145,7 @@ function Record({ model, record, parts, filling, onFill, onDeleted }: RecordProp
       {others.map(({ other, field }) => (
         <PointingHere key={`${other.name} ${field.name}`} model={other} field={field} id={record.id} />
       ))}
-      <Changes model={model} record={record} onFill={onFill} onDeleted={onDeleted} />
+      <Changes model={model} record={record} applies={applies} onFill={onFill} onDeleted={onDeleted} />
       {filling && (
         <Dialog title={`${verbOf(filling)} ${name}`} onClose={() => onFill(undefined)}>
           <Form
@@ -160,9 +160,14 @@ function Record({ model, record, parts, filling, onFill, onDeleted }: RecordProp
   )
 }
 
+interface ChangesProps extends Omit<RecordProps, 'parts' | 'filling'> {
+  applies: ListParts['applies']
+}
+
 /** Edit, anything else with a form, and delete. Delete asks once more. */
-function Changes({ model, record, onFill, onDeleted }: Omit<RecordProps, 'parts' | 'filling'>) {
-  const { forms, remove } = model
+function Changes({ model, record, applies = () => true, onFill, onDeleted }: ChangesProps) {
+  const { remove } = model
+  const forms = model.forms.filter(({ key }) => key === 'update' || applies(key, record))
   const [isSure, setSure] = useState(false)
   if (isSure && remove) {
     const isForGood = remove.kind === 'delete'
