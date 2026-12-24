@@ -400,13 +400,21 @@ of the units Berlin itself and all below it. For them nothing else exists:
   whole workspace is never narrowed: when it also needs a grant held only in a branch, it fails with `AccessDenied`.
 - **Several branches** add up, and a record in two of them counts once. Each read works in the branches that
   grant all it needs. So `within` on `unitId` finds only projects of branches with both `ListProject` and `ListUnit`.
+- **`with` checks each model on its own**, and `within` needs its grants together. Take `ListProject` for the whole workspace
+  and `ListUnit` in Berlin. `Project.with({ unit: Unit })` gives every project, with `unit: null` outside Berlin.
+  `Project.where({ unitId: { within: berlin.id } })` fails with `AccessDenied` for `ListUnit`.
+- **Another tree** is filtered by its own branches. If projects also stand on a shelf, `within` on `shelfId` finds something
+  only for somebody who has a branch in the tree of shelves too.
 - **It follows the tree.** Move a unit, and from the next call on its records are seen from its new place.
   The branch is read in every call, and nothing about it is stored on a project.
-- **Cursors** belong to the branches too. When those change, an old one fails with `InvalidInput`.
+- **Cursors and streams** belong to the branches too. When the caller's branches change, an old cursor fails with
+  `InvalidInput`, and a running stream ends with it.
 - **Loaded links may be `null`.** `Project.with({ unit: Unit })` gives `Unit | null` once `Unit` has `.access`, for every
-  caller, because the type cannot know who asks.
+  caller, because the type cannot know who asks. Somebody who sees everything can get `null` too, also for a required
+  link, if the link moved during the read and its old target was deleted.
 - **What can still show.** A visible record keeps the ID of a hidden one it links to, such as the `parentId` of Berlin.
-  The ID is random and nothing can be read with it.
+  The ID is random and nothing can be read with it. Somebody who may also create or change records in the whole
+  workspace learns whether such an ID still exists: linking to it works, or fails with `MissingReference`.
 - **Forgetting the mark hides too much, never too little.** For a list that everybody shares, such as products,
   give `ListProduct` for the whole workspace. Filtering `within` its tree still finds nothing for a role in one
   branch, unless that model has `.access` too.
@@ -414,6 +422,7 @@ of the units Berlin itself and all below it. For them nothing else exists:
 - **The app stops when it starts** if the link is not there, is private, or leads to a model that is not itself
   a tree with `.access`. So a comment on a project needs a `unit` of its own. It also stops for a unique field on a model
   with `.access`: "already taken" would tell about other branches.
+- **`access` is a reserved name.** No action can be called that.
 - `inspect(Project).within` is `'unit'`, and as text it says so in a sentence.
 
 A branch costs no extra query, but it is found again in each read. On local D1 with 2,000 units and 200,000

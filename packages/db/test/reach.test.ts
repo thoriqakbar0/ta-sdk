@@ -297,6 +297,47 @@ for (const [name, database] of databases) {
     )
 
     it.live(
+      'filters by another tree only for somebody with a branch in it',
+      () =>
+        run(
+          Effect.gen(function* () {
+            const { berlin, inBerlin } = yield* organisation
+            const shelf = yield* Shelf.create({ name: 'Top' }).pipe(as('ana'))
+            yield* Project.update(inBerlin.project, { shelfId: shelf.id }).pipe(as('ana'))
+            const onShelf = Project.where({ shelfId: { within: shelf.id } })
+            manages(berlin.id)
+            greta.grants = new Set(['ListShelf'])
+            expect(yield* onShelf.count()).toBe(0)
+            manages(berlin.id, shelf.id)
+            expect(titles(yield* onShelf.list())).toBe('Berlin project')
+          }),
+        ),
+      slow,
+    )
+
+    it.live(
+      'ends a stream when the branches change under it',
+      () =>
+        run(
+          Effect.gen(function* () {
+            const { berlin, london } = yield* organisation
+            const system = `'workspace:team', 1, 0, 0`
+            const { execute } = yield* Database
+            yield* execute(`with recursive n(i) as (select 1 union all select i + 1 from n where i < 600)
+              insert into project (id, scope, revision, createdAt, updatedAt, title, cost, unitId)
+              select 'project_' || i, ${system}, 'p', 1, '${berlin.id}' from n`)
+            manages(berlin.id, london.id)
+            const read = Project.stream().pipe(
+              Stream.tap(() => Effect.sync(() => manages(berlin.id))),
+              Stream.runDrain,
+            )
+            expect(yield* tagOf(read)).toBe('InvalidInput')
+          }),
+        ),
+      slow,
+    )
+
+    it.live(
       'reads a branch although a record outside it does not fit its model',
       () =>
         run(
@@ -450,6 +491,11 @@ describe('a model says which link decides', () => {
     const Coded = model('Coded', { code: text.unique().editable(), branch: belongsTo(Marked).editable() })
     expect(() => Coded.access({ within: 'branch' })).toThrow('Coded.code is unique in the whole workspace')
     expect(() => models('Org', [Marked, Loose])).toThrow('Loose.branchId points to Branch as it was before .access()')
+  })
+
+  it('and keeps `access` for itself', () => {
+    // @ts-expect-error The name is taken.
+    expect(() => Branch.actions({ access: { set: ['name'] } })).toThrow('access')
   })
 
   it('in any order with the rest', () => {
