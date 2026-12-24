@@ -15,6 +15,7 @@ import {
   type PreparedAction,
   strict,
 } from './action.ts'
+import type { Asked, CheckedAggregate, OnlyKnown, Results } from './aggregate.ts'
 import { define, type Definition, maxList, type systemFields, Version } from './definition.ts'
 import {
   type Conflict,
@@ -23,6 +24,7 @@ import {
   type MissingReference,
   type NotUnique,
   type StillReferenced,
+  type SumTooLarge,
   type UnderItself,
 } from './errors.ts'
 import {
@@ -135,6 +137,15 @@ interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole,
   /** How many records match, also past what `list` returns. */
   readonly count: () => Effect.Effect<number, AccessDenied | Invalid, Operations>
   readonly exists: () => Effect.Effect<boolean, AccessDenied | Invalid, Operations>
+  /**
+   * Calculates numbers from every record that matches, also past what `list` returns, and gives
+   * each under the name you choose. Takes 1 to 40 of `count`, `sum`, `avg`, `min` and `max`, each
+   * with a `where` of its own if it needs one. It is one read, so they all see the same records.
+   * `within` in any `where` needs the same extra grant as in the query itself.
+   */
+  readonly aggregate: <const G extends Readonly<Record<string, Asked<Name, F>>>>(
+    asked: G & OnlyKnown<Name, F, G>,
+  ) => Effect.Effect<Results<F, G>, AccessDenied | InvalidInput | SumTooLarge, Operations>
 }
 
 /** Records chosen with `where` or sorted with `orderBy`, not read yet. */
@@ -331,11 +342,17 @@ interface Selection {
   readonly orderBy: ReadonlyArray<unknown>
 }
 
+/** One aggregate as the caller wrote it, already checked. */
+type AskedFor = Omit<CheckedAggregate, 'where'> & { readonly where?: object }
+
 /** Which records a query reads: the ordinary ones, or the deleted ones. */
 interface ReadFrom {
   readonly operation: string
   readonly filter: (given: unknown) => Exit.Exit<Readonly<Record<string, unknown>>, Schema.SchemaError>
   readonly order: (given: unknown) => Exit.Exit<Readonly<Record<string, unknown>>, Schema.SchemaError>
+  readonly aggregates: Pick<Definition['aggregates'], 'isMoment'> & {
+    readonly decode: (given: unknown) => Exit.Exit<Readonly<Record<string, AskedFor>>, Schema.SchemaError>
+  }
   /** What the caller gets for the plain data of one record. */
   readonly record: (data: object) => object
 }
@@ -394,12 +411,16 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
   const decodePage = Schema.decodeUnknownEffect(PageRequest, strict)
   const readFrom = (
     operation: string,
-    { where, orderBy }: Definition['query'],
+    { query: { where, orderBy }, aggregates }: Pick<Definition, 'query' | 'aggregates'>,
     record: ReadFrom['record'],
   ): ReadFrom => ({
     operation,
     filter: Schema.decodeUnknownExit(where, strict),
     order: Schema.decodeUnknownExit(orderBy, strict),
+    aggregates: {
+      isMoment: aggregates.isMoment,
+      decode: Schema.decodeUnknownExit(aggregates.named as Schema.Codec<any>, strict),
+    },
     record,
   })
   const reads = (
@@ -407,10 +428,11 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
     chosen: Effect.Effect<Selection, any>,
     { loads = [], whole = false, by }: Partial<Pick<Source, 'loads' | 'whole' | 'by'>> = {},
   ): Query<Name, F, A, any, any, any> & { readonly [source]: Source } => {
-    const run = (read: 'all' | 'first' | 'count' | 'page', page: PageRequest = {}, each?: object) =>
-      Effect.flatMap(chosen, (query) =>
-        call(from.operation, { read, ...query, page, ...(each ? { each } : {}) }),
-      )
+    const run = (
+      read: 'all' | 'first' | 'count' | 'page' | 'aggregate',
+      page: PageRequest = {},
+      also: { readonly each?: object; readonly aggregates?: ReadonlyArray<CheckedAggregate> } = {},
+    ) => Effect.flatMap(chosen, (query) => call(from.operation, { read, ...query, page, ...also }))
     /** Refused before anything is read, so it depends on the query and not on the data. */
     const withinLimit = (atMost: number) => {
       const total = atMost * recordsWith(loads)
@@ -431,7 +453,9 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
     }, steady)
     const readEach: Source['readEach'] = (field, of, limit) =>
       Effect.gen(function* () {
-        const pages: ReadonlyArray<{ of: string; page: Page<object> }> = yield* run('all', {}, { field, of, limit })
+        const pages: ReadonlyArray<{ of: string; page: Page<object> }> = yield* run('all', {}, {
+          each: { field, of, limit },
+        })
         // Loaded for all of them at once, then given back to the page each came from.
         const loaded = yield* complete(pages.flatMap(({ page }) => page.items))
         let start = 0
@@ -508,12 +532,30 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
         ) as never,
       count: () => run('count'),
       exists: () => Effect.map(run('first'), (records: ReadonlyArray<object>) => records.length > 0),
+      aggregate: (asked) => {
+        // Checked and copied here, as `where` does.
+        const valid = Exit.map(from.aggregates.decode(asked), (named) =>
+          Object.entries(named).map(([key, { where = {}, ...one }]) => {
+            return [key, { ...one, where: Object.entries(structuredClone(where)) }] as const
+          }),
+        )
+        return Effect.gen(function* () {
+          const named = yield* checked(valid)
+          const { values } = yield* run('aggregate', {}, { aggregates: named.map(([, one]) => one) })
+          const results = named.map(([key, { kind, field }], index) => {
+            const value = values[index]
+            const isMoment = kind !== 'count' && value !== null && from.aggregates.isMoment(field)
+            return [key, isMoment ? new Date(value) : value]
+          })
+          return Object.fromEntries(results)
+        })
+      },
     }
     return query
   }
 
   const everything = Effect.succeed({ where: [], orderBy: [] })
-  const all = reads(readFrom(`List${name}`, definition.query, withMethods), everything, {
+  const all = reads(readFrom(`List${name}`, definition, withMethods), everything, {
     // A link to a recoverable model can lead to a deleted record, which no ordinary read gives.
     whole: !recoverable,
   })
@@ -526,7 +568,7 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
   const recovery = definition.deleted && {
     // Its own copy, because these records have no actions to run.
     deleted: reads(
-      readFrom(definition.deleted.operation, definition.deleted.query, (data) => ({ ...data })),
+      readFrom(definition.deleted.operation, definition.deleted, (data) => ({ ...data })),
       everything,
     ),
     restore: (target: string | Version, expected?: Expected) =>

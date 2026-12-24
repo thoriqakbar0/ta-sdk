@@ -735,6 +735,26 @@ parents with zero matching children and return an empty page for them.
 typed paths with independent filters. Aggregate authorized rows and fields in
 SQL. A limit on loaded deals must not truncate the revenue calculation.
 
+Built for the fields of the model itself, as the end of a query:
+
+```ts
+import { avg, count, sum } from '@ta-sdk/db'
+
+const { open, won, deals } = yield* Deal.where({ ownerId }).aggregate({
+  open: sum('amount', { where: { stage: 'proposal' } }),
+  won: sum('amount', { where: { stage: 'won' } }),
+  deals: count(),
+})
+```
+
+It is one read under the grant `List<Model>`, so all results see the same records. `within`
+in any filter needs the same extra grant as in the query itself. It takes the fields that
+`where` takes: `sum` and `avg` numbers, `min` and `max` also dates and datetimes. Empty
+fields are left out. Over nothing `count` and `sum` give 0, and the others `null`. A sum of an
+`integer` field is exact, or the call fails with `SumTooLarge`. One call takes 1 to 40
+aggregates. Paths through a link, such as `sum('deals.amount')`, and results beside each
+loaded record, as in the example under 04.8, are still open.
+
 **04.8 — Field selection.** Infer the result from `.select()` and nested
 selections. Return authorized output fields by default. Include `id` and
 `revision` by default for record-based writes. Keep internal join keys private.

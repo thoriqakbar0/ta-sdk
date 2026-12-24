@@ -73,7 +73,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 - **Scope.** Records belong to the caller's workspace, or to the caller when
   there is none. Unique values are unique within that scope.
 - **Reading many.** `where` narrows, `orderBy` sorts, and nothing runs until you
-  end with `list`, `paginate`, `stream`, `first`, `count` or `exists`. All need only
+  end with `list`, `paginate`, `stream`, `first`, `count`, `exists` or `aggregate`. All need only
   `ListContact`, except `within` on a link to another model:
 
   ```ts
@@ -99,6 +99,36 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `NotFound` when nothing matches. `count` has no limit. One query
   takes up to 50 conditions and 90 values, and more fails with `InvalidInput`. A
   `oneOf` list counts as one value, except on `number` fields.
+- **Adding up.** `aggregate` calculates in the database, from every record that matches:
+
+  ```ts
+  import { avg, count, sum } from '@ta-sdk/db'
+
+  const { open, won, deals } = yield* Deal.where({ ownerId }).aggregate({
+    open: sum('amount', { where: { stage: 'proposal' } }),
+    won: sum('amount', { where: { stage: 'won' } }),
+    deals: count(),
+  })
+  ```
+
+  | | Takes | Of nothing |
+  | --- | --- | --- |
+  | `count()` | no field | 0 |
+  | `sum('amount')` | an `integer` or `number` field | 0 |
+  | `avg('amount')` | an `integer` or `number` field | `null` |
+  | `min('closes')`, `max('closes')` | also a `date` or `datetime` | `null` |
+
+  Each takes a `where` like the query's, and both must hold. Empty fields are left out, so `avg`
+  divides only by the records that have a value. A field that callers cannot read is refused.
+  All of it is one read, so every result is from the same moment.
+
+  The sum of an `integer` field is exact. When it passes what JavaScript holds, about 9 quadrillion
+  either way, the whole call fails with `SumTooLarge`. A `number` field adds up as decimals do in
+  JavaScript, so its last digits can be off. Keep money as whole cents in an `integer`.
+
+  One call takes 1 to 40 aggregates. Each filter takes 50 conditions, and all filters
+  together 90 values. More fails with `InvalidInput`. The database reads every record that the
+  query matches, so on a very large table narrow the query itself.
 - **Pages.** `list` stops at 1000 records. `paginate` gives 50 at a time, or up to
   250 with `limit`:
 
@@ -313,7 +343,7 @@ There are no migrations yet, so `.recoverable()` works only on a table that was 
 ## Not built yet
 
 Custom action results, clearing an `.optional()` field
-that is not `.nullable()`, erasure, filters on related records, text search, bulk
+that is not `.nullable()`, erasure, filters on related records, adding up related records or by group, text search, bulk
 writes and restores, removing deleted records after a time, loading related records for agents and HTTP callers,
 cascading deletes, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`

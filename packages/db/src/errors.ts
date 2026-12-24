@@ -87,6 +87,20 @@ disclose(InvalidInput, {
   next: 'Fix what `detail` names, then call again.',
 })
 
+/**
+ * A sum is past what a JavaScript number holds, exactly for an `integer` field and at all for a
+ * `number` field. An average needs that sum too. `field` is the field that was added up.
+ */
+export class SumTooLarge extends Schema.TaggedError<SumTooLarge>()('SumTooLarge', {
+  model: Schema.String,
+  field: Schema.String,
+}) {}
+disclose(SumTooLarge, {
+  message: 'These numbers add up to more than can be given correctly.',
+  detail: ({ field }) => field,
+  next: 'Ask for smaller parts with `where`.',
+})
+
 const issuesOf = SchemaIssue.makeFormatterStandardSchemaV1({
   leafHook: (issue) => {
     const unknown =
