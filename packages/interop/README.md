@@ -1,8 +1,72 @@
 # @ta-sdk/interop
 
-Lets programs outside your app run its operations. `@ta-sdk/interop/mcp` serves
-them to AI agents over the Model Context Protocol (MCP). It needs no AI provider.
+Lets programs outside your app run its operations, and only the ones you list.
+
+- `api` from `@ta-sdk/interop/http` serves them over [HTTP](#http), for a web page
+  or another service.
+- `mcp` from `@ta-sdk/interop/mcp` serves them to [AI agents](#ai-agents) over the
+  Model Context Protocol (MCP). It needs no AI provider.
+
 Not published, and still experimental: names and signatures may change.
+
+## HTTP
+
+```ts
+const Api = api('Crm', [expose(Deal, ['create', 'list', 'win'])])
+
+const { fetch, dispose } = Api.serve(App) // (request: Request) => Promise<Response>
+```
+
+That is three routes and no others: `POST /CreateDeal`, `POST /ListDeal` and
+`POST /WinDeal`. Each is named after the grant it needs. The JSON body is the
+operation's input, and the JSON reply is its result:
+
+```http
+POST /WinDeal
+Authorization: Bearer ana
+Content-Type: application/json
+
+{ "id": "deal_…", "revision": 1 }
+```
+
+```http
+409 Conflict
+
+{
+  "code": "Conflict",
+  "message": "The record changed since you read it.",
+  "next": "Find it again, then retry with its new revision."
+}
+```
+
+- **Who is calling.** `AccessEvidence` reads the headers of each request, with
+  their names in lower case. Nothing in the body can change who that is.
+- **Status.** 200 with the result, or a refusal whose `code` decides the status:
+
+  | Status | Code |
+  | --- | --- |
+  | 400 | `InvalidInput`, or `InvalidJson` when the body is not JSON |
+  | 403 | `AccessDenied`, also when nobody is signed in |
+  | 404 | `NotFound` for a record, `UnknownOperation` for a path |
+  | 405 | `MethodNotAllowed`, for anything but `POST` |
+  | 409 | `Conflict` |
+  | 413 | `BodyTooLarge`, above 1 MiB |
+  | 415 | `UnsupportedContentType`, for anything but `application/json` |
+  | 422 | Any other public code, such as your own `DealNotOpen` |
+  | 500 | No code. The reply says only `Something went wrong.`, and your log says what |
+
+- **Other sites.** A form on another site cannot post here, because it cannot send
+  `application/json`. There are no CORS headers, so scripts on other sites are
+  refused by the browser.
+- **Path.** `api('Crm', [...], { path: '/api' })` gives `POST /api/WinDeal`. A query
+  string is ignored.
+- **Running it.** `fetch` uses only web standards, so it fits any server that has
+  `Request` and `Response`. It has run on Node, not yet on Cloudflare. The app
+  starts on the first request. If it cannot start, every request gets 500 until
+  you restart it. `dispose` stops it. If your own Effect server already
+  runs the app, use `Api.handle(request)` instead.
+
+## AI agents
 
 This is a complete server, and it is [example/crm.ts](example/crm.ts):
 
@@ -89,11 +153,13 @@ grant to archive, so that call is refused:
 }
 ```
 
+Exposure, input, filters, replies and refusals work the same over HTTP.
+
 - **Exposure.** Only the operations you name are listed or can be called. A
   misspelled name is a type error, and throws when declared.
 - **Access.** Exposing gives no permission. `AccessEvidence` is asked on every
   call, so a revoked grant stops the next one.
-- **Who is calling.** You set `headers`, and `AccessEvidence` reads them. Every
+- **Who is calling.** Over MCP you set `headers`, and `AccessEvidence` reads them. Every
   client of that server acts as that caller. Nothing the agent sends can change it.
 - **Input.** Changing a record takes its `id` and the `revision` last read, as in
   code. New values go under `changes` for `update`, and under `input` for an
@@ -126,11 +192,11 @@ grant to archive, so that call is refused:
 on an Effect `McpServer` that you run yourself. Its `headers` are fixed too, so do
 not put it on a server that several people share.
 
-Any package can supply operations: `mcp` takes anything that fits
+Any package can supply operations: `api` and `mcp` take anything that fits
 `ExposedOperation` from `@ta-sdk/core`. `expose` from `@ta-sdk/db` makes them from
 a model.
 
 ## Not built yet
 
-HTTP, where each request brings its own headers. An app CLI. MCP resources and
-prompts. Pages for `list`, which returns at most 1000 records.
+A typed client for the HTTP API, and an OpenAPI description of it. An app CLI. MCP
+resources and prompts. Pages for `list`, which returns at most 1000 records.
