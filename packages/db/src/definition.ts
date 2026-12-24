@@ -39,11 +39,10 @@ import {
   NotUnique,
   StillReferenced,
 } from './errors.ts'
-import { type AnyField, datetime, type Fields, isIdOf, startOf, type Target } from './fields.ts'
+import { type AnyField, datetime, type Fields, isIdOf, type Link, startOf, type Target } from './fields.ts'
 import type { RowMapping } from './host.ts'
-import { defaultPage, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
+import { defaultPage, maxRelated, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
 import { prepareQuery } from './query.ts'
-import { maxRelated } from './related.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
 
@@ -69,12 +68,6 @@ interface ListInput {
   readonly page: PageRequest
   /** Reads a page of the records whose `field` holds each of these IDs. */
   readonly each?: { readonly field: string; readonly of: ReadonlyArray<string>; readonly limit: number }
-}
-
-/** A field that points to another model. */
-export interface Link {
-  readonly field: string
-  readonly target: Target
 }
 
 const makeColumn = {

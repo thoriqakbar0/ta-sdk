@@ -28,7 +28,8 @@ export {
   url,
 } from './fields.ts'
 export { inspect, type Inspection } from './inspect.ts'
-export { type Model, model, type ModelRecord, Operations, type Query as ModelQuery } from './model.ts'
-export { defaultPage, maxPage, type Page, type PageRequest } from './page.ts'
+export { type Model, model, type ModelRecord, type Query as ModelQuery } from './model.ts'
+export { Operations } from './operations.ts'
+export { defaultPage, defaultRelated, maxPage, maxRelated, type Page, type PageRequest } from './page.ts'
 export type { Filter, Order } from './query.ts'
-export { defaultRelated, maxLoaded, maxRelated } from './related.ts'
+export { maxLoaded } from './related.ts'

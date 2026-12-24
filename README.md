@@ -139,5 +139,6 @@ the whole app behind the page. For one that an AI agent can run, read
 | [TODO.md](TODO.md) | Which decisions are made and which are open. |
 
 **Changing the code?** `core` imports no other ta-sdk package. `db`, `interop`
-and `auth` import only `core`. Run `pnpm typecheck` and `pnpm test` before you push. A change
+and `auth` import only `core`. [layers.json](layers.json) lists which files may import
+which, lowest first. Run `pnpm typecheck` and `pnpm test` before you push. A change
 is done when someone who read only its README and types can predict what it does.

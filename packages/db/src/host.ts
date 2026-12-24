@@ -8,7 +8,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Stream from 'effect/Stream'
 import { Database, type Query } from './database.ts'
-import type { Link } from './definition.ts'
+import type { Link } from './fields.ts'
 
 const json = () => text({ mode: 'json' })
 

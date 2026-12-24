@@ -1,7 +1,7 @@
 import type { CallTypes, ExposedOperation } from '@ta-sdk/core'
 import type * as Effect from 'effect/Effect'
 import type { Changes, CreateInput, Fields } from './fields.ts'
-import type { Operations } from './model.ts'
+import type { Operations } from './operations.ts'
 import type { Page, PageRequest } from './page.ts'
 import type { Filter, Order } from './query.ts'
 import type { AnyRelated } from './related.ts'

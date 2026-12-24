@@ -3,13 +3,9 @@ import * as Effect from 'effect/Effect'
 import type { Mistake } from './action.ts'
 import type { Definition } from './definition.ts'
 import type { Fields, IdOf } from './fields.ts'
-import type { Operations } from './model.ts'
-import type { Page } from './page.ts'
+import type { Operations } from './operations.ts'
+import { defaultRelated, maxRelated, type Page } from './page.ts'
 
-/** How many records of each to-many relationship come with one record when you do not say. */
-export const defaultRelated = 5
-/** The most records of one to-many relationship that come with one record. */
-export const maxRelated = 50
 /** The most records one read can give, related ones included. A full `list` fits two levels of 5 each. */
 export const maxLoaded = 40_000
 /** How many relationships can follow one another, as in company, deals, buyer. */
