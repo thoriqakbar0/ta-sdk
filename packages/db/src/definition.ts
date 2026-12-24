@@ -1,5 +1,5 @@
 import * as Domain from '@alchemy.run/domain'
-import { Access, CurrentActor, FollowsBranches, InputGrants, NotFound, SharedGrant } from '@ta-sdk/core'
+import { Access, AccessDenied, CurrentActor, FollowsBranches, InputGrants, NotFound, SharedGrant } from '@ta-sdk/core'
 import {
   and,
   asc,
@@ -12,6 +12,7 @@ import {
   isNull,
   lte,
   ne,
+  not,
   or,
   type SQL,
   sql,
@@ -59,7 +60,7 @@ import {
 import type { RowMapping } from './host.ts'
 import { defaultPage, maxRelated, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
 import { prepareQuery } from './query.ts'
-import { sightOf, writeScopeOf } from './reach.ts'
+import { type Sight, sightOf } from './reach.ts'
 import { andAbove } from './tree.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
@@ -314,54 +315,67 @@ export const define = (
   const Restored = Domain.Event(`${name}Restored`, turn)
   /** The SDK makes each new ID, so only a clash of two random IDs gives this. */
   const Exists = Domain.Rejection(`${name}Exists`)
-  /** What a write can fail with in the database, given the fields it can fill. `null` breaks no rule. */
-  const refusals = (canFill: (key: string) => boolean) => [
+  /** Only a model that says which link decides lets a role in one branch read or change it. */
+  const followsBranches = access !== undefined
+  /** Whether a branch is a record of this model, so that a role can be in one whose place it does not hold. */
+  const isTree = access?.column === 'id'
+  /**
+   * What a write can fail with in the database, given the fields it can fill. `null` breaks no rule,
+   * except in the link that decides, for a role in one branch.
+   */
+  const refusals = (canFill: (key: string) => boolean, canLeaveBranch: boolean) => [
     ...(entries.some(([key, { settings }]) => settings.unique && canFill(key)) ? [NotUnique] : []),
-    ...(links.some(({ field }) => canFill(field)) ? [MissingReference] : []),
+    ...(canLeaveBranch || links.some(({ field }) => canFill(field)) ? [MissingReference] : []),
   ]
   /** A new record has nothing below it yet, so only a change can put one under itself. */
-  const changeRefusals = (canFill: (key: string) => boolean) => [
-    ...refusals(canFill),
-    ...(links.some(({ field, own }) => own && canFill(field)) ? [UnderItself] : []),
-  ]
+  const changeRefusals = (canFill: (key: string) => boolean, canChange = canFill) => {
+    const canMove = access !== undefined && canChange(access.link)
+    return [
+      ...(canMove && isTree ? [AccessDenied] : []),
+      ...refusals(canFill, canMove),
+      ...(links.some(({ field, own }) => own && canFill(field)) ? [UnderItself] : []),
+    ]
+  }
   /** Why a command on a record can stop before it decides anything. */
   const cannotStart = [NotFound, Conflict, InvalidRecord]
+  const cannotRemove = isTree ? [...cannotStart, AccessDenied] : cannotStart
+  /** A command for `Access` to check, which keeps to the caller's branches as the reads do. */
+  const command = (tag: string, options: Omit<NonNullable<Parameters<typeof Domain.Command>[1]>, 'middleware'>) =>
+    class extends Domain.Command(tag, { ...options, middleware: [Access] }) {
+      static override readonly rpc = super.rpc.annotate(FollowsBranches, followsBranches)
+    }
   const isEditable = (key: string) => fields[key]?.settings.access === 'editable'
-  const Create = Domain.Command(`Create${name}`, {
-    middleware: [Access],
+  const Create = command(`Create${name}`, {
     input: { id: Schema.String, fields: input },
     events: [Created],
-    rejects: [Exists, ...refusals((key) => isEditable(key) || (defaults[key] ?? null) !== null)],
+    // Only a command sent again meets a record, which its caller may no longer see.
+    rejects: [Exists, NotFound, ...refusals((key) => isEditable(key) || (defaults[key] ?? null) !== null, followsBranches)],
     reply: record.fields,
   })
-  const Update = Domain.Command(`Update${name}`, {
-    middleware: [Access],
+  const Update = command(`Update${name}`, {
     input: { ...Version.fields, changes },
     events: [Updated],
     rejects: [...cannotStart, ...changeRefusals(isEditable)],
     reply: record.fields,
   })
-  const Delete = Domain.Command(`Delete${name}`, {
-    middleware: [Access],
+  const Delete = command(`Delete${name}`, {
     input: Version.fields,
     events: [recoverable ? SoftDeleted : Deleted],
     // A deleted record that can come back keeps every link to it.
-    rejects: [...cannotStart, ...(recoverable ? [] : [StillReferenced])],
+    rejects: [...cannotRemove, ...(recoverable ? [] : [StillReferenced])],
   })
   /** Only a value that its deletion freed can be taken when a record comes back. */
   const canLoseValue = entries.some(([, { settings }]) => settings.unique && !settings.includeDeleted)
-  const Restore = Domain.Command(`Restore${name}`, {
-    middleware: [Access],
+  const Restore = command(`Restore${name}`, {
     input: Version.fields,
     events: [Restored],
-    rejects: [...cannotStart, ...(canLoseValue ? [NotUnique] : [])],
+    rejects: [...cannotRemove, ...(canLoseValue ? [NotUnique] : [])],
     reply: record.fields,
   })
-  const ForceDelete = Domain.Command(`ForceDelete${name}`, {
-    middleware: [Access],
+  const ForceDelete = command(`ForceDelete${name}`, {
     input: Version.fields,
     events: [Deleted],
-    rejects: [...cannotStart, StillReferenced],
+    rejects: [...cannotRemove, StillReferenced],
   })
   const prepared = Object.entries(actions).map(([key, action]) =>
     prepareAction(name, fields, patch, key, action),
@@ -378,27 +392,25 @@ export const define = (
     }
   }
   const actionCommands = prepared.map(({ operation, input, errors, changes }) =>
-    Domain.Command(operation, {
-      middleware: [Access],
+    command(operation, {
       input: { ...Version.fields, input },
       events: [Updated],
       rejects: [
         ...cannotStart,
-        ...changeRefusals((key) => {
-          if ('to' in changes) return (changes.to[key] ?? null) !== null
-          return 'decidedBy' in changes || changes.fromInput.includes(key)
-        }),
+        ...('to' in changes
+          ? changeRefusals((key) => (changes.to[key] ?? null) !== null, (key) => key in changes.to)
+          : changeRefusals((key) => 'decidedBy' in changes || changes.fromInput.includes(key))),
         ...('decidedBy' in changes ? [InvalidChange] : []),
         ...errors,
       ],
       reply: record.fields,
     }),
   )
-  /** The record a command names, if the caller's scope holds it at the revision they read. */
+  /**
+   * The record a command names, at the revision the caller read. The host has already answered
+   * `NotFound` for one in another scope or branch.
+   */
   const current = Effect.fn(function* (state: any, command: Version, worksOn: WorksOn = 'live') {
-    const scope = writeScopeOf(yield* CurrentActor)
-    // A record in another scope looks the same as one that does not exist.
-    if (state.scope !== scope) return yield* new NotFound({ model: name })
     if (state.misfits) return yield* invalidRecord([command.id], state.misfits)
     if (state.record === null) return yield* new NotFound({ model: name })
     if (recoverable && worksOn !== 'both') {
@@ -408,10 +420,32 @@ export const define = (
     if (state.record.revision !== command.revision) return yield* new Conflict({ model: name })
     return state.record
   })
-  const updated = Effect.fn(function* ({ id, revision }: Version, changes: Readonly<Record<string, unknown>>) {
+  /** Refuses to take a branch from its place, for whoever has the branch and not the record above it. */
+  const checkPlace = Effect.fnUntraced(function* (state: any, { _tag, id }: any) {
+    if (sightOf(yield* CurrentActor).holdsPlace(id, state.line)) return
+    return yield* new AccessDenied({ operation: _tag })
+  })
+  /** An empty link leads to no branch, so a role in one may not leave the record there. */
+  const checkBranch = Effect.fnUntraced(function* (values: Readonly<Record<string, unknown>>) {
+    if (!access || (values[access.link] ?? null) !== null || !(yield* CurrentActor).within) return
+    return yield* new MissingReference({ model: name, field: access.link })
+  })
+  const updated = Effect.fn(function* (state: any, command: any, changes: Readonly<Record<string, unknown>>) {
     if (Object.keys(changes).length === 0) return []
+    if (access && access.link in changes) {
+      const isMove = (changes[access.link] ?? null) !== (state.record[access.link] ?? null)
+      if (isMove) yield* checkPlace(state, command)
+      if (isMove) yield* checkBranch(changes)
+    }
+    const { id, revision } = state.record
     const at = DateTime.toEpochMillis(yield* DateTime.now)
     return [new Updated({ id, revision: revision + 1, at, changes })]
+  })
+  /** The record a command takes away or brings back, once its caller may. */
+  const removable = Effect.fnUntraced(function* (state: any, command: any, worksOn?: WorksOn) {
+    const found = yield* current(state, command, worksOn)
+    yield* checkPlace(state, command)
+    return found
   })
   const nextTurn = ({ id, revision }: Version) =>
     Effect.map(DateTime.now, (now) => ({ id, revision: revision + 1, at: DateTime.toEpochMillis(now) }))
@@ -424,6 +458,8 @@ export const define = (
       record: Schema.NullOr(record),
       /** The fields that break the model's rules. `record` is then `null`. */
       misfits: Schema.optionalKey(Schema.Array(Schema.String)),
+      /** The way up from the record, when its caller has a role in a branch. */
+      line: Schema.optionalKey(Schema.Array(Schema.String)),
     }),
     initial: { scope: null, record: null },
     commands,
@@ -432,24 +468,26 @@ export const define = (
       [`Create${name}`]: Effect.fn(function* (_: unknown, command: any, { version }: any) {
         // A deleted record leaves its log, so its ID is never used again.
         if (version > 0) return yield* new Exists()
-        const scope = writeScopeOf(yield* CurrentActor)
+        const { scope } = sightOf(yield* CurrentActor)
         const at = DateTime.toEpochMillis(yield* DateTime.now)
         const values = { ...defaults, ...command.fields }
+        yield* checkBranch(values)
         return [new Created({ id: command.id, scope, at, fields: values })]
       }),
       [`Update${name}`]: Effect.fn(function* (state: any, command: any) {
-        return yield* updated(yield* current(state, command), command.changes)
+        yield* current(state, command)
+        return yield* updated(state, command, command.changes)
       }),
       [`Delete${name}`]: Effect.fn(function* (state: any, command: any) {
-        const found = yield* current(state, command)
+        const found = yield* removable(state, command)
         return [recoverable ? new SoftDeleted(yield* nextTurn(found)) : new Deleted({ id: found.id })]
       }),
       ...(recoverable && {
         [`Restore${name}`]: Effect.fn(function* (state: any, command: any) {
-          return [new Restored(yield* nextTurn(yield* current(state, command, 'deleted')))]
+          return [new Restored(yield* nextTurn(yield* removable(state, command, 'deleted')))]
         }),
         [`ForceDelete${name}`]: Effect.fn(function* (state: any, command: any) {
-          const { id } = yield* current(state, command, 'both')
+          const { id } = yield* removable(state, command, 'both')
           return [new Deleted({ id })]
         }),
       }),
@@ -458,7 +496,7 @@ export const define = (
           operation,
           Effect.fn(function* (state: any, command: any) {
             const found = yield* current(state, command)
-            return yield* updated(found, yield* change(found, command.input))
+            return yield* updated(state, command, yield* change(found, command.input))
           }),
         ]),
       ),
@@ -501,8 +539,6 @@ export const define = (
   /** Hides deleted records. A model that is not recoverable has none. */
   const isLive = recoverable ? isNull(table['deletedAt']) : undefined
   const findRejects = [NotFound, InvalidRecord]
-  /** Only a model that says which link decides lets a role in one branch read it. */
-  const followsBranches = access !== undefined
   class Find extends Domain.Query(`Find${name}`, {
     input: { id: Schema.String },
     success: record,
@@ -695,29 +731,32 @@ export const define = (
     : undefined
 
   /**
-   * Fails the whole write if it links to a deleted record. A foreign key only asks whether the
-   * row is there, so this points the link at nothing, which the database then refuses.
+   * Fails the whole write if it links to a deleted record, or to one its caller may not see. A foreign
+   * key only asks whether the row is there, so this points the link at nothing, which the database then refuses.
    */
-  const refuseDeleted = (
+  const refuseUnseen = (
     drizzle: Database['Service']['drizzle'],
+    sight: Sight,
     recordId: string,
     values: Readonly<Record<string, unknown>>,
     changed: (field: string, to: string) => SQL | undefined = () => undefined,
   ): ReadonlyArray<Query> =>
     links.flatMap(({ field, target }) => {
       const to = values[field]
-      if (!target.recoverable || typeof to !== 'string') return []
-      const gone = drizzle
-        .select({ id: target.table['id'] })
-        .from(target.table)
-        .where(
-          and(
-            eq(target.table['scope'], table['scope']),
-            eq(target.table['id'], to),
-            isNotNull(target.table['deletedAt']),
-          ),
+      const canBeHidden = sight.within !== undefined && target.access !== undefined
+      if (typeof to !== 'string' || !(target.recoverable || canBeHidden)) return []
+      const found = (also: SQL | undefined) =>
+        exists(
+          drizzle
+            .select({ id: target.table['id'] })
+            .from(target.table)
+            .where(and(eq(target.table['scope'], table['scope']), eq(target.table['id'], to), also)),
         )
-      const isRefused = and(eq(table['id'], recordId), changed(field, to), exists(gone))
+      const isUnseen = or(
+        target.recoverable ? found(isNotNull(target.table['deletedAt'])) : undefined,
+        canBeHidden ? not(found(sight.linkable(target))) : undefined,
+      )
+      const isRefused = and(eq(table['id'], recordId), changed(field, to), isUnseen)
       return [drizzle.update(table).set({ [field]: nowhere }).where(isRefused).toSQL()]
     })
 
@@ -735,16 +774,17 @@ export const define = (
     })
 
   const mapping: RowMapping = {
-    stateOf: (row) => {
+    stateOf: (row, line) => {
       const encoded = encodeRecord(toRecord(row))
-      const scope = row['scope'] as string
-      if (encoded._tag === 'Success') return { scope, record: encoded.success as never }
-      return { scope, record: null, misfits: fieldsOf(encoded.failure) }
+      const place = { scope: row['scope'] as string, ...(line ? { line } : {}) }
+      if (encoded._tag === 'Success') return { ...place, record: encoded.success as never }
+      return { ...place, record: null, misfits: fieldsOf(encoded.failure) }
     },
     links,
+    access,
     isReadable,
     table,
-    rows: (drizzle, event) => {
+    rows: (drizzle, event, sight) => {
       const { _tag, id, scope, at, revision, ...body } = event as Record<string, any>
       const only = eq(table['id'], id)
       if (_tag === `${name}Deleted`) return [drizzle.delete(table).where(only).toSQL()]
@@ -754,7 +794,7 @@ export const define = (
         const row = { ...changes, revision, updatedAt: time }
         return [
           // Before the change, while the row still tells which links are new.
-          ...refuseDeleted(drizzle, id, changes, (field, to) =>
+          ...refuseUnseen(drizzle, sight, id, changes, (field, to) =>
             or(isNull(table[field]), ne(table[field], to)),
           ),
           drizzle.update(table).set(row).where(only).toSQL(),
@@ -769,7 +809,7 @@ export const define = (
       const row = { ...values, id, scope, revision: 1, createdAt: time, updatedAt: time }
       return [
         drizzle.insert(table).values(row as never).toSQL(),
-        ...refuseDeleted(drizzle, id, values),
+        ...refuseUnseen(drizzle, sight, id, values),
       ]
     },
     refused: (columns) => {
@@ -814,7 +854,7 @@ export const define = (
     /** What the database side of each operation can fail with, by grant. The reads of many records add to it. */
     rejects: new Map<string, ReadonlyArray<Domain.Rejection.Any>>([
       ...commands.map(
-        ({ tag, rejects }) => [tag, rejects.filter((error) => error !== Exists)] as const,
+        ({ tag, rejects }) => [tag, rejects.filter((error) => error !== Exists && error !== AccessDenied)] as const,
       ),
       [`Find${name}`, findRejects],
       [live.tag, listRejects],

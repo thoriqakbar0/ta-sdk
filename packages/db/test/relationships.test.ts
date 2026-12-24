@@ -150,7 +150,7 @@ it('infers IDs and explains itself', () => {
   expect(operations['release']?.failures.map(({ code }) => code)).not.toContain('MissingReference')
   const Quiet = model('Quiet', { company: belongsTo(Company).nullable().optional().unique() })
   const codes = inspect(Quiet).operations['create']?.failures.map(({ code }) => code)
-  expect(codes).toEqual(['AccessDenied', 'InvalidInput'])
+  expect(codes).toEqual(['AccessDenied', 'InvalidInput', 'NotFound'])
 })
 
 it('refuses a link that cannot work', () => {

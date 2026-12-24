@@ -11,8 +11,15 @@ export const Unit = model('Unit', { name: text.editable(), parent })
   .actions({ rename: { set: ['name'] } })
 /** Not marked, so it belongs to the whole workspace. */
 export const Tag = model('Tag', { name: text.editable(), parent })
-/** A second marked tree, which no role here has a branch of. */
-export const Shelf = model('Shelf', { name: text.editable(), parent }).access({ within: 'parent' })
+/** A second marked tree. Only some tests give a role a branch of it. Its actions change the place of a shelf. */
+export const Shelf = model('Shelf', { name: text.editable(), parent })
+  .access({ within: 'parent' })
+  .recoverable()
+  .actions({
+    lift: { set: { parentId: null } },
+    label: { input: ['name'], set: ({ parentId }, { name }) => ({ name, parentId }) },
+    put: { input: ['parentId'], set: (_, { parentId }) => ({ parentId }) },
+  })
 export const Project = model('Project', {
   title: text.editable(),
   cost: integer.default(0).editable(),

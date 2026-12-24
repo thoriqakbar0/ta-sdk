@@ -14,20 +14,16 @@ const none = sql`0`
 /** A workspace and a personal owner never share a scope, even with equal IDs. */
 const scopeOf = ({ scope, id }: Caller) => (scope === undefined ? `owner:${id}` : `workspace:${scope}`)
 
-/**
- * The scope a command writes in. No command keeps to a branch yet, so `Access` refuses them all to a
- * caller who has only that. One that still gets here is stopped too.
- */
-export const writeScopeOf = (caller: Caller): string => {
-  if (caller.within) throw new Error('A command cannot keep to a branch yet, so it does not run for a role in one.')
-  return scopeOf(caller)
-}
-
 // No model's table can have these names, because a model name has no `_`.
 const given = 'ta_given'
 const starts = 'ta_starts'
 const branchesOf = ({ table }: Tree) => `ta_mine_${getTableName(table)}`
 const walksOf = ({ table, field }: Tree) => `ta_below_${getTableName(table)}_${field}`
+
+/** The branch a record is in and every one above that, by ID. A record of the tree itself comes first. */
+const wayUp = (table: Target['table'], { column, tree }: BranchRule) =>
+  andAbove(tree.table, tree.field, sql`${table[column]}`)
+export type Line = ReadonlyArray<string>
 
 /** One `within` in a filter: the record it names, in its tree. */
 export interface Walk {
@@ -36,8 +32,8 @@ export interface Walk {
 }
 
 /**
- * What one caller may see, for one statement. Nothing else knows the scope or the branch, so every
- * read takes its first condition from here, and starts with `from`.
+ * What one caller may see and change. Nothing else knows the scope or the branch, so every read takes
+ * its first condition from here, and starts with `from`. Every command asks `reaches` before it answers.
  */
 export const sightOf = (caller: Caller) => {
   const scope = scopeOf(caller)
@@ -46,9 +42,15 @@ export const sightOf = (caller: Caller) => {
   /** Whether an ID is one of the caller's branches or below it, in a statement that starts with `from`. */
   const inBranch = (id: SQL, { tree }: BranchRule) =>
     sql`${id} in (select id from ${sql.identifier(branchesOf(tree))} where id is not null)`
+  /** The same as `rows`, for one record that is already chosen. Up from it is a shorter way than down to it. */
+  const one = (table: Target['table'], rule: Rule): SQL | undefined => {
+    if (!within) return inScope(table)
+    if (!rule) return none
+    return and(inScope(table), sql`exists (select 1 from json_each(${JSON.stringify(within)}) where value in ${wayUp(table, rule)})`)
+  }
 
   return {
-    /** What a cursor of this caller belongs to. */
+    /** Where this caller's records are, and what a cursor of theirs belongs to. */
     scope,
     within,
     /** The records of a table they see. Those of a model without a rule are closed to a branch. */
@@ -56,13 +58,18 @@ export const sightOf = (caller: Caller) => {
       if (!within) return inScope(table)
       return rule ? and(inScope(table), inBranch(sql`${table[rule.column]}`, rule)) : none
     },
-    /** The same as `rows`, for one record that is already chosen. Up from it is a shorter way than down to it. */
-    one: (table: Target['table'], rule: Rule): SQL | undefined => {
-      if (!within) return inScope(table)
-      if (!rule) return none
-      const line = andAbove(rule.tree.table, rule.tree.field, sql`${table[rule.column]}`)
-      return and(inScope(table), sql`exists (select 1 from json_each(${JSON.stringify(within)}) where value in ${line})`)
-    },
+    one,
+    /** The records a link may lead to. A model without a rule belongs to everybody in the scope. */
+    linkable: ({ table, access }: Target): SQL | undefined => (access ? one(table, access) : inScope(table)),
+    /** Selects the way up from a record as a JSON array, for `reaches` and `holdsPlace`. Only a role in a branch needs it. */
+    line: (table: Target['table'], rule: Rule): SQL | undefined =>
+      within && rule && sql`(select json_group_array(id) from ${wayUp(table, rule)})`,
+    /** Whether they may work on a stored record, given its scope and the way up from it. */
+    reaches: (its: string, line: Line = []): boolean =>
+      its === scope && (!within || within.some((branch) => line.includes(branch))),
+    /** Whether they may move or remove it as well. The place of a branch belongs to whoever has the record above it. */
+    holdsPlace: (id: string, line: Line = []): boolean =>
+      !within || within.some((branch) => branch !== id && line.includes(branch)),
     /** The IDs of a record and of all below it, reached only through records they see, so that it tells nothing of others. */
     below: ({ tree, id }: Walk): SQL => {
       if (!within) return andBelow(tree.table, tree.field, id)

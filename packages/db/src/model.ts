@@ -247,12 +247,15 @@ interface ModelMembers<Name extends string, F extends Fields, A, R extends boole
     : [KeptField<F>] extends [never]
       ? Definition
       : Mistake<`${KeptField<F> & string} is unique with includeDeleted, which needs .recoverable()`>
-  /** Creates a record in the caller's scope. Needs the grant `Create<Model>`. */
+  /**
+   * Creates a record in the caller's scope. Needs the grant `Create<Model>`. `NotFound` is only for
+   * a command sent again when its caller no longer sees the record it made.
+   */
   readonly create: (
     input: CreateInput<F>,
   ) => Effect.Effect<
     ModelRecord<Name, F, A, OwnOf<R>>,
-    AccessDenied | InvalidInput | NotUnique | MissingReference,
+    AccessDenied | InvalidInput | NotFound | NotUnique | MissingReference,
     Operations
   >
   /**
@@ -315,11 +318,11 @@ interface ModelMembers<Name extends string, F extends Fields, A, R extends boole
     ? () => Model<Name, F, A, true, B>
     : Mistake<`${Clash<F, A> & string} is taken, and .recoverable() needs that name`>
   /**
-   * Says which link decides who sees a record. A role in one branch then reads the records whose
-   * link leads to that branch or to anything below it, and nothing else exists for it. On a model
+   * Says which link decides who sees a record. A role in one branch then reads and changes the records
+   * whose link leads to that branch or to anything below it, and nothing else exists for it. On a model
    * that links to itself, name that link: the branch is then the record itself and all below it.
-   * Without this line only a role for the whole workspace reaches the model. A role in one branch
-   * cannot change anything yet.
+   * Moving or deleting that first record takes a role above it.
+   * Without this line only a role for the whole workspace reaches the model.
    */
   readonly access: (rule: { readonly within: LinkTo<F, string> }) => Model<Name, F, A, R, true>
 }

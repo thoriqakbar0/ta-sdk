@@ -73,8 +73,8 @@ export interface Inspection {
   /** Whether `delete` keeps the record, so that `restore` can bring it back. */
   readonly recoverable: boolean
   /**
-   * The link that says which branch a record is in, such as `unit`. A role in one branch reads the
-   * model through it. Missing when only a role for the whole workspace reaches the model.
+   * The link that says which branch a record is in, such as `unit`. A role in one branch reads and
+   * changes the model through it. Missing when only a role for the whole workspace reaches the model.
    */
   readonly within?: string
   readonly fields: Readonly<Record<string, InspectedField>>
@@ -215,8 +215,11 @@ const operationText = (name: string, operation: InspectedOperation) =>
     `  fails    ${operation.failures.map(failureText).join(', ')}`,
   ].join('\n')
 
-const reachText = (within: string) =>
-  `A role in one branch reads it through \`${within}\`. Changing it needs a role for the whole workspace.`
+const reachText = (model: string, within: string, fields: Inspection['fields']) => {
+  const reaches = `A role in one branch reads and changes it through \`${within}\`.`
+  if (fields[`${within}Id`]?.of !== model) return reaches
+  return `${reaches} It cannot move or delete its own branch, only what is below.`
+}
 
 const inspectionText = ({ model, recoverable, within, fields, operations }: Inspection) => {
   const width = Math.max(0, ...Object.keys(fields).map((key) => key.length))
@@ -225,7 +228,7 @@ const inspectionText = ({ model, recoverable, within, fields, operations }: Insp
   )
   return [
     [recoverable ? `${model}, whose deleted records can be restored` : model, ...lines].join('\n'),
-    ...(within === undefined ? [] : [reachText(within)]),
+    ...(within === undefined ? [] : [reachText(model, within, fields)]),
     ...Object.entries(operations).map(([name, operation]) => operationText(name, operation)),
   ].join('\n\n')
 }
@@ -308,17 +311,23 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
     }
   }
 
+  const create = operation(`Create${name}`, {
+    onRecord: false,
+    input: inputs(editable, ({ settings }) => !settings.optional && settings.default === undefined),
+    changes: { fromInput },
+  })
+  const onlyWhenRepeated = (failure: InspectedFailure): InspectedFailure =>
+    failure.code === 'NotFound'
+      ? { ...failure, onlyIf: 'a repeat finds a record you no longer see' }
+      : failure
+
   const inspection: Inspection = {
     model: name,
     recoverable,
     ...(access ? { within: access.link.slice(0, -2) } : {}),
     fields: mapFields(fields, inspectField),
     operations: {
-      create: operation(`Create${name}`, {
-        onRecord: false,
-        input: inputs(editable, ({ settings }) => !settings.optional && settings.default === undefined),
-        changes: { fromInput },
-      }),
+      create: { ...create, failures: create.failures.map(onlyWhenRepeated) },
       update: operation(`Update${name}`, {
         onRecord: true,
         input: inputs(editable, () => false),

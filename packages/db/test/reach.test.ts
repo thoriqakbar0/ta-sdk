@@ -1,4 +1,3 @@
-import { CurrentActor } from '@ta-sdk/core'
 import { belongsTo, count, Database, inspect, itself, model, models, sum, text } from '@ta-sdk/db'
 import { D1 } from '@ta-sdk/db/d1'
 import { describe, expect, expectTypeOf, it } from '@effect/vitest'
@@ -57,8 +56,16 @@ for (const [name, database] of databases) {
       () =>
         run(
           Effect.gen(function* () {
-            const { berlin, inBerlin, inShop, inLondon } = yield* organisation
+            const { berlin, europe, shop, london, inBerlin, inShop, inLondon } = yield* organisation
             manages(berlin.id)
+            /** One more record there, so that each change has its own. */
+            const fresh = Effect.fnUntraced(function* (model: any, unitId: string, isDeleted: boolean) {
+              const place = model === Unit ? { name: 'new', parentId: unitId } : { title: 'new', unitId }
+              const made: Record = yield* model.create(model === Paper ? { ...place, payerId: europe.id } : place)
+              if (!isDeleted) return made
+              yield* model.delete(made)
+              return { id: made.id, revision: made.revision + 1 }
+            }, as('ana'))
             for (const [model, kind] of [[Unit, 'unit'], [Project, 'project'], [Paper, 'paper']] as const) {
               const sample: object = yield* (model as any).first().pipe(as('ana'))
               for (const operation of Object.keys(inspect(model).operations)) {
@@ -80,10 +87,22 @@ for (const [name, database] of databases) {
                   return isDeleted ? from.gone : from[kind]
                 }
                 const outside = yield* answer(pick(inLondon))
+                const unknownId = key === 'create' ? 'unit_none' : `${kind}_none`
                 if (changes.includes(key)) {
-                  const outcomes = [yield* answer(pick(inBerlin)), yield* answer(pick(inShop)), outside]
-                  for (const outcome of outcomes) expect([at, outcome]).toEqual([at, expect.stringContaining('"AccessDenied"')])
-                  expect(new Set(outcomes).size).toBe(1)
+                  for (const { id } of [berlin, shop]) {
+                    const inside = yield* answer(key === 'create' ? { id, revision: 1 } : yield* fresh(model, id, isDeleted))
+                    expect([at, inside]).toEqual([at, expect.stringContaining('"_tag":"Success"')])
+                  }
+                  // An old revision tells no more than the right one, and nothing is changed.
+                  const { revision } = pick(inLondon)
+                  const old = yield* answer({ ...pick(inLondon), revision: revision + 7 })
+                  expect([at, old]).toEqual([at, yield* answer({ id: unknownId, revision: revision + 7 })])
+                  const from = isDeleted ? Project.deleted : key === 'create' ? Unit : model
+                  const kept = yield* (from as any).where({ id: pick(inLondon).id }).list().pipe(as('ana'))
+                  expect([at, kept]).toMatchObject([at, [{ ...pick(inLondon) }]])
+                  if (key === 'create' && model !== Unit) {
+                    expect(yield* (model as any).where({ unitId: london.id }).count().pipe(as('ana'))).toBe(1)
+                  }
                 } else {
                   for (const record of [pick(inBerlin), pick(inShop)]) {
                     const inside = yield* answer(record)
@@ -91,8 +110,12 @@ for (const [name, database] of databases) {
                     expect([at, inside === outside]).toEqual([at, false])
                   }
                 }
-                const unknown = yield* answer({ id: key === 'create' ? 'unit_none' : `${kind}_none`, revision: 1 })
+                const unknown = yield* answer({ id: unknownId, revision: 1 })
                 expect([at, outside]).toEqual([at, unknown])
+                if (changes.includes(key)) {
+                  const refusal = key === 'create' ? '"MissingReference"' : '"NotFound"'
+                  expect([at, outside]).toEqual([at, expect.stringContaining(refusal)])
+                }
               }
             }
           }),
@@ -460,18 +483,6 @@ it.live(
   slow,
 )
 
-it.live('stops a command that gets past the check on access', () =>
-  Effect.gen(function* () {
-    const { berlin, inBerlin } = yield* organisation
-    const decide = (Project.definition.aggregate as any).definition?.decide ?? (Project.definition.aggregate as any).decide
-    const state = { scope: 'workspace:team', record: inBerlin.project }
-    const command = { id: inBerlin.project.id, revision: 1, changes: {} }
-    const caller = { id: 'greta', scope: 'team', within: [berlin.id] }
-    const exit = yield* Effect.exit(decide.UpdateProject(state, command).pipe(Effect.provideService(CurrentActor, caller)))
-    expect(String((exit as any).cause)).toContain('A command cannot keep to a branch yet')
-  }).pipe(Effect.provide(appOn(databases[0]![1]))) as Effect.Effect<void>,
-)
-
 describe('a model says which link decides', () => {
   const Branch = model('Branch', { name: text.editable(), parent: belongsTo(itself).nullable().editable() })
   const Marked = Branch.access({ within: 'parent' })
@@ -511,7 +522,7 @@ describe('a model says which link decides', () => {
 
   it('and inspect says it in words', () => {
     expect(inspect(Project).within).toBe('unit')
-    expect(String(inspect(Project))).toContain('A role in one branch reads it through `unit`.')
+    expect(String(inspect(Project))).toContain('A role in one branch reads and changes it through `unit`.')
     expect(inspect(Tag)).not.toHaveProperty('within')
     expect(String(inspect(Tag))).not.toContain('branch')
   })

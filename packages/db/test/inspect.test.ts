@@ -59,7 +59,7 @@ Contact
 create needs the grant CreateContact
   takes    name (text of 2 to 100 characters), email (email)
   changes  name, email
-  fails    AccessDenied, InvalidInput, NotUnique
+  fails    AccessDenied, InvalidInput, NotFound (only if a repeat finds a record you no longer see), NotUnique
 
 update needs the grant UpdateContact
   takes    the record you read, name (text of 2 to 100 characters, optional), email (email, optional)
