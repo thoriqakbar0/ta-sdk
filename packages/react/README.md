@@ -100,10 +100,14 @@ It takes everything from the outline, by these rules:
 - **Running it:** `change.inputFrom(values, record)` builds the input for `change.operation`.
   `change.isDone(record)` is true when the record already has what the action always sets.
 
-The outline does not say everything. An action whose input is an Effect Schema looks like one
-click, and is refused when clicked: draw that one yourself. An action with a `run` function
-does not say when it applies, so it is always offered. The outline knows no labels, no
-currencies and no starting values. Restoring deleted records is not read yet.
+An action whose input is an Effect Schema gets a form too, when that schema is a struct of
+texts, numbers, dates, choices and yes or no. When it takes anything else, such as a list, it is
+left out: draw that one yourself. A `Schema.Date` is a moment with a time. A rule the outline has
+no word for, such as a pattern, is only told by the refusal.
+
+The outline does not say everything. An action with a `run` function does not say when it
+applies, so it is always offered. The outline knows no labels, no currencies and no starting
+values. Restoring deleted records is not read yet.
 
 ## What to expect
 

@@ -115,7 +115,8 @@ const readModel = (
   const fields = named(list.fields)
   const title = fields.find(({ type }) => type === 'text')
   const actions = its
-    .filter(({ key, kind }) => kind === 'change' && key !== 'update')
+    // A button that nobody can fill in the right input for would only be refused.
+    .filter(({ key, kind, undescribed }) => kind === 'change' && key !== 'update' && !undescribed)
     .map((one) => changeFrom(one, operations))
   const update = change('update')
   return {

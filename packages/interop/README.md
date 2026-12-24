@@ -77,7 +77,8 @@ Content-Type: application/json
 
 - **Drawing a page from it.** `Api.outline` lists every operation as plain JSON: its model,
   the fields a caller reads, what they fill in, and what an action always sets. Private
-  fields are left out. No route gives it out, so you decide who sees what the API offers.
+  fields are left out. `undescribed` marks an action that takes more than the outline can say,
+  such as a list. No route gives it out, so you decide who sees what the API offers.
 
 ## Typed client
 

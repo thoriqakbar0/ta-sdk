@@ -18,6 +18,7 @@ interface Props {
   field: InputField
   /** What it holds now. */
   value: unknown
+  /** Whether what they leave blank is left to the app, as in anything but an edit. */
   isNew: boolean
   mistake?: string | undefined
 }

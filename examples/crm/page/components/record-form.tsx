@@ -29,6 +29,7 @@ const contentOf = (form: HTMLFormElement, atFirst: Typed): FormContent => {
 export function RecordForm({ change, record, submit, onDone }: RecordFormProps) {
   const { run, isBusy, problem, clearProblem } = useOperation(change.operation)
   const refresh = useRefresh()
+  const isEdit = change.key === 'update'
   const form = useRef<HTMLFormElement>(null)
   /** The record as this person saw it when they began to type. */
   const [opened] = useState(record)
@@ -55,7 +56,8 @@ export function RecordForm({ change, record, submit, onDone }: RecordFormProps) 
     setMistakes(filled.mistakes)
     clearProblem()
     if (Object.keys(filled.mistakes).length > 0) return
-    if (base && Object.keys(filled.values).length === 0) return onDone(base)
+    // An edit of nothing is done. An action still runs when all it asks for is optional.
+    if (base && isEdit && Object.keys(filled.values).length === 0) return onDone(base)
     const saved = await run(change.inputFrom(filled.values, base))
     if (saved) onDone(saved)
   }
@@ -84,7 +86,7 @@ export function RecordForm({ change, record, submit, onDone }: RecordFormProps) 
           <FieldInput
             field={field}
             value={opened?.[field.name]}
-            isNew={!opened}
+            isNew={!isEdit}
             mistake={mistakeIn(field)}
           />
           {sawLatest && <ChangedMeanwhile field={field} opened={opened} latest={record} />}
