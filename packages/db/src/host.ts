@@ -89,8 +89,8 @@ const refusedLink = Effect.fn(function* (
     )
   const { table: own, links, access, isReadable } = mappings.get(name)!
   // It left the caller's branch meanwhile, so the next try answers as for no record, whatever its links are now.
-  const isNew = event['fields'] !== undefined
-  if (sight.within && !isNew && !(yield* exists(own, 'id', event['id'], sight.one(own, access)))) return undefined
+  const mayHaveLeft = sight.within !== undefined && event['fields'] === undefined
+  if (mayHaveLeft && !(yield* exists(own, 'id', event['id'], sight.one(own, access)))) return undefined
 
   const values: Record<string, string> | undefined = event['fields'] ?? event['changes']
   if (values) {

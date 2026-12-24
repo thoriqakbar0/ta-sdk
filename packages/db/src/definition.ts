@@ -794,7 +794,8 @@ export const define = (
   const refuseGone = (drizzle: Database['Service']['drizzle'], sight: Sight, recordId: string): ReadonlyArray<Query> => {
     const left = hasLeft(sight, true)
     if (!left || !access) return []
-    return [drizzle.update(table).set({ [access.link]: nowhere }).where(and(eq(table['id'], recordId), left)).toSQL()]
+    const isRefused = and(eq(table['id'], recordId), left)
+    return [drizzle.update(table).set({ [access.link]: nowhere }).where(isRefused).toSQL()]
   }
 
   const mapping: RowMapping = {
