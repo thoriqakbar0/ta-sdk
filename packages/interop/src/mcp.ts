@@ -43,6 +43,7 @@ const hints: Record<ExposedOperation['kind'], Partial<typeof McpSchema.ToolAnnot
   read: { readOnlyHint: true, destructiveHint: false },
   create: { readOnlyHint: false, destructiveHint: false },
   change: { readOnlyHint: false },
+  reversible: { readOnlyHint: false, destructiveHint: false },
   delete: { readOnlyHint: false, destructiveHint: true },
 }
 

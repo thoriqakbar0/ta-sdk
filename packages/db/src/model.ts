@@ -12,10 +12,11 @@ import {
   type ActionReference,
   type Actions,
   type CheckedActions,
+  type Mistake,
   type PreparedAction,
   strict,
 } from './action.ts'
-import { define, type Definition, maxList, systemFields, Version } from './definition.ts'
+import { define, type Definition, maxList, type systemFields, Version } from './definition.ts'
 import {
   type Conflict,
   InvalidInput,
@@ -27,6 +28,7 @@ import {
 import {
   type Changes,
   type CreateInput,
+  type Field,
   type Fields,
   type IdOf,
   isIdOf,
@@ -60,38 +62,43 @@ export class Operations extends Context.Service<
 
 type WriteError = AccessDenied | InvalidInput | NotFound | Conflict
 
-/** What a caller reads, with the model's actions as methods. */
-export type ModelRecord<Name extends string, F extends Fields, A = {}> = PublicRecord<F, Name> & {
-  /** Runs on the revision this record was read at. Returns the changed record. */
-  readonly [K in keyof A]: (...input: ActionArguments<F, A[K]>) => UpdateResult<
-    Name,
-    F,
-    A,
-    ActionErrors<A[K]>
-  >
-}
+/**
+ * What a caller reads, with the model's actions as methods. `Own` is what the model itself
+ * adds, such as the `deletedAt` of a recoverable one.
+ */
+export type ModelRecord<Name extends string, F extends Fields, A = {}, Own = {}> = PublicRecord<F, Name> &
+  Own & {
+    /** Runs on the revision this record was read at. Returns the changed record. */
+    readonly [K in keyof A]: (...input: ActionArguments<F, A[K]>) => UpdateResult<
+      Name,
+      F,
+      A,
+      Own,
+      ActionErrors<A[K]>
+    >
+  }
 
-type UpdateResult<Name extends string, F extends Fields, A, E = never> = Effect.Effect<
-  ModelRecord<Name, F, A>,
+type UpdateResult<Name extends string, F extends Fields, A, Own, E = never> = Effect.Effect<
+  ModelRecord<Name, F, A, Own>,
   WriteError | NotUnique | MissingReference | E,
   Operations
 >
 /** A record as the caller last read it. */
 type Read<Name extends string> = Version & { readonly id: IdOf<Name> }
 
-type DeleteResult = Effect.Effect<void, WriteError | StillReferenced, Operations>
+type DeleteResult<E = StillReferenced> = Effect.Effect<void, WriteError | E, Operations>
 
 /**
  * Reads many records in the caller's scope. All of it needs the one grant
  * `List<Model>`. `where` and `orderBy` return a new query, so a query can be
  * kept and reused. Nothing runs until one of the others is yielded, or its stream is run.
  */
-interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole>
-  extends Related<Name, F, ModelRecord<Name, F, A> & L, By, Whole> {
+interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole, Own>
+  extends Related<Name, F, ModelRecord<Name, F, A, Own> & L, By, Whole> {
   /** Keeps records that meet every condition. A second `where` narrows further. */
-  readonly where: (filter: Filter<Name, F>) => Query<Name, F, A, L, By>
+  readonly where: (filter: Filter<Name, F>) => Query<Name, F, A, L, By, boolean, Own>
   /** Sorts by the fields named, first one first. A second `orderBy` only sorts what is still equal. */
-  readonly orderBy: (order: Order<F>) => Query<Name, F, A, L, By, Whole>
+  readonly orderBy: (order: Order<F>) => Query<Name, F, A, L, By, Whole, Own>
   /**
    * Loads related records with each record, under the names you give. A name such as
    * `company` that is a link of this model loads the one record it points to. Any other
@@ -99,11 +106,11 @@ interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole>
    * choose, sort or load further. Needs the grant `List<Model>` of each model loaded.
    */
   readonly with: <const W extends Readonly<Record<string, AnyRelated>>>(
-    related: W & CheckedLoads<Name, F, keyof F | keyof A | keyof L | SystemField, W>,
+    related: W & CheckedLoads<Name, F, keyof F | keyof A | keyof L | keyof Own | SystemField, W>,
     options?: LoadOptions,
-  ) => Query<Name, F, A, L & Loaded<F, W>, By, Whole>
+  ) => Query<Name, F, A, L & Loaded<F, W>, By, Whole, Own>
   /** Says which link another model's `with` follows, when this one links to it more than once. */
-  readonly by: <Key extends LinkTo<F, string>>(link: Key) => Query<Name, F, A, L, Key, Whole>
+  readonly by: <Key extends LinkTo<F, string>>(link: Key) => Query<Name, F, A, L, Key, Whole, Own>
   /** At most 1000 records, oldest first unless `orderBy` says otherwise. */
   readonly list: () => Effect.Effect<
     ReadonlyArray<ModelRecord<Name, F, A> & L>,
@@ -138,8 +145,9 @@ export interface Query<
   L = {},
   By = unknown,
   Whole = boolean,
-> extends Reads<Name, F, A, InvalidInput, L, By, Whole> {
-  /** Finds one record that the query holds. Needs the grant `List<Model>`, as all of a query does. */
+  Own = {},
+> extends Reads<Name, F, A, InvalidInput, L, By, Whole, Own> {
+  /** Finds one record that the query holds. Needs the same grant as the rest of the query. */
   readonly find: (
     id: IdOf<Name>,
   ) => Effect.Effect<ModelRecord<Name, F, A> & L, AccessDenied | NotFound | InvalidInput, Operations>
@@ -152,36 +160,107 @@ interface LoadOptions {
   readonly limit?: number
 }
 
-interface ModelMembers<Name extends string, F extends Fields, A>
-  extends Reads<Name, F, A, never, {}, unknown, true> {
+/** What `.recoverable()` adds to every record that is not deleted. */
+type OwnOf<R> = R extends true ? { readonly deletedAt: null } : {}
+
+/** The fields of a deleted record. */
+type Deleted<F extends Fields> = F & {
+  readonly deletedAt: Field<Date, false, false, 'readonly', 'ordered'>
+}
+
+type KeptField<F extends Fields> = {
+  [K in keyof F]: true extends F[K]['~types']['keepsDeleted']
+    ? // Fields only known as `Fields` may be either, so they are not refused here.
+      false extends F[K]['~types']['keepsDeleted'] ? never : K
+    : never
+}[keyof F]
+
+/** The names `.recoverable()` needs for itself, among those the model already has. */
+type Clash<F, A> = Extract<keyof F, 'deletedAt'> | Extract<keyof A, 'deletedAt' | keyof Recovery<any, any, any>>
+
+/** What only a model with `.recoverable()` has. */
+interface Recovery<Name extends string, F extends Fields, A> {
+  /**
+   * The deleted records in the caller's scope, read like any others. They have no actions.
+   * All of it needs the grant `Restore<Model>`, because it is there for whoever may restore.
+   */
+  readonly deleted: Query<Name, Deleted<F>, {}, {}, unknown, false>
+  /**
+   * Brings back a deleted record. Takes the same record or ID and revision as `update`.
+   * Fails with `NotUnique` when another record took a unique value meanwhile, and with
+   * `NotFound` when the record is not deleted. Needs the grant `Restore<Model>`.
+   */
+  readonly restore: {
+    (record: Read<Name>): RestoreResult<Name, F, A>
+    (id: IdOf<Name>, expected: Pick<Version, 'revision'>): RestoreResult<Name, F, A>
+  }
+  /**
+   * Deletes a record for good, whether it was deleted before or not. Fails with
+   * `StillReferenced` while other records point to it, deleted ones included. The event
+   * log keeps its past values. Needs the grant `ForceDelete<Model>`.
+   */
+  readonly forceDelete: {
+    (record: Read<Name>): DeleteResult
+    (id: IdOf<Name>, expected: Pick<Version, 'revision'>): DeleteResult
+  }
+}
+
+type RestoreResult<Name extends string, F extends Fields, A> = Effect.Effect<
+  ModelRecord<Name, F, A, OwnOf<true>>,
+  WriteError | NotUnique,
+  Operations
+>
+
+interface ModelMembers<Name extends string, F extends Fields, A, R extends boolean>
+  // The target of a link can be a deleted record, so a recoverable model never promises one.
+  extends Reads<Name, F, A, never, {}, unknown, R extends true ? false : true, OwnOf<R>> {
   readonly fields: F
-  readonly definition: Definition
+  readonly definition: R extends true
+    ? Definition
+    : [KeptField<F>] extends [never]
+      ? Definition
+      : Mistake<`${KeptField<F> & string} is unique with includeDeleted, which needs .recoverable()`>
   /** Creates a record in the caller's scope. Needs the grant `Create<Model>`. */
   readonly create: (
     input: CreateInput<F>,
-  ) => Effect.Effect<ModelRecord<Name, F, A>, AccessDenied | InvalidInput | NotUnique | MissingReference, Operations>
+  ) => Effect.Effect<
+    ModelRecord<Name, F, A, OwnOf<R>>,
+    AccessDenied | InvalidInput | NotUnique | MissingReference,
+    Operations
+  >
   /**
    * Changes the fields given and leaves the rest. Pass the record you read, or
    * its ID with the revision you read. Fails with `Conflict` when the record
    * has changed since. Needs the grant `Update<Model>`.
    */
   readonly update: {
-    (record: Read<Name>, changes: Changes<F>): UpdateResult<Name, F, A>
-    (id: IdOf<Name>, changes: Changes<F>, expected: Pick<Version, 'revision'>): UpdateResult<Name, F, A>
+    (record: Read<Name>, changes: Changes<F>): UpdateResult<Name, F, A, OwnOf<R>>
+    (
+      id: IdOf<Name>,
+      changes: Changes<F>,
+      expected: Pick<Version, 'revision'>,
+    ): UpdateResult<Name, F, A, OwnOf<R>>
   }
   /**
-   * Deletes a record permanently. Takes the same record or ID and revision as
-   * `update`. Fails with `StillReferenced` while other records point to it. The
-   * event log keeps its past values. Needs the grant `Delete<Model>`.
+   * Deletes a record. Takes the same record or ID and revision as `update`. Needs the
+   * grant `Delete<Model>`.
+   *
+   * It is permanent, and fails with `StillReferenced` while other records point to the
+   * record. The event log keeps its past values. On a `.recoverable()` model the record
+   * and the links to it stay, hidden from every read but `deleted`, until `restore` or
+   * `forceDelete`.
    */
   readonly delete: {
-    (record: Read<Name>): DeleteResult
-    (id: IdOf<Name>, expected: Pick<Version, 'revision'>): DeleteResult
+    (record: Read<Name>): DeleteResult<R extends true ? never : StillReferenced>
+    (
+      id: IdOf<Name>,
+      expected: Pick<Version, 'revision'>,
+    ): DeleteResult<R extends true ? never : StillReferenced>
   }
   /** Finds one record in the caller's scope. Needs the grant `Find<Model>`. */
   readonly find: (
     id: IdOf<Name>,
-  ) => Effect.Effect<ModelRecord<Name, F, A>, AccessDenied | NotFound, Operations>
+  ) => Effect.Effect<ModelRecord<Name, F, A, OwnOf<R>>, AccessDenied | NotFound, Operations>
   /**
    * Tells whether text, such as part of a URL, is one of this model's IDs. It
    * does not look the record up.
@@ -193,20 +272,37 @@ interface ModelMembers<Name extends string, F extends Fields, A>
    */
   readonly actions: <
     const Inputs extends Readonly<Record<string, unknown>>,
-    const Added extends CheckedActions<F, Added, keyof F | keyof A | Reserved>,
+    const Added extends CheckedActions<
+      F,
+      Added,
+      keyof F | keyof A | Reserved | (R extends true ? 'deletedAt' | keyof Recovery<any, any, any> : never)
+    >,
   >(
     added: ActionHandlers<Name, F, Inputs> & Added,
-  ) => Model<Name, F, A & Added>
+  ) => Model<Name, F, A & Added, R>
+  /**
+   * Lets a deleted record come back. `delete` then only hides it, and the model gains
+   * `deleted`, `restore`, `forceDelete` and a `deletedAt` on every record.
+   */
+  readonly recoverable: [Clash<F, A>] extends [never]
+    ? () => Model<Name, F, A, true>
+    : Mistake<`${Clash<F, A> & string} is taken, and .recoverable() needs that name`>
 }
 
-type Reserved = (typeof systemFields)[number] | keyof ModelMembers<any, any, any>
+type Reserved = (typeof systemFields)[number] | keyof ModelMembers<any, any, any, any>
 
-export type Model<Name extends string, F extends Fields, A = {}> = ModelMembers<Name, F, A> & {
-  readonly [K in keyof A]: ActionReference
-}
+export type Model<
+  Name extends string,
+  F extends Fields,
+  A = {},
+  Recoverable extends boolean = false,
+> = ModelMembers<Name, F, A, Recoverable> &
+  (Recoverable extends true ? Recovery<Name, F, A> : {}) & {
+    readonly [K in keyof A]: ActionReference
+  }
 
 /** Any model, whatever its fields and actions. */
-export type AnyModel = Pick<Model<string, Fields>, 'definition'>
+export type AnyModel = { readonly definition: Definition }
 
 /** Suffix algorithm is open in SPEC 03.2. */
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`
@@ -234,12 +330,24 @@ interface Selection {
   readonly orderBy: ReadonlyArray<unknown>
 }
 
-const build = <Name extends string, F extends Fields, A>(
+/** Which records a query reads: the ordinary ones, or the deleted ones. */
+interface ReadFrom {
+  readonly operation: string
+  readonly filter: (given: unknown) => Exit.Exit<Readonly<Record<string, unknown>>, Schema.SchemaError>
+  readonly order: (given: unknown) => Exit.Exit<Readonly<Record<string, unknown>>, Schema.SchemaError>
+  /** What the caller gets for the plain data of one record. */
+  readonly record: (data: object) => object
+}
+
+const recoveryNames: ReadonlyArray<keyof Recovery<any, any, any>> = ['deleted', 'restore', 'forceDelete']
+
+const build = <Name extends string, F extends Fields, A, R extends boolean>(
   name: Name,
   fields: F,
   actions: Actions<F>,
-): Model<Name, F, A> => {
-  const definition = define(name, fields, actions)
+  recoverable: R,
+): Model<Name, F, A, R> => {
+  const definition = define(name, fields, actions, recoverable)
   const checked = <T>(result: Effect.Effect<T, Schema.SchemaError>) =>
     Effect.mapError(result, (error) => invalidInput(name, error))
   const decode = Schema.decodeUnknownEffect(definition.input, strict)
@@ -282,16 +390,25 @@ const build = <Name extends string, F extends Fields, A>(
     Effect.flatMap(read, ([record]) =>
       record ? Effect.succeed(record) : Effect.fail(new NotFound({ model: name })),
     )
-  const decodeFilter = Schema.decodeUnknownExit(definition.query.where, strict)
   const decodePage = Schema.decodeUnknownEffect(PageRequest, strict)
-  const decodeOrder = Schema.decodeUnknownExit(definition.query.orderBy, strict)
+  const readFrom = (
+    operation: string,
+    { where, orderBy }: Definition['query'],
+    record: ReadFrom['record'],
+  ): ReadFrom => ({
+    operation,
+    filter: Schema.decodeUnknownExit(where, strict),
+    order: Schema.decodeUnknownExit(orderBy, strict),
+    record,
+  })
   const reads = (
+    from: ReadFrom,
     chosen: Effect.Effect<Selection, any>,
     { loads = [], whole = false, by }: Partial<Pick<Source, 'loads' | 'whole' | 'by'>> = {},
   ): Query<Name, F, A, any, any, any> & { readonly [source]: Source } => {
     const run = (read: 'all' | 'first' | 'count' | 'page', page: PageRequest = {}, each?: object) =>
       Effect.flatMap(chosen, (query) =>
-        call(`List${name}`, { read, ...query, page, ...(each ? { each } : {}) }),
+        call(from.operation, { read, ...query, page, ...(each ? { each } : {}) }),
       )
     /** Refused before anything is read, so it depends on the query and not on the data. */
     const withinLimit = (atMost: number) => {
@@ -303,7 +420,7 @@ const build = <Name extends string, F extends Fields, A>(
       return Effect.fail(new InvalidInput({ model: name, issue }))
     }
     const complete = (records: ReadonlyArray<object>): Effect.Effect<ReadonlyArray<any>, any, Operations> =>
-      attach(records.map(withMethods), loads)
+      attach(records.map(from.record), loads)
     const readUpTo = (atMost: number, read: 'all' | 'first') =>
       steady(Effect.andThen(withinLimit(atMost), Effect.flatMap(run(read), complete)))
     const readPage = Effect.fnUntraced(function* ({ limit = defaultPage, ...place }: PageRequest) {
@@ -327,6 +444,7 @@ const build = <Name extends string, F extends Fields, A>(
     const kept = { loads, whole, ...(by === undefined ? {} : { by }) }
     const add = (added: Exit.Exit<object, Schema.SchemaError>, isWhole = whole) =>
       reads(
+        from,
         Effect.zipWith(chosen, checked(added), ({ where, orderBy }, further: Partial<Selection>) => ({
           where: [...where, ...(further.where ?? [])],
           orderBy: [...orderBy, ...(further.orderBy ?? [])],
@@ -337,7 +455,7 @@ const build = <Name extends string, F extends Fields, A>(
       // Checked and copied here, so later changes to the caller's object do not count.
       where: (filter) =>
         add(
-          Exit.map(decodeFilter(filter), (valid) => ({
+          Exit.map(from.filter(filter), (valid) => ({
             where: Object.entries(structuredClone(valid)),
           })),
           false,
@@ -348,24 +466,24 @@ const build = <Name extends string, F extends Fields, A>(
         const inOrder = (valid: Readonly<Record<string, unknown>>) => ({
           orderBy: asked.map((key) => [key, valid[key]]),
         })
-        return add(Exit.map(decodeOrder(order), inOrder))
+        return add(Exit.map(from.order(order), inOrder))
       },
       with: (related, options) => {
         const isTaken = (key: string) =>
           key in fields ||
           key in actions ||
-          systemFields.some((field) => field === key) ||
+          definition.managed.includes(key) ||
           loads.some((load) => load.key === key)
-        const added = Object.entries(related).map(([key, from]) =>
-          prepareLoad(definition, key, sourceOf(from), isTaken, options?.limit),
+        const added = Object.entries(related).map(([key, other]) =>
+          prepareLoad(definition, key, sourceOf(other), isTaken, options?.limit),
         )
-        return reads(chosen, { ...kept, loads: [...loads, ...added] }) as never
+        return reads(from, chosen, { ...kept, loads: [...loads, ...added] }) as never
       },
       by: (link) => {
         if (!definition.links.some(({ field }) => field === `${link}Id`)) {
           throw new TypeError(`${name}.by('${link}'): ${name} has no link of that name.`)
         }
-        return reads(chosen, { ...kept, by: link }) as never
+        return reads(from, chosen, { ...kept, by: link }) as never
       },
       [source]: { definition, ...kept, readEach },
       list: () => readUpTo(maxList, 'all'),
@@ -393,11 +511,33 @@ const build = <Name extends string, F extends Fields, A>(
     return query
   }
 
-  const all = reads(Effect.succeed({ where: [], orderBy: [] }), { whole: true })
-  const members: ModelMembers<Name, F, A> = {
-    ...(all as Reads<Name, F, A, never, {}, unknown, true>),
+  const everything = Effect.succeed({ where: [], orderBy: [] })
+  const all = reads(readFrom(`List${name}`, definition.query, withMethods), everything, {
+    // A link to a recoverable model can lead to a deleted record, which no ordinary read gives.
+    whole: !recoverable,
+  })
+  /** `delete`, `restore` and `forceDelete` differ only in the command they run. */
+  const onVersion =
+    (verb: 'Delete' | 'Restore' | 'ForceDelete') =>
+    (target: string | Version, expected?: Pick<Version, 'revision'>) =>
+      Effect.flatMap(decodeVersion(target, expected), (version) => call(`${verb}${name}`, version))
+  const remove = onVersion('Delete')
+  const forceDelete = onVersion('ForceDelete')
+  const restore = onVersion('Restore')
+  const recovery = definition.deleted && {
+    // Its own copy, because these records have no actions to run.
+    deleted: reads(
+      readFrom(definition.deleted.operation, definition.deleted.query, (data) => ({ ...data })),
+      everything,
+    ),
+    restore: (target: string | Version, expected?: Pick<Version, 'revision'>) =>
+      Effect.map(restore(target, expected), (receipt) => withMethods(receipt.reply)),
+    forceDelete: (target: string | Version, expected?: Pick<Version, 'revision'>) =>
+      Effect.asVoid(forceDelete(target, expected)),
+  }
+  const members: Omit<ModelMembers<Name, F, A, false>, 'definition' | 'recoverable'> = {
+    ...(all as Reads<Name, F, A, never, {}, unknown, true, {}>),
     fields,
-    definition,
     create: (input) =>
       checked(decode(input)).pipe(
         Effect.flatMap((valid) =>
@@ -412,29 +552,37 @@ const build = <Name extends string, F extends Fields, A>(
         return withMethods((yield* call(`Update${name}`, { ...version, changes })).reply)
       }),
     delete: (target: string | Version, expected?: Pick<Version, 'revision'>) =>
-      decodeVersion(target, expected).pipe(
-        Effect.flatMap((version) => call(`Delete${name}`, version)),
-        Effect.asVoid,
-      ),
+      Effect.asVoid(remove(target, expected)),
     find: (id) => Effect.map(call(`Find${name}`, { id }), withMethods),
     isId: (value): value is IdOf<Name> =>
       typeof value === 'string' && isIdOf(definition.prefix).test(value),
     actions: (added) => {
       for (const key of Object.keys(added)) {
-        const taken =
-          key in result || key in fields || systemFields.some((field) => field === key)
+        const taken = key in result || key in fields || definition.managed.includes(key)
         if (taken || calledByJavaScript.includes(key)) {
           throw new TypeError(`${name}.${key} already means something else. Rename the action.`)
         }
       }
-      return build(name, fields, { ...actions, ...(added as unknown as Actions<F>) })
+      return build(name, fields, { ...actions, ...(added as unknown as Actions<F>) }, recoverable) as never
     },
   }
   const references = Object.fromEntries(
     definition.actions.map(({ key, model, operation }) => [key, Object.freeze({ model, operation })]),
   )
-  const result = { ...members, ...references } as Model<Name, F, A>
-  return result
+  const result = {
+    ...members,
+    ...recovery,
+    definition,
+    recoverable: () => {
+      const taken = [...recoveryNames, 'deletedAt'].find((key) => key in actions)
+      if (taken) {
+        throw new TypeError(`${name}.${taken} is taken, and .recoverable() needs that name. Rename the action.`)
+      }
+      return build(name, fields, actions, true)
+    },
+    ...references,
+  }
+  return result as unknown as Model<Name, F, A, R>
 }
 
 /**
@@ -445,4 +593,4 @@ const build = <Name extends string, F extends Fields, A>(
 export const model = <const Name extends string, const F extends Fields>(
   name: Name,
   fields: F,
-): Model<Name, Stored<F>> => build(name, stored(name, fields), {})
+): Model<Name, Stored<F>> => build(name, stored(name, fields), {}, false)

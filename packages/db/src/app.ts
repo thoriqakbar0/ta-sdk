@@ -2,11 +2,27 @@ import * as Domain from '@alchemy.run/domain'
 import { type AccessEvidence, AccessLive, RequestHeaders } from '@ta-sdk/core'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
+import { SQLiteDialect } from 'drizzle-orm/sqlite-core/dialect'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { Database } from './database.ts'
+import type { Definition } from './definition.ts'
 import { databaseHost, hostTables } from './host.ts'
 import { type AnyModel, Operations } from './model.ts'
+
+/** The models as the database needs them. Throws for one that says what only recovery gives a meaning. */
+const definitionsOf = (list: ReadonlyArray<AnyModel>): ReadonlyArray<Definition> =>
+  list.map(({ definition }) => {
+    const { name, fields, recoverable } = definition
+    const kept = Object.keys(fields).find((key) => fields[key]!.settings.includeDeleted)
+    if (kept && !recoverable) {
+      throw new TypeError(
+        `${name}.${kept} is unique with includeDeleted, but ${name} keeps no deleted records. ` +
+          'Add .recoverable() to the model, or remove includeDeleted.',
+      )
+    }
+    return definition
+  })
 
 /**
  * Runs the given models on the database and access evidence the app provides.
@@ -17,7 +33,7 @@ export const models = (
   name: string,
   list: ReadonlyArray<AnyModel>,
 ): Layer.Layer<Operations, never, Database | AccessEvidence> => {
-  const definitions = list.map(({ definition }) => definition)
+  const definitions = definitionsOf(list)
   // Domain lets two models share a command name. One grant would then allow both.
   const seen = new Set<string>()
   for (const operation of definitions.flatMap(({ operations }) => operations)) {
@@ -26,10 +42,18 @@ export const models = (
   }
   for (const { name: from, links } of definitions) {
     for (const { field, target } of links) {
-      if (definitions.some((definition) => definition.name === target.name)) continue
-      throw new TypeError(
-        `${from}.${field} points to ${target.name}, which ${name} does not list. Add it to models().`,
-      )
+      const listed = definitions.find((definition) => definition.name === target.name)
+      if (!listed) {
+        throw new TypeError(
+          `${from}.${field} points to ${target.name}, which ${name} does not list. Add it to models().`,
+        )
+      }
+      if (listed.recoverable !== target.recoverable) {
+        throw new TypeError(
+          `${from}.${field} points to ${target.name} as it was before .recoverable(). ` +
+            'Pass belongsTo() the same model as models().',
+        )
+      }
     }
   }
   const Hosted = Domain.Model(name, {
@@ -62,6 +86,8 @@ export const models = (
   ).pipe(Layer.provide(live))
 }
 
+const dialect = new SQLiteDialect()
+
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`
 
 const createStatements = (table: SQLiteTable): ReadonlyArray<string> => {
@@ -91,7 +117,8 @@ const createStatements = (table: SQLiteTable): ReadonlyArray<string> => {
     ...indexes.map(({ config }) => {
       const on = list(config.columns as Array<{ name: string }>)
       const kind = config.unique ? 'UNIQUE INDEX' : 'INDEX'
-      return `CREATE ${kind} ${quoted(config.name ?? '')} ON ${quoted(name)} (${on})`
+      const only = config.where ? ` WHERE ${dialect.sqlToQuery(config.where).sql}` : ''
+      return `CREATE ${kind} ${quoted(config.name ?? '')} ON ${quoted(name)} (${on})${only}`
     }),
   ]
 }
@@ -99,6 +126,6 @@ const createStatements = (table: SQLiteTable): ReadonlyArray<string> => {
 /** Creates every table in an empty database. For tests and local use until migrations exist. */
 export const createTables = Effect.fn(function* (list: ReadonlyArray<AnyModel>) {
   const { execute } = yield* Database
-  const tables = [...hostTables, ...list.map(({ definition }) => definition.table)]
+  const tables = [...hostTables, ...definitionsOf(list).map(({ table }) => table)]
   yield* Effect.forEach(tables.flatMap(createStatements), execute, { discard: true })
 })

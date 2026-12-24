@@ -2,7 +2,7 @@ import type { ExposedOperation } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
-import type { ExposedModelOperation } from './exposed-types.ts'
+import type { ExposedModelOperation, RecoverableModel, RecoveryCalls } from './exposed-types.ts'
 import { isMoment, isNumeric } from './fields.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, jsonForm } from './inspect.ts'
@@ -19,6 +19,7 @@ export type OperationName<M> =
   | 'first'
   | 'count'
   | 'exists'
+  | (M extends RecoverableModel ? keyof RecoveryCalls<M> : never)
   | {
       [K in keyof M]: M[K] extends ActionReference ? K : never
     }[keyof M]
@@ -92,6 +93,8 @@ const wrongMoments = (sent: unknown, decoded: unknown, path = ''): ReadonlyArray
 
 /** One operation before it is named: what it takes, and how the model runs that. */
 interface Prepared {
+  /** Its name in `inspect`, when that is another one. */
+  readonly inspectedAs?: string
   readonly kind: ExposedOperation['kind']
   readonly description: string
   readonly schema: Schema.Top
@@ -106,8 +109,9 @@ interface Prepared {
  * gives no permission: every call still needs the operation's grant.
  *
  * Each is named like its grant, such as `ArchiveContact`. `FirstContact`,
- * `CountContact` and `ExistsContact` need the grant `ListContact`. Each is
- * described from the same definition the app runs.
+ * `CountContact` and `ExistsContact` need the grant `ListContact`, and
+ * `ListDeletedContact` needs `RestoreContact`. Each is described from the same
+ * definition the app runs.
  *
  * @experimental
  */
@@ -116,14 +120,15 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
   names: ReadonlyArray<K>,
 ): ReadonlyArray<ExposedModelOperation<M, K>> => {
   const { definition } = model
-  const { name, actions } = definition
+  const { name, actions, recoverable, deleted } = definition
   const { fields, operations } = inspect(model)
   const members = model as any
 
   const startOf = (key: string) => fields[key]?.default
   const editable = Object.values(fields).some(({ access }) => access === 'editable')
   const readable = Object.keys(fields).filter((key) => fields[key]?.access !== 'private')
-  const record = ['id', 'revision', 'createdAt', 'updatedAt', ...readable].join(', ')
+  const system = ['id', 'revision', 'createdAt', 'updatedAt', ...(recoverable ? ['deletedAt'] : [])]
+  const record = [...system, ...readable].join(', ')
   /** Describes the fields inside one property, such as `changes`. */
   const within =
     (property: string, inputs: Readonly<Record<string, InspectedInput>> = {}) =>
@@ -135,31 +140,40 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       }
     }
 
-  const { where, orderBy } = definition.query
   const compared = readable.map((key) => {
     // A filter may go past a field's limits, so they are left out.
     const { type, nullable, of } = fields[key]!
     return [key, { type, nullable, required: true, ...(of === undefined ? {} : { of }) }] as const
   })
-  const filtered = {
-    schema: Schema.Struct({ where: Schema.optionalKey(where) }),
-    describe: within('where', Object.fromEntries(compared)),
+  const filtersOf = ({ where, orderBy }: typeof definition.query) => {
+    const describe = within('where', Object.fromEntries(compared))
+    const filter = { where: Schema.optionalKey(where) }
+    const sort = { ...filter, orderBy: Schema.optionalKey(orderBy) }
+    return {
+      filtered: { schema: Schema.Struct(filter), describe },
+      sorted: { schema: Schema.Struct(sort), describe },
+      paged: { schema: Schema.Struct({ ...sort, ...CursorRequest.fields }), describe },
+    }
   }
-  const sorted = {
-    ...filtered,
-    schema: Schema.Struct({ ...filtered.schema.fields, orderBy: Schema.optionalKey(orderBy) }),
-  }
-  const paged = {
-    ...sorted,
-    schema: Schema.Struct({ ...sorted.schema.fields, ...CursorRequest.fields }),
-  }
+  const { filtered, sorted, paged } = filtersOf(definition.query)
   const matching =
     'Every condition in `where` must hold, and without it all match. ' +
     '`null` means empty, and `min` and `max` include both ends.'
   const sorting = 'Oldest first, unless `orderBy` says otherwise.'
   // The order of the keys in `orderBy` decides, and only what was sent still has it.
-  const chosen = ({ where = {} }: { where?: object }, { orderBy = {} }: { orderBy?: object } = {}) =>
-    members.where(where).orderBy(orderBy)
+  const chosen = (
+    { where = {} }: { where?: object },
+    { orderBy = {} }: { orderBy?: object } = {},
+    from = members,
+  ) => from.where(where).orderBy(orderBy)
+  const pages = (what: string) =>
+    `Lists the ${what} you may see that match, ${defaultPage} at a time unless you give a \`limit\`. ` +
+    `${matching} ${sorting} Returns them as \`items\`, each with ${record}. When \`hasMore\` is true, ` +
+    'call again with the same `where` and `orderBy`, and `nextCursor` as `after`.'
+  const remove = {
+    kind: 'delete',
+    schema: Schema.Struct(version),
+  } as const
 
   const prepared: Record<string, Prepared> = {
     create: {
@@ -179,9 +193,11 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       run: ({ id, revision, changes }) => members.update(id, changes, { revision }),
     },
     delete: {
-      kind: 'delete',
-      description: `Deletes one ${name} record for good. Returns its id as \`deleted\`.`,
-      schema: Schema.Struct(version),
+      ...remove,
+      ...(recoverable ? { kind: 'reversible' } : {}),
+      description: recoverable
+        ? `Deletes one ${name} record, which can be restored later. Returns its id as \`deleted\`.`
+        : `Deletes one ${name} record for good. Returns its id as \`deleted\`.`,
       run: ({ id, revision }) => Effect.as(members.delete(id, { revision }), { deleted: id }),
     },
     find: {
@@ -192,10 +208,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
     },
     list: {
       kind: 'read',
-      description:
-        `Lists the ${name} records you may see that match, ${defaultPage} at a time unless you give a \`limit\`. ` +
-        `${matching} ${sorting} Returns them as \`items\`, each with ${record}. When \`hasMore\` is true, ` +
-        'call again with the same `where` and `orderBy`, and `nextCursor` as `after`.',
+      description: pages(`${name} records`),
       ...paged,
       run: ({ where, orderBy, ...page }, sent) => chosen({ where }, sent).paginate(page),
     },
@@ -218,6 +231,31 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       ...filtered,
       run: (input) => Effect.map(chosen(input).exists(), (exists) => ({ exists })),
     },
+  }
+  if (deleted) {
+    prepared['restore'] = {
+      kind: 'reversible',
+      description:
+        `Brings back one deleted ${name} record, given the id and revision it has among the deleted ones. ` +
+        `Returns the record: ${record}.`,
+      schema: Schema.Struct(version),
+      run: ({ id, revision }) => members.restore(id, { revision }),
+    }
+    prepared['forceDelete'] = {
+      ...remove,
+      description:
+        `Deletes one ${name} record for good, whether it was deleted before or not. ` +
+        'It cannot be restored. Returns its id as `deleted`.',
+      run: ({ id, revision }) => Effect.as(members.forceDelete(id, { revision }), { deleted: id }),
+    }
+    const { paged } = filtersOf(deleted.query)
+    prepared['listDeleted'] = {
+      kind: 'read',
+      inspectedAs: 'deleted.paginate',
+      description: pages(`deleted ${name} records`),
+      ...paged,
+      run: ({ where, orderBy, ...page }, sent) => chosen({ where }, sent, members.deleted).paginate(page),
+    }
   }
   for (const action of actions) {
     const { key, input, changes } = action
@@ -249,7 +287,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
   const exposed = names.map((key, index): ExposedOperation<Operations> => {
     const at = `${name}.${String(key)}`
     const operation = Object.hasOwn(prepared, key) ? prepared[key as string] : undefined
-    const inspected = operations[key as string]
+    const inspected = operations[operation?.inspectedAs ?? (key as string)]
     if (!operation || !inspected) {
       const known = Object.keys(prepared).join(', ')
       throw new TypeError(`${at} cannot be exposed, because ${name} has no such operation. It has ${known}.`)
@@ -268,7 +306,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       strict,
     )
     return {
-      // The grant's name, except that `first`, `count` and `exists` share the grant of `list`.
+      // The grant's name, except that some reads share the grant of another operation.
       name: `${String(key).charAt(0).toUpperCase()}${String(key).slice(1)}${name}`,
       description,
       kind,
