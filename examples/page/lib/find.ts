@@ -74,7 +74,7 @@ export const useFindable = (models: ReadonlyArray<Model>) => {
         })
       },
       (error: unknown) => {
-        const known = problemFrom(error)
+        const known = problemFrom(error, 'read')
         if (isLatest) setProblem(known)
       },
     )

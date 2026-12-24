@@ -27,6 +27,8 @@
 }
 /* Keeps the place of a chart, so nothing jumps when its numbers come. */
 .overview-numbers > .overview-waiting {
+  border: 0;
+  border-radius: 0;
   min-height: 7rem;
 }
 .overview-charts > .overview-waiting {
