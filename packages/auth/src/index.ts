@@ -21,14 +21,16 @@ type Credentials = { readonly email: string; readonly password: string }
 type EntryCode = 'InvalidInput' | 'AccessDenied' | 'TooManyTries'
 
 /** What `client<typeof Auth>` from `@ta-sdk/interop/client` can call. */
-interface Calls {
+type Calls = {
   readonly SignUp: CallTypes<Credentials & { readonly name: string }, Me, EntryCode | 'EmailTaken'>
   readonly LogIn: CallTypes<Credentials, Me, EntryCode | 'WrongEmailOrPassword'>
   readonly LogOut: CallTypes<{}, { readonly loggedOut: true }, 'AccessDenied'>
   readonly WhoAmI: CallTypes<{}, Me, 'NotLoggedIn'>
 }
 
-export interface AuthOptions {
+type Roles = { readonly owner: ReadonlyArray<string> } & Readonly<Record<string, ReadonlyArray<string>>>
+
+export interface AuthOptions<R extends Roles = Roles> {
   /** Where people, sessions and workspaces are kept: a D1 binding, or `DatabaseSync` of `node:sqlite`. */
   readonly database: NonNullable<BetterAuthOptions['database']>
   /** Signs the cookies. At least 32 random characters. A new one logs everybody out. */
@@ -36,11 +38,15 @@ export interface AuthOptions {
   /** The address people open, such as `https://crm.example`. A list of hosts when it has several. */
   readonly address: string | { readonly hosts: ReadonlyArray<string> }
   /** The operations each role may run. Who signs up is the `owner` of a new workspace. */
-  readonly roles: { readonly owner: ReadonlyArray<string> } & Readonly<
-    Record<string, ReadonlyArray<string>>
-  >
+  readonly roles: R
   /** Where the four operations live. `/api/auth` when left out. */
   readonly path?: string
+}
+
+interface Membership<R> {
+  readonly personId: string
+  readonly workspaceId: string
+  readonly role: keyof R & string
 }
 
 const refusals = {
@@ -104,7 +110,13 @@ const mistakesIn = (input: object, wanted: ReadonlyArray<string>): string =>
  *
  * @experimental
  */
-export const auth = ({ database, secret, address, roles, path = '/api/auth' }: AuthOptions) => {
+export const auth = <const R extends Roles>({
+  database,
+  secret,
+  address,
+  roles,
+  path = '/api/auth',
+}: AuthOptions<R>) => {
   if (secret.length < 32) throw new TypeError('auth needs a secret of at least 32 characters.')
   const options = {
     database,
@@ -174,7 +186,7 @@ export const auth = ({ database, secret, address, roles, path = '/api/auth' }: A
       person: { id: user.id, name: user.name, email: user.email },
       workspace: { id, name: workspace.name },
       role: member.role,
-      grants: Object.hasOwn(roles, member.role) ? roles[member.role]! : [],
+      grants: Object.hasOwn(roles, member.role) ? roles[member.role as keyof R]! : [],
     }
   }
 
@@ -252,6 +264,20 @@ export const auth = ({ database, secret, address, roles, path = '/api/auth' }: A
           return me && { actor: { id: me.person.id, scope: me.workspace.id }, grants: new Set(me.grants) }
         }),
     }),
+    /**
+     * Adds a person to a workspace, or changes the role they have there. It checks no
+     * grant, so call it only from code you trust. They enter it at their next log in.
+     */
+    addMember: async ({ personId, workspaceId, role }: Membership<R>) => {
+      const { adapter } = await native.$context
+      const where = [
+        { field: 'userId', value: personId },
+        { field: 'organizationId', value: workspaceId },
+      ]
+      if (await adapter.update({ model: 'member', where, update: { role } })) return
+      const member = { userId: personId, organizationId: workspaceId, role, createdAt: new Date() }
+      await adapter.create({ model: 'member', data: member })
+    },
     /** Creates the tables that are missing. For local use until migrations exist. */
     createTables: async () => (await getMigrations(options)).runMigrations(),
     /** Better Auth itself, for what is not offered here. */
@@ -260,6 +286,7 @@ export const auth = ({ database, secret, address, roles, path = '/api/auth' }: A
     readonly '~calls'?: Calls
     readonly fetch: (request: Request) => Promise<Response>
     readonly evidence: Layer.Layer<AccessEvidence>
+    readonly addMember: (membership: Membership<R>) => Promise<void>
     readonly createTables: () => Promise<void>
     readonly native: typeof native
   }

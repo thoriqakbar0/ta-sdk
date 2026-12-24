@@ -4,13 +4,36 @@ import { stripTypeScriptTypes } from 'node:module'
 import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { client } from '@ta-sdk/interop/client'
-import { Api, App, people } from './crm.ts'
+import { Api, App, Auth } from './crm.ts'
 
 const { fetch, dispose } = Api.serve(App)
 
-/** The first deals come in through the same API the page uses, without a network between. */
-const addFirstDeals = async () => {
-  const crm = client<typeof Api>('http://localhost/api', { fetch, headers: { 'demo-person': 'ana' } })
+/** Two people to try the app as. Ana owns the workspace, and Ben is a member of it. */
+const people = [
+  { name: 'Ana', email: 'ana@example.com', password: 'ana-demo-only' },
+  { name: 'Ben', email: 'ben@example.com', password: 'ben-demo-only' },
+] as const
+
+/** Fills the demo through the same two APIs the page uses, without a network between. */
+const addDemo = async () => {
+  await Auth.createTables()
+  let cookie = ''
+  const account = client<typeof Auth>('http://localhost:1/api/auth', {
+    fetch: async (request) => {
+      const reply = await Auth.fetch(request)
+      cookie = reply.headers.getSetCookie().map((one) => one.split(';')[0]).join('; ')
+      return reply
+    },
+  })
+  const [ana, ben] = people
+  const { person } = await account.SignUp(ben)
+  const { workspace } = await account.SignUp(ana)
+  await Auth.addMember({ personId: person.id, workspaceId: workspace.id, role: 'member' })
+
+  const crm = client<typeof Api>('http://localhost/api', {
+    fetch,
+    headers: () => ({ cookie, host: 'localhost:1' }),
+  })
   await crm.CreateDeal({ title: 'Website for Harbor Bakery', amount: 12000 })
   await crm.CreateDeal({ title: 'Booking app for Northside Clinic', amount: 28500 })
   await crm.CreateDeal({ title: 'Yearly support for Oak & Pine', amount: 6400 })
@@ -30,7 +53,7 @@ const files: Readonly<Record<string, { type: string; read: () => Promise<Buffer 
   '/page.css': { type: 'text/css', read: () => page('page.css') },
   '/page.js': { type: 'text/javascript', read: () => script(new URL('./page/page.ts', import.meta.url)) },
   '/client.js': { type: 'text/javascript', read: () => script(clientFile) },
-  '/people': { type: 'application/json', read: () => JSON.stringify(people) },
+  '/demo-people': { type: 'application/json', read: () => JSON.stringify(people) },
 }
 
 /** Node's request as a web `Request`, which is what `fetch` takes. */
@@ -40,8 +63,9 @@ const toRequest = (request: IncomingMessage) => {
     for (const value of values ?? []) headers.append(name, value)
   }
   const { method = 'GET', url = '/' } = request
+  const { host = 'localhost' } = request.headers
   const hasBody = method !== 'GET' && method !== 'HEAD'
-  return new Request(new URL(`http://localhost${url}`), {
+  return new Request(new URL(url, `http://${host}`), {
     method,
     headers,
     ...(hasBody ? { body: Readable.toWeb(request) as ReadableStream, duplex: 'half' } : {}),
@@ -51,8 +75,11 @@ const toRequest = (request: IncomingMessage) => {
 const answer = async (request: IncomingMessage, response: ServerResponse) => {
   const path = request.url ?? '/'
   if (path.startsWith('/api/')) {
-    const reply = await fetch(toRequest(request))
-    response.writeHead(reply.status, Object.fromEntries(reply.headers))
+    const isAuth = path.startsWith('/api/auth/')
+    const reply = await (isAuth ? Auth.fetch : fetch)(toRequest(request))
+    // As a map, so that several cookies stay several headers.
+    response.setHeaders(reply.headers)
+    response.writeHead(reply.status)
     response.end(await reply.text())
     return
   }
@@ -65,7 +92,7 @@ const answer = async (request: IncomingMessage, response: ServerResponse) => {
   response.writeHead(200, { 'content-type': `${file.type}; charset=utf-8` }).end(content)
 }
 
-await addFirstDeals()
+await addDemo()
 
 const server = createServer((request, response) => {
   answer(request, response).catch((cause: unknown) => {

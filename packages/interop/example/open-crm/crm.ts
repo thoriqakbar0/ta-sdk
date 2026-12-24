@@ -1,8 +1,11 @@
-import { AccessEvidence, error } from '@ta-sdk/core'
+import { randomBytes } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { auth } from '@ta-sdk/auth'
+import { error } from '@ta-sdk/core'
 import { createTables, expose, integer, model, models, oneOf, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
 import { api } from '@ta-sdk/interop/http'
-import { Effect, Layer } from 'effect'
+import { Layer } from 'effect'
 
 const DealNotOpen = error('DealNotOpen', {
   message: 'This deal is already closed.',
@@ -26,25 +29,22 @@ const Deal = model('Deal', {
 // The page can run these three operations and nothing else.
 export const Api = api('Crm', [expose(Deal, ['create', 'list', 'win'])], { path: '/api' })
 
-// Who works here, and what each may do. Ben may not win a deal.
-export const people = [
-  { id: 'ana', name: 'Ana', grants: ['ListDeal', 'CreateDeal', 'WinDeal'] },
-  { id: 'ben', name: 'Ben', grants: ['ListDeal', 'CreateDeal'] },
-]
-
-// A stand-in for sign-in: the page just says who it is. A real app checks a session here.
-const Access = Layer.succeed(AccessEvidence, {
-  resolve: ({ 'demo-person': id }) => {
-    const person = people.find((one) => one.id === id)
-    return Effect.succeed(
-      person && { actor: { id: person.id, scope: 'studio' }, grants: new Set(person.grants) },
-    )
+// The hosts and the secret below suit a demo on your own machine. A real app reads both
+// from its settings, and keeps its database.
+export const Auth = auth({
+  database: new DatabaseSync(':memory:'),
+  secret: randomBytes(32).toString('hex'),
+  address: { hosts: ['localhost:*', '127.0.0.1:*'] },
+  // What each role may do. A member may not win a deal.
+  roles: {
+    owner: ['ListDeal', 'CreateDeal', 'WinDeal'],
+    member: ['ListDeal', 'CreateDeal'],
   },
 })
 
 // Kept in memory, so every start is a fresh one.
 export const App = models('Crm', [Deal]).pipe(
-  Layer.provide(Access),
+  Layer.provide(Auth.evidence),
   Layer.provideMerge(Layer.effectDiscard(createTables([Deal]))),
   Layer.provide(SQLite.layer({ filename: ':memory:' })),
 )

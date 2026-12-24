@@ -163,6 +163,24 @@ describe('a session', () => {
     expect(await evidence(cookie())).toBeUndefined()
   })
 
+  it('opens the workspace joined last at the next log in', async () => {
+    const { Auth, browser } = await start()
+    const [one, two] = [browser(), browser()]
+    const { workspace } = (await one.call('SignUp', ana)).body
+    const zoe = { name: 'Zoe', email: 'zoe@example.com', password: 'zoe has a password' }
+    const { person } = (await two.call('SignUp', zoe)).body
+    wait(1)
+    await Auth.addMember({ personId: person.id, workspaceId: workspace.id, role: 'owner' })
+    // A second time changes the role, and adds nothing.
+    await Auth.addMember({ personId: person.id, workspaceId: workspace.id, role: 'member' })
+    // @ts-expect-error No such role.
+    const misspelled: Parameters<typeof Auth.addMember>[0] = { personId: '', workspaceId: '', role: 'membr' }
+    expect(misspelled.role).toBe('membr')
+    expect((await two.call('WhoAmI')).body.workspace.name).toBe("Zoe's workspace")
+    const again = await two.call('LogIn', { email: zoe.email, password: zoe.password })
+    expect(again.body).toMatchObject({ workspace, role: 'member', grants: ['ListDeal'] })
+  })
+
   it('cannot be made up', async () => {
     const { browser, evidence } = await start()
     const { call, cookie } = browser()
