@@ -295,10 +295,10 @@ export const auth = <const R extends Roles>({
       await adapter.deleteMany({ model: 'branchRole', where: [ofMember, { field: 'within', value: within }] })
       return
     }
-    await adapter.delete({ model: 'member', where: [{ field: 'id', value: member.id }] })
-    // The database does this too, unless it was opened without foreign keys. A role left here would come back with
-    // the next membership, because that gets the same ID.
+    // The branches go first, so whoever repeats this after a failure still finds the member. A role left behind
+    // would come back with the next membership, because that gets the same ID.
     await adapter.deleteMany({ model: 'branchRole', where: [ofMember] })
+    await adapter.delete({ model: 'member', where: [{ field: 'id', value: member.id }] })
   }
 
   /** Opens the workspace this person joined last, and makes one for a person who has none. */

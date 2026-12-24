@@ -3,7 +3,7 @@ import { betterAuth } from 'better-auth'
 import { getMigrations } from 'better-auth/db/migration'
 import { organization } from 'better-auth/plugins'
 import * as Effect from 'effect/Effect'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { localD1 } from '../../db/test/local-d1.fixture.test.ts'
 import { start } from './start.ts'
 
@@ -212,10 +212,20 @@ for (const [name, open] of databases) {
   })
 }
 
-it('leaves no branch behind in a database that does not enforce its links', async () => {
-  const database = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false })
-  const { Auth, place, branchRoles } = await twoPeople(await start(database))
-  await Auth.addMember({ ...place, role: 'owner', within: berlin })
-  await Auth.removeMember(place)
-  expect(await branchRoles()).toEqual([])
+it('leaves no branch behind when a removal fails halfway and is repeated, also without foreign keys', async () => {
+  for (const enableForeignKeyConstraints of [true, false]) {
+    const database = new DatabaseSync(':memory:', { enableForeignKeyConstraints })
+    const { Auth, place, logIn, branchRoles } = await twoPeople(await start(database))
+    const { adapter } = await Auth.native.$context
+    for (const step of ['delete', 'deleteMany'] as const) {
+      await Auth.addMember({ ...place, role: 'owner', within: berlin })
+      const broken = vi.spyOn(adapter, step).mockRejectedValueOnce(new Error('lost'))
+      await expect(Auth.removeMember(place)).rejects.toThrow('lost')
+      broken.mockRestore()
+      await Auth.removeMember(place)
+      expect(await branchRoles()).toEqual([])
+      await Auth.addMember({ ...place, role: 'member' })
+      expect(await logIn()).toMatchObject({ role: 'member', branches: [] })
+    }
+  }
 })

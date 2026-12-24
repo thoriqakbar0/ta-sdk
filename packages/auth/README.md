@@ -60,6 +60,8 @@ workspace enters it at their next log in.
   otherwise mean the whole workspace.
 - **An ID is not looked up**, because this package knows no models. An unknown ID, or one of another workspace, gives
   a role that covers nothing.
+- **Keep foreign keys on.** SQLite in `node:sqlite` and D1 have them on by default. Without them, a role in a branch can outlive
+  a membership that `Auth.native` ended, or that ended while the role was given, and it comes back with the next one.
 - **Nothing protects the last owner.** `removeMember` takes out anybody, so check that yourself.
 
 `WhoAmI` and `LogIn` tell a page about it:
@@ -114,8 +116,9 @@ outside. Its own object is `Auth.native`, for your server's code.
   workspace, or changes their role. `Auth.removeMember({ personId, workspaceId })` takes them out. A misspelled
   role does not compile. Neither checks a grant, so call them only from code you trust.
 - **More workspaces.** Log in opens the workspace the person joined last. They cannot
-  switch to another one yet. Somebody removed from the workspace they have open is logged
-  out at the next call. If it was their only one, the next log in makes them a new one.
+  switch to another one yet. Somebody removed from the workspace they have open gets
+  `NotLoggedIn` from the next call on. If it was their only one, the next log in makes them a new one. Add them
+  again before their session ends, and it works again, with only the new role.
 - **Other sites.** `SignUp`, `LogIn` and `LogOut` answer only a page at `address`.
   Another site gets `AccessDenied`. A program that sends cookies has to send `Origin` too.
 - **Known emails.** `LogIn` does not tell whether an email is known. `SignUp` does,
