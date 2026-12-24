@@ -409,7 +409,7 @@ of the units Berlin itself and all below it. For them nothing else exists:
   delete for good is answered as if it came just after that. Any other change counts as made just before it. A link that a record already has may stay and be sent along, also
   one to a hidden record. Handing a project to another branch takes a role with that operation in both.
 - **Something still points here.** A delete for good fails with `StillReferenced`, and `by` names only models with a record
-  this person sees. When only others point here, `by` is empty and the message says "Something you may not see still points here".
+  in the branches where this person may delete. It does so also when they may not read those models. When only others point here, `by` is empty and the message says "Something you may not see still points here".
 - **Several branches** add up, and a record in two of them counts once. Each operation works only in the branches that
   grant all it needs, so a right to delete in London is none in Berlin. And `within` on `unitId` finds only projects of branches with both `ListProject` and `ListUnit`.
 - **`with` checks each model on its own**, and `within` needs its grants together. Take `ListProject` for the whole workspace

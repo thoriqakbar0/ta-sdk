@@ -3186,7 +3186,7 @@ creates a record outside, links to one, or leaves the deciding link empty. A lin
 the write, so a tree that changes meanwhile lets nothing out or in. A move, a new link and a delete for good depend on other records,
 so inside the write they also check that the record is still the caller's. Every other change counts as made at its first check. The record at the top of a branch can be edited, but only a
 role above it moves, deletes or restores it, and others get `AccessDenied`. `StillReferenced` names only models with a
-record the caller sees.
+record in the branches that allow the delete, whether or not the caller may read those models.
 
 **Repeated commands.** A stored receipt is answered only to a caller who still reaches the record, and everybody else gets `NotFound`, also
 from another workspace. Once a record is gone for good nothing tells its branch, so a role in one branch

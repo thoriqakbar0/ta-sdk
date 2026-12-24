@@ -52,8 +52,9 @@ disclose(UnderItself, {
 
 /**
  * Other records still point to this one, so it was not deleted. Deleted records that can
- * still be restored count too. `by` names the models of those the caller sees. It leaves out any
- * that this app does not list, so it can be empty.
+ * still be restored count too. `by` names their models, for a role in one branch only those with
+ * a record in the branches that allow the delete, whatever the caller may read. It leaves out any that this app does not
+ * list, so it can be empty.
  */
 export class StillReferenced extends Schema.TaggedError<StillReferenced>()('StillReferenced', {
   model: Schema.String,
