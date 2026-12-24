@@ -3,6 +3,7 @@ import { type InputField, readModels, type Saved } from '@ta-sdk/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Api } from '../crm.ts'
 import { linkTo, readAddress } from '../page/lib/address.ts'
+import { ticksFor, weeksAround } from '../page/lib/chart.ts'
 import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from '../page/lib/days.ts'
 import { matching, pagesAndActions } from '../page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
@@ -314,5 +315,25 @@ describe('days', () => {
       min: '2026-03-08T05:00:00.000Z',
       max: '2026-03-09T03:59:59.999Z',
     })
+  })
+})
+
+describe('a chart', () => {
+  it('has round numbers behind it that reach the highest value', () => {
+    expect([0, 3, 7, 271].map((highest) => ticksFor(highest))).toEqual([
+      [0, 1],
+      [0, 1, 2, 3],
+      [0, 2, 4, 6, 8],
+      [0, 100, 200, 300],
+    ])
+  })
+
+  it('counts weeks from Monday to Sunday', () => {
+    const weeks = weeksAround(1, 1, '2027-01-03')
+    expect(weeks.map(({ first, last }) => `${first} ${last}`)).toEqual([
+      '2026-12-21 2026-12-27',
+      '2026-12-28 2027-01-03',
+      '2027-01-04 2027-01-10',
+    ])
   })
 })

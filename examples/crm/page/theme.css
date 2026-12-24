@@ -9,6 +9,8 @@
   --accent: light-dark(#3a3fa8, #8f94f0);
   --good: light-dark(#0f8a5f, #2fae7d);
   --stop: light-dark(#b3203f, #f0647f);
+  /* What a chart draws its numbers with. */
+  --chart: light-dark(#3a3fa8, #787dde);
   /* The edge of a button or an input, which has to be seen. */
   --edge: color-mix(in srgb, var(--ink) 20%, var(--paper));
   --input-edge: color-mix(in srgb, var(--ink) 48%, var(--paper));

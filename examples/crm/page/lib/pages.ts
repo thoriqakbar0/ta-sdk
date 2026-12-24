@@ -10,7 +10,8 @@ export const pageName = (model: Pick<Model, 'name'>) => capital(manyOf(model))
 /** Where it is, such as `companies`. */
 export const pageOf = (model: Pick<Model, 'name'>) => pageAddress(manyOf(model))
 
-/** Where the page is that belongs to no model. */
+/** Where a page is that belongs to no model. */
+export const overviewPage = 'overview'
 export const settingsPage = 'settings'
 
 /**

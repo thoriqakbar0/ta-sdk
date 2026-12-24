@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useState } from 'react'
 import { linkTo, useAddress } from '../lib/address.ts'
 import type { Me } from '../lib/me.ts'
-import { pageName, pageOf, settingsPage, usePageModels } from '../lib/pages.ts'
+import { overviewPage, pageName, pageOf, settingsPage, usePageModels } from '../lib/pages.ts'
 import { useMedia } from '../lib/width.ts'
 import { AccountMenu } from './account-menu.tsx'
 import { Button } from './button.tsx'
@@ -9,13 +9,14 @@ import { Find } from './find.tsx'
 import { Icon, type IconName, iconOf } from './icon.tsx'
 import { ListScreen } from './list-screen.tsx'
 import { Mark } from './mark.tsx'
+import { Overview } from './overview.tsx'
 import { Settings } from './settings.tsx'
 import './shell.css'
 
 interface Props {
   me: Me
   /**
-   * Your own page, by the name of a model, or for `Settings`. `false` leaves that
+   * Your own page, by the name of a model, or for `Overview` or `Settings`. `false` leaves that
    * page out. Every other model gets a list screen.
    */
   pages: Readonly<Record<string, ReactNode>>
@@ -33,7 +34,10 @@ export interface AppPage {
 const useAppPages = ({ me, pages }: Props): ReadonlyArray<AppPage> => {
   const { pages: models } = usePageModels()
   const own = (name: string, usual: ReactNode) => (Object.hasOwn(pages, name) ? pages[name] : usual)
+  // Somebody who may see no records has nothing to look over.
+  const overview = own('Overview', models.length > 0 && <Overview />)
   const all: ReadonlyArray<AppPage> = [
+    { name: 'Overview', address: overviewPage, icon: 'overview', content: overview },
     ...models.map((model) => ({
       name: pageName(model),
       address: pageOf(model),
