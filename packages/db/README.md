@@ -124,7 +124,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
   The sum of an `integer` field is exact. When it passes what JavaScript holds, about 9 quadrillion
   either way, the whole call fails with `SumTooLarge`. A `number` field adds up as decimals do in
-  JavaScript, so its last digits can be off. Keep money as whole cents in an `integer`.
+  JavaScript, so its last digits can be off. Decimals too large to add up
+  fail the same way, also in `avg`. Keep money as whole cents in an `integer`.
 
   One call takes 1 to 40 aggregates. Each filter takes 50 conditions, and all filters
   together 90 values. More fails with `InvalidInput`. The database reads every record that the

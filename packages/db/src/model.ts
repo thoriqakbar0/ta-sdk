@@ -542,9 +542,9 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
         return Effect.gen(function* () {
           const named = yield* checked(valid)
           const { values } = yield* run('aggregate', {}, { aggregates: named.map(([, one]) => one) })
-          const results = named.map(([key, { kind, field }], index) => {
+          const results = named.map(([key, { field }], index) => {
             const value = values[index]
-            const isMoment = kind !== 'count' && value !== null && from.aggregates.isMoment(field)
+            const isMoment = value !== null && from.aggregates.isMoment(field)
             return [key, isMoment ? new Date(value) : value]
           })
           return Object.fromEntries(results)

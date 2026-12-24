@@ -51,7 +51,8 @@ const over =
 export const sum = over('sum')
 /**
  * The average of a number field. Empty fields are left out, also of the number it divides by.
- * `null` when nothing is left.
+ * `null` when nothing is left. It can be off in its last digits. Decimals too large to add up
+ * make the whole call fail with `SumTooLarge`.
  *
  * @experimental
  */
@@ -120,7 +121,8 @@ type Raw = Value | bigint
 // A sum of whole numbers passes what a driver can hold long before SQLite fails. So SQLite adds
 // up the high and the low part of each on its own, and they are put together here.
 const lowBits = 26
-const lowMask = 2 ** lowBits - 1
+const highPart = sql.raw(`>> ${lowBits}`)
+const lowPart = sql.raw(`& ${2 ** lowBits - 1}`)
 
 const wholeSum = (parts: ReadonlyArray<Value>): number | undefined => {
   // There are no parts without values. One past a safe number may be rounded already.
@@ -137,7 +139,7 @@ const calculate = (kind: Kind, isWhole: boolean, value: SQL) => {
   }
   if (kind === 'sum' && isWhole) {
     return {
-      columns: [sql`sum(${value} >> ${sql.raw(`${lowBits}`)})`, sql`sum(${value} & ${sql.raw(`${lowMask}`)})`],
+      columns: [sql`sum(${value} ${highPart})`, sql`sum(${value} ${lowPart})`],
       read: wholeSum,
     }
   }
@@ -169,9 +171,10 @@ export const prepareAggregates = (
 
   const shape = { kind: Schema.Literals(kinds), field: Schema.optionalKey(Schema.Literals(ordered)) }
   const fits = Schema.makeFilter(({ kind, field }: { readonly kind: Kind; readonly field?: string }) => {
-    if (kind === 'count') return field === undefined ? undefined : { path: ['field'], issue: 'count takes no field' }
+    const refuse = (issue: string) => ({ path: ['field'], issue })
+    if (kind === 'count') return field === undefined ? undefined : refuse('count takes no field')
     if (field !== undefined && fields[kind].includes(field)) return undefined
-    return { path: ['field'], issue: `Expected a field that ${kind} takes: ${fields[kind].join(', ')}` }
+    return refuse(`Expected a field that ${kind} takes: ${fields[kind].join(', ')}`)
   })
   const isFew = Schema.makeFilter(
     (asked: object) => {
@@ -181,6 +184,7 @@ export const prepareAggregates = (
     { expected: `1 to ${maxAggregates} aggregates` },
   )
   const asked = Schema.Struct({ ...shape, where: Schema.optionalKey(query.where) }).check(fits as never)
+  const checked = Schema.Struct({ ...shape, where: query.conditions }).check(fits as never)
   // Set on an object, this name would vanish instead of naming a result.
   const name = Schema.String.check(
     Schema.makeFilter((key: string) => key !== '__proto__', { expected: 'another name than __proto__' }),
@@ -194,7 +198,7 @@ export const prepareAggregates = (
     /** All of them, under the names the results get. */
     named: Schema.Record(name, asked).check(isFew as never),
     /** The same without names, as the operation takes them. */
-    checked: Schema.Array(Schema.Struct({ ...shape, where: query.conditions }).check(fits as never)).check(isFew as never),
+    checked: Schema.Array(checked).check(isFew as never),
     isMoment: (field: string | undefined) => field !== undefined && types.get(field) === 'datetime',
     /** Reads all of them at once. Gives a text when the filters are too much for one query. */
     run: Effect.fnUntraced(function* (
@@ -211,8 +215,10 @@ export const prepareAggregates = (
         .select(
           Object.fromEntries(
             aggregates.map(({ field }, index) => {
+              const name = `v${index}`
               const value = field === undefined ? sql`1` : sql`${table[field]}`
-              return [`v${index}`, sql`case when ${own[index] ?? sql`1`} then ${value} end`.as(`v${index}`)]
+              const matches = own[index] ?? sql`1`
+              return [name, sql`case when ${matches} then ${value} end`.as(name)]
             }),
           ),
         )
