@@ -9,8 +9,17 @@ import {
   MissingReference,
   NotUnique,
   StillReferenced,
+  UnderItself,
 } from './errors.ts'
-import type { AnyField, EditableKey, Fields, Patch, PublicRecord, Selected } from './fields.ts'
+import {
+  type AnyField,
+  type EditableKey,
+  type Fields,
+  isOwnLink,
+  type Patch,
+  type PublicRecord,
+  type Selected,
+} from './fields.ts'
 
 export type ErrorClass = Domain.Command.Any['rejects'][number]
 
@@ -195,6 +204,7 @@ export const ownErrors = [
   MissingReference.name,
   NotUnique.name,
   StillReferenced.name,
+  UnderItself.name,
 ]
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
@@ -235,6 +245,12 @@ const inputOf = (at: string, fields: Fields, input: unknown): Fields | Schema.To
   for (const [key, field] of Object.entries(input as Fields)) {
     if (field.settings.default !== undefined) {
       throw new TypeError(`${at} gives input ${key} a default, which would be ignored.`)
+    }
+    if (isOwnLink(field)) {
+      throw new TypeError(
+        `${at} cannot use belongsTo(itself) as input ${key}. ` +
+          "Name the model's own field, as in input: ['parentId'].",
+      )
     }
   }
   return input as Fields

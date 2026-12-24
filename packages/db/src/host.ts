@@ -2,13 +2,14 @@ import * as Domain from '@alchemy.run/domain'
 import type { AggregateKit, AggregateStore, Json, SendResult } from '@alchemy.run/domain/Platform'
 import { reusedBy, sendResultOf, storedResult } from '@alchemy.run/domain/Platform'
 import type { StoredResult } from '@alchemy.run/domain/Platform'
-import { and, asc, eq, isNull, type SQL } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import { integer, primaryKey, type SQLiteTable, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Stream from 'effect/Stream'
 import { Database, type Query } from './database.ts'
 import type { Link } from './fields.ts'
+import { andAbove } from './tree.ts'
 
 const json = () => text({ mode: 'json' })
 
@@ -85,13 +86,18 @@ const refusedLink = Effect.fn(function* (
 
   const values: Record<string, string> | undefined = event['fields'] ?? event['changes']
   if (values) {
-    for (const { field, target } of links) {
+    for (const { field, target, own: isOwn } of links) {
       const id = values[field]
       const isLive = target.recoverable ? isNull(target.table['deletedAt']) : undefined
-      if (!id || (yield* exists(target.table, 'id', id, isLive))) continue
+      if (!id) continue
+      const shown = { model: name, ...(isReadable(field) ? { field } : {}) }
+      if (isOwn && (yield* exists(own, 'id', event['id'], inArray(own['id'], andAbove(own, field, id))))) {
+        return { _tag: 'UnderItself', ...shown }
+      }
+      if (yield* exists(target.table, 'id', id, isLive)) continue
       // Its target was deleted after this record linked to it, so this link is not new.
       if (yield* exists(own, 'id', event['id'], eq(own[field], id))) continue
-      return { _tag: 'MissingReference', model: name, ...(isReadable(field) ? { field } : {}) }
+      return { _tag: 'MissingReference', ...shown }
     }
     return undefined
   }

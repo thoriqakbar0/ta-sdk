@@ -22,6 +22,7 @@
         "packages/db/src/fields.ts",
         "packages/db/src/action.ts",
         "packages/db/src/page.ts",
+        "packages/db/src/tree.ts",
         "packages/db/src/query.ts",
         "packages/db/src/database.ts",
         "packages/db/src/operations.ts"

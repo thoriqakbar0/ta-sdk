@@ -7,6 +7,7 @@ import {
   eq,
   exists,
   getTableColumns,
+  inArray,
   isNotNull,
   isNull,
   lte,
@@ -38,11 +39,13 @@ import {
   MissingReference,
   NotUnique,
   StillReferenced,
+  UnderItself,
 } from './errors.ts'
-import { type AnyField, datetime, type Fields, isIdOf, type Link, startOf, type Target } from './fields.ts'
+import { type AnyField, datetime, type Fields, isIdOf, type Link, prefixOf, startOf } from './fields.ts'
 import type { RowMapping } from './host.ts'
 import { defaultPage, maxRelated, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
 import { prepareQuery } from './query.ts'
+import { andAbove } from './tree.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
 
@@ -102,7 +105,7 @@ export const define = (
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) {
     throw new TypeError(`${name} cannot name a model. Use letters and digits, starting with a letter.`)
   }
-  const prefix = name.charAt(0).toLowerCase() + name.slice(1)
+  const prefix = prefixOf(name)
   const entries = Object.entries(fields)
   const managed: ReadonlyArray<string> = recoverable ? [...systemFields, 'deletedAt'] : systemFields
   for (const [key, { settings }] of entries) {
@@ -117,9 +120,6 @@ export const define = (
     }
   }
 
-  const links: ReadonlyArray<Link> = entries.flatMap(([field, { settings }]) =>
-    settings.target ? [{ field, target: settings.target }] : [],
-  )
   const table: SQLiteTable & Record<string, any> = sqliteTable(
     prefix,
     {
@@ -156,6 +156,13 @@ export const define = (
       ]),
     ],
   )
+
+  const links = entries.flatMap(([field, { settings }]): ReadonlyArray<Link> => {
+    const { target } = settings
+    if (!target) return []
+    if ('table' in target) return [{ field, target, own: false }]
+    return [{ field, target: { ...target, table, recoverable }, own: true }]
+  })
 
   const input = Schema.Struct(
     Object.fromEntries(
@@ -231,6 +238,11 @@ export const define = (
     ...(entries.some(([key, { settings }]) => settings.unique && canFill(key)) ? [NotUnique] : []),
     ...(links.some(({ field }) => canFill(field)) ? [MissingReference] : []),
   ]
+  /** A new record has nothing below it yet, so only a change can put one under itself. */
+  const changeRefusals = (canFill: (key: string) => boolean) => [
+    ...refusals(canFill),
+    ...(links.some(({ field, own }) => own && canFill(field)) ? [UnderItself] : []),
+  ]
   const isEditable = (key: string) => fields[key]?.settings.access === 'editable'
   const Create = Domain.Command(`Create${name}`, {
     middleware: [Access],
@@ -243,7 +255,7 @@ export const define = (
     middleware: [Access],
     input: { ...Version.fields, changes },
     events: [Updated],
-    rejects: [NotFound, Conflict, ...refusals(isEditable)],
+    rejects: [NotFound, Conflict, ...changeRefusals(isEditable)],
     reply: record.fields,
   })
   const Delete = Domain.Command(`Delete${name}`, {
@@ -290,7 +302,7 @@ export const define = (
       rejects: [
         NotFound,
         Conflict,
-        ...refusals((key) => {
+        ...changeRefusals((key) => {
           if ('to' in changes) return (changes.to[key] ?? null) !== null
           return 'decidedBy' in changes || changes.fromInput.includes(key)
         }),
@@ -589,6 +601,19 @@ export const define = (
       return [drizzle.update(table).set({ [field]: nowhere }).where(isRefused).toSQL()]
     })
 
+  /** Fails the whole write if a record would end up under itself, in the same way. */
+  const refuseLoops = (
+    drizzle: Database['Service']['drizzle'],
+    recordId: string,
+    changes: Readonly<Record<string, unknown>>,
+  ): ReadonlyArray<Query> =>
+    links.flatMap(({ field, own }) => {
+      const to = changes[field]
+      if (!own || typeof to !== 'string') return []
+      const isUnderItself = and(eq(table['id'], recordId), inArray(table['id'], andAbove(table, field, to)))
+      return [drizzle.update(table).set({ [field]: nowhere }).where(isUnderItself).toSQL()]
+    })
+
   const mapping: RowMapping = {
     links,
     isReadable,
@@ -607,6 +632,7 @@ export const define = (
             or(isNull(table[field]), ne(table[field], to)),
           ),
           drizzle.update(table).set(row).where(only).toSQL(),
+          ...refuseLoops(drizzle, id, changes),
         ]
       }
       if (_tag === `${name}SoftDeleted` || _tag === `${name}Restored`) {

@@ -9,6 +9,7 @@ export {
   MissingReference,
   NotUnique,
   StillReferenced,
+  UnderItself,
 } from './errors.ts'
 export { expose, type OperationName } from './expose.ts'
 export {
@@ -21,6 +22,7 @@ export {
   email,
   type Id,
   integer,
+  itself,
   number,
   oneOf,
   type PublicRecord,

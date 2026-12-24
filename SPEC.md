@@ -674,6 +674,13 @@ as `belongsTo(Company).inverse('purchases')` for the buyer on a deal and
 the same name is written, stored and read. The database verifies that the
 company exists in the same scope.
 
+**04.2.1 — Trees.** `parent: belongsTo(itself).nullable()` links a model to itself, because its
+own name does not exist yet while it is declared. The database refuses a change that would put a
+record under itself, in the same transaction as the change, with `UnderItself`.
+`Unit.where({ parentId: { within: id } })` finds every record below `id`. Filtering another
+model by a branch, as in all projects of a region, is open: it tells the caller about the tree,
+so decide first which grant it needs.
+
 **04.3 — Loading.** Use `.with({ company: Company, deals: Deal })` for explicit,
 batched loading. The related model is passed in, so both directions are checked at
 compile time with no generated code and no registry. A name that is a link loads one

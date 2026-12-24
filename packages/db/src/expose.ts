@@ -173,9 +173,13 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
     }
   }
   const { filtered, sorted, paged } = filtersOf(definition.query)
+  const trees = readable.filter((key) => fields[key]?.of === name)
+  const below = trees
+    .map((key) => ` \`${key}: { within: id }\` finds everything below that record, however deep.`)
+    .join('')
   const matching =
     'Every condition in `where` must hold, and without it all match. ' +
-    '`null` means empty, and `min` and `max` include both ends.'
+    `\`null\` means empty, and \`min\` and \`max\` include both ends.${below}`
   const sorting = 'Oldest first, unless `orderBy` says otherwise.'
   // The order of the keys in `orderBy` decides, and only what was sent still has it.
   const chosen = (
