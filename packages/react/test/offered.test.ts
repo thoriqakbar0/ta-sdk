@@ -186,6 +186,14 @@ it('tells by a place alone whether something may be added there', async () => {
   expect([on('inLondon'), on('nowhere'), on('atTop')]).toEqual(['', '', ''])
 })
 
+it('adds nothing in a unit that somebody sees beside the branch where they see projects', async () => {
+  const seesUnits = { grants: ['ListUnit'], branches: manages('berlin') }
+  const { offers, reads } = open(seesUnits)
+  const on = await offers({ inLondon: ['Project', { unitId: 'london' }], inShop: ['Project', { unitId: 'shop' }] })
+  expect([on('inLondon'), on('inShop')]).toEqual(['', allOfProject])
+  expect(reads).toEqual(['ListUnit berlin'])
+})
+
 it('offers nothing while it still reads, when that fails, and for a model that follows no tree', async () => {
   const slow = open({ grants: lists, branches: manages('berlin') })
   let answer = () => {}

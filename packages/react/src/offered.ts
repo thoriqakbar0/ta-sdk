@@ -165,8 +165,10 @@ export class Offer {
     // The place of the only branch that holds it is above that branch.
     const isTop = held.includes(id as string)
     if (isTop && held.length === 1) return false
-    // Whoever sees records only through these branches sees none that they do not reach.
-    const seenIn = this.#screen.heldIn(this.#model.list)
+    // Whoever sees these only through such branches sees none that they do not reach. A place alone is
+    // a record of the tree, and somebody may see more units than projects.
+    const { list, within } = this.#model
+    const seenIn = this.#screen.heldIn(id === undefined ? (within.tree?.list ?? list) : list)
     const isSeenThroughThem = seenIn !== 'everywhere' && seenIn.every((branch) => held.includes(branch))
     return isSeenThroughThem && !isTop ? true : held
   }
