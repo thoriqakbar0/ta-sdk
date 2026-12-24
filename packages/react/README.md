@@ -62,8 +62,9 @@ at `isAllowed` either: run something you may not, and the server refuses it with
 
 `isAllowed` is true when `grants`, or those of one of the `branches`, holds the operation's own name, when the operation is in
 `alwaysAllowed` or is your `logOut`, or when the app has no log in. It is false until the page knows who is
-logged in. For a role in one branch it is also false, once `readModels` has run, for a model that is closed to
-branches. Yes means "somewhere". To ask about one record, use [`useOffered`](#only-what-this-person-may-do-to-this-record). Some reads share the grant of another operation: `CountDeal` and `AggregateDeal` need `ListDeal`.
+logged in. For a role in one branch, yes means "maybe somewhere": an operation by itself does not know which records
+branches reach. [`useModels`](#pages-drawn-from-the-model) leaves out what no branch reaches, and
+[`useOffered`](#only-what-this-person-may-do-to-this-record) tells about one record. Some reads share the grant of another operation: `CountDeal` and `AggregateDeal` need `ListDeal`.
 For those it always says false, so ask about the other one: `useOperation(crm.ListDeal).isAllowed`.
 [`useModels`](#pages-drawn-from-the-model) does that for those two by itself.
 
@@ -105,7 +106,9 @@ the whole company and manages only Berlin. What does she get for a project in Lo
   `useOffered(model, { unitId }).create`.
 - **The top of a branch.** Its manager may edit it, and never move or delete it.
 - **What it reads.** Nothing, for somebody who sees only what they may change. For Cleo it reads which units are
-  below Berlin, once for the whole page. Until it knows, it offers nothing.
+  below Berlin, once for the whole page. Until it knows, it offers nothing. This needs the right to list units there. Without
+  it, she gets buttons on what is directly in Berlin, and none deeper, though the server would accept them.
+- **What to ask about.** Only records, and places, that this person sees. For a unit they can't see it may say yes.
 - **What decides.** `model.within` names the link that puts a record in a branch, such as `unitId`.
 - **What it can't know.** An action with a `run` function may still refuse, or move the record out of the branch.
 

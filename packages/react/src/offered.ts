@@ -1,3 +1,4 @@
+import type { ListState } from './list.ts'
 import type { Change, Model } from './model.ts'
 import type { Operation } from './operation.ts'
 import type { Question, Screen } from './screen.ts'
@@ -31,12 +32,13 @@ const withChanges = (model: Model, keep: (change: Change) => Change | undefined)
 
 /** The same model with only what may be offered somewhere, or nothing when its records may not be read. */
 export const offeredSomewhere = (model: Model, screen: Screen): Model | undefined => {
+  const { list, within } = model
   // Who may list may count and add up: `CountDeal` and `AggregateDeal` need the grant `ListDeal`.
-  if (!screen.isAllowed(model.list)) return undefined
+  const mayList = within ? screen.isAllowed(list) : screen.heldIn(list) === 'everywhere'
+  if (!mayList) return undefined
   return withChanges(model, (change) => {
-    if (!screen.isAllowed(change.operation)) return undefined
-    const isEverywhere = screen.heldIn(change.operation) === 'everywhere'
-    return isEverywhere || !model.within ? change : inBranch(change, model.within.link, true)
+    if (screen.heldIn(change.operation) === 'everywhere') return change
+    return within && screen.isAllowed(change.operation) ? inBranch(change, within.link, true) : undefined
   })
 }
 
@@ -53,8 +55,8 @@ export const spotOf = ({ within }: Model, record: object): Spot => {
 }
 
 interface Found {
-  /** The branches that were asked about, and everything below them, as far as it is read. */
-  readonly places: ReadonlySet<unknown>
+  /** For each branch that was asked about: itself and everything below it, as far as it is read. */
+  readonly places: ReadonlyMap<string, ReadonlySet<unknown>>
   readonly thrown?: { readonly error: unknown } | undefined
 }
 
@@ -72,7 +74,7 @@ class Below {
     this.#questions = isReadable
       ? branches.map((branch) => screen.question(list, { where: { [parent]: { within: branch } }, limit: 250 }))
       : []
-    this.#found = { places: new Set(branches) }
+    this.#found = { places: this.#placesIn([]) }
   }
 
   readonly get = (): Found => {
@@ -80,13 +82,19 @@ class Below {
     const answers = states.flatMap(({ items, thrown }) => [items, thrown])
     if (answers.some((answer, at) => answer !== this.#answers[at])) {
       this.#answers = answers
-      const ids = states.flatMap(({ items = [] }) => items.map(({ id }) => id as unknown))
-      this.#found = {
-        places: new Set([...this.#branches, ...ids]),
-        thrown: states.find(({ thrown }) => thrown)?.thrown,
-      }
+      this.#found = { places: this.#placesIn(states), thrown: states.find(({ thrown }) => thrown)?.thrown }
     }
     return this.#found
+  }
+
+  /** Apart for each branch, because a role in one gives nothing in the other. */
+  #placesIn(states: ReadonlyArray<ListState>): Found['places'] {
+    return new Map(
+      this.#branches.map((branch, at) => {
+        const { items = [] } = states[at] ?? {}
+        return [branch, new Set([branch, ...items.map(({ id }) => id)])]
+      }),
+    )
   }
 
   readonly watch = (watcher: () => void): (() => void) => {
@@ -135,7 +143,7 @@ export class Offer {
     const { within } = this.#model
     const { place } = this.#spot
     const isYes = (answer: Answer) =>
-      typeof answer === 'boolean' ? answer : answer.length > 0 && places.has(place)
+      typeof answer === 'boolean' ? answer : answer.some((branch) => places.get(branch)?.has(place))
     return withChanges(this.#model, (change) => {
       const { key, operation } = change
       if (this.#screen.heldIn(operation) === 'everywhere') return change
@@ -165,11 +173,14 @@ export class Offer {
     // The place of the only branch that holds it is above that branch.
     const isTop = held.includes(id as string)
     if (isTop && held.length === 1) return false
-    // Whoever sees these only through such branches sees none that they do not reach. A place alone is
-    // a record of the tree, and somebody may see more units than projects.
+    // Whoever sees these only through such branches sees none that they do not reach. A place alone may come
+    // from either list: a unit they see, or the unit of a project they see.
     const { list, within } = this.#model
-    const seenIn = this.#screen.heldIn(id === undefined ? (within.tree?.list ?? list) : list)
-    const isSeenThroughThem = seenIn !== 'everywhere' && seenIn.every((branch) => held.includes(branch))
+    const lists = id === undefined && within.tree ? [list, within.tree.list] : [list]
+    const isSeenThroughThem = lists.every((one) => {
+      const seenIn = this.#screen.heldIn(one)
+      return seenIn !== 'everywhere' && seenIn.every((branch) => held.includes(branch))
+    })
     return isSeenThroughThem && !isTop ? true : held
   }
 }

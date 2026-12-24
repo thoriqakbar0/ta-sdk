@@ -3,7 +3,7 @@ import { api } from '@ta-sdk/interop/http'
 import { client } from '@ta-sdk/interop/client'
 import { createElement } from 'react'
 import { afterEach, expect, it } from 'vitest'
-import { type Model, OperationsProvider, readModels, type SignedIn, useModels, useOffered, useOperation, useRefresh } from '../src/index.ts'
+import { type Model, OperationsProvider, readModels, type SignedIn, useModels, useOffered, useRefresh } from '../src/index.ts'
 import { settle } from './crm.ts'
 import { draw } from './draw.ts'
 
@@ -87,7 +87,6 @@ const open = (start: SignedIn, pageSize = 250) => {
   return {
     models,
     named,
-    org,
     reads,
     offers,
     refresh: async () => {
@@ -248,16 +247,29 @@ it('wants a place from somebody who may not leave it empty', async () => {
   expect(await placeIn({ grants: [], branches: manages('berlin') })).toMatchObject(needed)
 })
 
-it('knows from the outline which operations no branch role can run', async () => {
-  const me = { grants: [], branches: manages('berlin') }
-  const { org } = open(me)
-  const allowed: Array<boolean> = []
-  const Look = () => {
-    allowed.splice(0, 3, ...[org.SellProduct, org.ListProduct, org.FinishProject].map((one) => useOperation(one).isAllowed))
-    return null
-  }
-  drawn.push(draw(() => createElement(OperationsProvider, { whoAmI: async () => me }, createElement(Look))))
-  await settle()
-  await settle()
-  expect(allowed).toEqual([false, false, true])
+it('gives nothing in one branch for a role in another', async () => {
+  const finishes = { within: 'berlin', grants: ['FinishProject'] }
+  const deletes = { within: 'london', grants: ['DeleteProject'] }
+  const page = open({ grants: lists, branches: [finishes, deletes] })
+  page.moves('window', 'london')
+  const on = await page.offers({ shop: project('shop'), window: project('window'), london: project('london') })
+  expect([on('shop'), on('window'), on('london')]).toEqual(['finish', 'delete', 'delete'])
+
+  // Berlin below Aster, with less there than above it and beside it.
+  const nested = open({ grants: lists, branches: [{ within: 'aster', grants: ['FinishProject'] }, ...manages('berlin')] })
+  const over = await nested.offers({ london: project('london'), window: project('window') })
+  expect([over('london'), over('window')]).toEqual(['finish', allOfProject])
+})
+
+it('adds nothing at a place that somebody knows only from a project', async () => {
+  const seesProjects = (units: ReadonlyArray<string>) => ({
+    grants: ['ListProject'],
+    branches: [{ within: 'berlin', grants: ['CreateProject', ...units] }],
+  })
+  const places = { inLondon: ['Project', { unitId: 'london' }], inBerlin: ['Project', { unitId: 'berlin' }], inShop: ['Project', { unitId: 'shop' }] } as const
+  const some = await open(seesProjects(['ListUnit'])).offers(places)
+  expect([some('inLondon'), some('inBerlin'), some('inShop')]).toEqual(['', 'create', 'create'])
+  // Without the right to list units it knows only the top.
+  const none = await open(seesProjects([])).offers(places)
+  expect([none('inLondon'), none('inBerlin'), none('inShop')]).toEqual(['', 'create', ''])
 })

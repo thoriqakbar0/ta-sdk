@@ -166,23 +166,15 @@ const readModel = (
   }
 }
 
-const closedToBranches = new WeakSet<Pick<Operation, 'operation'>>()
-
-/** Whether an outline said that no role in a branch can run this operation. */
-export const isClosedToBranches = (operation: Pick<Operation, 'operation'>) => closedToBranches.has(operation)
-
 /**
  * Reads what each model has to show from `Api.outline`, for pages that draw themselves.
  * `client` is the typed client of the same API. A model without `list` has no page, so it is
- * left out. From then on `isAllowed` also knows which operations no role in a branch can run.
+ * left out.
  *
  * @experimental
  */
 export const readModels = (outline: Outline, client: object): ReadonlyArray<Model> => {
   const operations = client as Readonly<Record<string, Operation>>
-  for (const { name, model, within } of outline) {
-    if (model !== undefined && within === undefined) closedToBranches.add(operations[name]!)
-  }
   const names = new Set(outline.flatMap(({ model }) => model ?? []))
   return [...names].flatMap(
     (name) => readModel(name, outline, operations) ?? [],
