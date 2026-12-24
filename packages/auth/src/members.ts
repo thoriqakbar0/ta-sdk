@@ -42,20 +42,19 @@ const theirMember = `"member"."organizationId" = :workspace and "member"."userId
 export const memberRoles = (database: unknown, inTurn: <T>(work: () => Promise<T>) => Promise<T>) => {
   const { prepare } = Object(database) as { prepare?: (sql: string) => Statement }
 
-  /** Runs one statement. `:name` stands for a value, and D1 only takes them by place. */
-  const run = (sql: string, values: Readonly<Record<string, string>>) => {
+  /** Runs one statement, inside `inTurn`. `:name` stands for a value, and D1 only takes them by place. */
+  const runNow = async (sql: string, values: Readonly<Record<string, string>>) => {
     if (!prepare) throw new TypeError('Roles need a D1 binding, or `DatabaseSync` from node:sqlite.')
     const ordered: Array<string> = []
     const placed = sql.replace(/:(\w+)/g, (_, name: string) => {
       ordered.push(values[name]!)
       return '?'
     })
-    return inTurn(async () => {
-      const statement = prepare.call(database, placed)
-      const answer = statement.bind ? await statement.bind(...ordered).all() : statement.all(...ordered)
-      return 'results' in answer ? answer.results : (answer as ReadonlyArray<Row>)
-    })
+    const statement = prepare.call(database, placed)
+    const answer = statement.bind ? await statement.bind(...ordered).all() : statement.all(...ordered)
+    return 'results' in answer ? answer.results : (answer as ReadonlyArray<Row>)
   }
+  const run: typeof runNow = (sql, values) => inTurn(() => runNow(sql, values))
 
   const valuesOf = ({ workspaceId, personId, callerId, allowedBy }: Change) => ({
     workspace: workspaceId,
@@ -127,26 +126,27 @@ export const memberRoles = (database: unknown, inTurn: <T>(work: () => Promise<T
      * Ends the membership, and every role with it. `false` as for `give`, and when nobody else
      * in the workspace has one of the roles in `mustStay`.
      */
-    remove: async (change: Change, mustStay: ReadonlyArray<string>): Promise<boolean> => {
-      const [gone] = await run(
-        `delete from "member"
-         where ${theirMember} and ${callerStillMay}
-           and ("member"."role" not in (select "value" from json_each(:mustStay)) or exists (
-             select 1 from "member" as "other"
-             where "other"."organizationId" = :workspace and "other"."userId" <> :person
-               and "other"."role" in (select "value" from json_each(:mustStay))
-           ))
-         returning "id"`,
-        { ...valuesOf(change), mustStay: JSON.stringify(mustStay) },
-      )
-      if (!gone) return false
-      // Foreign keys do this already, unless the app turned them off.
-      await run(
-        `delete from "branchRole"
-         where "memberId" = :member and not exists (select 1 from "member" where "id" = :member)`,
-        { member: gone['id']! },
-      )
-      return true
-    },
+    remove: (change: Change, mustStay: ReadonlyArray<string>): Promise<boolean> =>
+      inTurn(async () => {
+        const [gone] = await runNow(
+          `delete from "member"
+           where ${theirMember} and ${callerStillMay}
+             and ("member"."role" not in (select "value" from json_each(:mustStay)) or exists (
+               select 1 from "member" as "other"
+               where "other"."organizationId" = :workspace and "other"."userId" <> :person
+                 and "other"."role" in (select "value" from json_each(:mustStay))
+             ))
+           returning "id"`,
+          { ...valuesOf(change), mustStay: JSON.stringify(mustStay) },
+        )
+        if (!gone) return false
+        // Foreign keys do this already, unless the app turned them off.
+        await runNow(
+          `delete from "branchRole"
+           where "memberId" = :member and not exists (select 1 from "member" where "id" = :member)`,
+          { member: gone['id']! },
+        )
+        return true
+      }),
   }
 }

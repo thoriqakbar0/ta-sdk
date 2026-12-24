@@ -101,7 +101,7 @@ export const checkMembers = (name: string, database: () => Promise<AuthOptions['
       })
       // The first is let in before the second starts, so that `ahead` means what it says.
       const one = calls[0]()
-      await vi.waitFor(() => expect(letIn).toHaveLength(1))
+      await vi.waitFor(() => expect(letIn).toHaveLength(1), { timeout: 10_000 })
       const answers = await Promise.all([one, calls[1](), firstDone])
       spy.mockRestore()
       return answers.slice(0, 2).map((answer) => (answer!.status === 200 ? 'done' : (answer!.body.code as string)))

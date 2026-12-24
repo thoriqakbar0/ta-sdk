@@ -10,6 +10,19 @@ it('leaves no role in a branch behind without foreign keys', async () => {
   expect(await app.adapter.findMany({ model: 'branchRole' })).toEqual([])
 })
 
+it('removes somebody wholly or not at all, also without foreign keys', async () => {
+  const database = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false })
+  const app = await open(database)
+  const before = await app.held()
+  database.exec(`create trigger "fails" before delete on "branchRole" begin select raise(abort, 'full'); end`)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const failed = await app.as('ana', 'RemoveMember', { personId: app.id('greta') })
+  vi.restoreAllMocks()
+  database.exec('drop trigger "fails"')
+  expect([failed.status, await app.held()]).toEqual([500, before])
+  expect((await app.as('ana', 'RemoveMember', { personId: app.id('greta') })).status).toBe(200)
+})
+
 it('waits for a transaction of Better Auth, so that one cannot undo a role', async () => {
   const app = await open(new DatabaseSync(':memory:'))
   const { adapter } = app
