@@ -135,6 +135,9 @@ for her [there is nothing else](packages/auth/README.md#a-role-in-one-branch):
 await Auth.addMember({ personId, workspaceId, role: 'manager', within: berlin.id })
 ```
 
+An owner can also give and take back roles [from a page](packages/auth/README.md#let-an-owner-give-roles). Run
+`pnpm organisation` to try one.
+
 ## What works today
 
 This is early. You can't build a whole app with it yet, nothing is published to
@@ -142,7 +145,7 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, text search, sorting and pages, counts and sums, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model: lists, a board, a calendar, charts and settings. Sign-up, log in, workspaces and roles, also for one branch only, on SQLite. AI agents over MCP on the same machine. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, text search, sorting and pages, counts and sums, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model: lists, a board, a calendar, charts and settings. Sign-up, log in, workspaces and roles, also for one branch only and given from a page, on SQLite. AI agents over MCP on the same machine. |
 | **Not yet** | Migrations, the `ta` command line, running on Cloudflare Workers, password reset, invitations, emails, scheduled jobs, files, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
@@ -166,7 +169,7 @@ Open the address it prints: there is nothing to build. Read
 | --- | --- |
 | [packages/db](packages/db/README.md) | Models: fields, actions, links, filters, deleting and restoring, and `inspect`. Start here. |
 | [packages/interop](packages/interop/README.md) | Running your app's operations over HTTP, from a typed client and from AI agents. |
-| [packages/auth](packages/auth/README.md) | Sign-up, log in, log out, workspaces and roles. |
+| [packages/auth](packages/auth/README.md) | Sign-up, log in, log out, workspaces, and who has which role. |
 | [packages/react](packages/react/README.md) | Calling operations and showing lists in your own React components. |
 | [packages/core](packages/core/README.md) | Access and errors, which every package shares. |
 | [examples/crm](examples/crm/README.md) | A whole CRM with its pages, and how to change them. |

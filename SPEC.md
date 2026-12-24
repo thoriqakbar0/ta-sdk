@@ -1966,7 +1966,15 @@ out by email and password, with the ordinary `balanced` limits of 1 hour idle an
 hours in all. A workspace is a Better Auth organization, and its member's role decides
 the grants for the whole workspace. Roles in one branch are rows of a table of ours, `branchRole`, one for each member
 and branch. They are read on every call and go with the membership. `Auth.addMember` and `Auth.removeMember` change both, with
-`within` for a branch, and check no grant, so only the app's server calls them. Three things differ from the design until they are built:
+`within` for a branch, and check no grant, so only the app's server calls them.
+
+A page calls `ListMembers`, `AddMember` and `RemoveMember`, which a role holds only when it lists `memberOperations`. Each needs
+the grant of its own name for the whole workspace, takes the workspace from the session, and answers only a page of the
+app. `AddMember` takes only people who are members already. Nobody changes or takes back their own role for the whole
+workspace (`OwnRole`), and the last member who holds `AddMember` there cannot be removed (`LastToGiveRoles`). The check of the caller's grant and
+the change are one statement, so of two owners who remove each other one stays. `AddMember` can give every role, also the owner's.
+
+Three things differ from the design until they are built:
 
 - Any call counts as activity, because a background call cannot be told apart yet.
 - Log in opens the workspace joined last. A tab cannot select its own yet.
@@ -3195,19 +3203,19 @@ from another workspace. Once a record is gone for good nothing tells its branch,
 then gets `NotFound` too, also when it repeats the delete itself. No app can send a command ID yet, so a create does not list this `NotFound`.
 
 **Giving it.** `Auth.addMember({ personId, workspaceId, role, within })` of `@ta-sdk/auth` gives such a role, and
-`Auth.removeMember` takes it back (SEC-06.2). Neither looks `within` up: an ID of nothing, or of another workspace, covers nothing.
+`Auth.removeMember` takes it back. `AddMember` and `RemoveMember` do the same for a page (SEC-06.2). None of them looks `within` up: an ID of nothing, or of another workspace, covers nothing.
 
 **Pages.** The outline of an operation names the link that decides (`within`), and nothing for a model that is closed to a
 role in one branch. `useOffered(model, record)` in `@ta-sdk/react` gives the model with only what this person may do to that
 record. It may offer too little while it reads which records are below a branch, and never what it knows is refused. The
 server decides on every call.
 
-**Not built.** Unique values in each branch, and giving a role from a page. Following the
+**Not built.** Unique values in each branch. Following the
 tree through another record, such as a comment through its project, is not planned: the comment needs its own link.
 A transfer that changes a record in each of two branches will need permission at both ends, and commits both sides or neither. Watches and
 queued work will have to stop when a branch is lost, also when no record changed.
 
-**Verified** by `reach.test.ts`, `reach-changes.test.ts` and `host.test.ts` in `packages/db/test`, `packages/interop/test/reach.test.ts`, and with real sessions by `branch-role.test.ts` in `packages/auth/test` and `packages/interop/test`, on SQLite and local D1. `offered.test.ts` in
+**Verified** by `reach.test.ts`, `reach-changes.test.ts` and `host.test.ts` in `packages/db/test`, `packages/interop/test/reach.test.ts`, and with real sessions by `branch-role.test.ts` in `packages/auth/test` and `packages/interop/test`, on SQLite and local D1. `members.test.ts` and `members-d1.test.ts` in `packages/auth/test` cover who may give and take back roles, also two owners who remove each other at once. `offered.test.ts` in
 `packages/react/test` and `buttons.test.ts` in the example organisation compare the offered buttons with the server's answers. Every
 operation that `inspect` lists runs against a record inside the branch, one outside and an ID that
 never existed. The last two answers must be equal, and an operation without an expected answer fails the test.

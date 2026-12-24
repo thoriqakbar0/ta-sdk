@@ -94,7 +94,28 @@ others, each with the button for its next step. She sees only buttons that work:
 - Give Cleo the same role, and she still sees the whole company. Berlin Shop gets buttons, and London none.
 - When her last role is taken back, Settings says that she has no role, and who can give her one.
 
-There is no page to give or take back a role. Only the app's own code can do that.
+## Give and take back a role
+
+Ana, the owner, has a page **Roles**. It lists everybody with their role, where it holds and what it lets them do. She gives a
+role for the whole company or for one unit, changes it, and takes it back. Before she gives one, it names the units it covers,
+and counts the projects and people in them.
+
+Now guess: Ana gives Greta the role of branch manager in Berlin Shop. What happens to her role in Berlin?
+
+Nothing. A person can have a role in several places, so Greta keeps Berlin until Ana takes that one back. From her next click on she
+then has only Berlin Shop.
+
+- **Only for the owner.** The page needs `memberOperations`, which `organisation.ts` gives to nobody else. Ben, Cleo and Greta
+  don't see it, and the server refuses them too.
+- **Nobody can change their own role**, so the company always has an owner. To step down, make somebody else an owner and
+  ask them.
+- **Remove** stands at a role for the whole company, because taking that back ends the membership. The person loses every role, and
+  can't be brought back on this page: only code can let somebody in, as [demo.ts](demo.ts) does. **Change** gives another role instead.
+- So one thing still needs code: to turn Ben, a member of the whole company, into a manager of only Berlin.
+- **A deleted unit** takes nothing with it from this list. The role says "A unit that is not there any more", covers nothing, and
+  can be taken back.
+
+The words for each role are in [page/members.ts](page/members.ts). A role without words there does not compile.
 
 ## Where the pages come from
 
