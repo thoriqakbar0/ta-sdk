@@ -397,7 +397,7 @@ it('explains itself through inspect', () => {
   // Without a value that could be taken, a restore cannot clash.
   expect(inspect(Company).operations['restore']?.failures.map(({ code }) => code)).not.toContain('NotUnique')
   const reads = Object.keys(operations).filter((key) => key.startsWith('deleted.'))
-  expect(reads).toHaveLength(7)
+  expect(reads).toHaveLength(8)
   for (const key of reads) expect(operations[key]?.grant).toBe('RestoreDeal')
   expect(operations['deleted.list']?.filters).toContain('deletedAt')
   expect(operations['list']?.filters).not.toContain('deletedAt')

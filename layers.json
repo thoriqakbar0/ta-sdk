@@ -25,6 +25,7 @@
         "packages/db/src/page.ts",
         "packages/db/src/tree.ts",
         "packages/db/src/query.ts",
+        "packages/db/src/aggregate.ts",
         "packages/db/src/database.ts",
         "packages/db/src/operations.ts"
       ]
