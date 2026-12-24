@@ -186,7 +186,7 @@ export const attach = Effect.fnUntraced(function* (
   records: ReadonlyArray<object>,
   loads: ReadonlyArray<Load>,
 ): Effect.fn.Return<ReadonlyArray<object>, any, Operations> {
-  if (records.length === 0) return records
+  // Also without records, so a missing grant shows before there is any data.
   for (const { key, match: [theirs, ours], many, always, limit, from } of loads) {
     const idOf = (record: object) => (record as Readonly<Record<string, string | null>>)[ours]
     const ids = new Set(records.map(idOf).filter((id) => typeof id === 'string'))

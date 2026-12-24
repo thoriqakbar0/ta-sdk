@@ -16,8 +16,10 @@ const Deal = model('Deal', {
   seller: belongsTo(Person).optional().editable(),
   scout: belongsTo(Person).optional(),
 }).actions({ raise: { set: ({ amount }) => ({ amount: amount + 1 }) } })
-const Note = model('Note', { body: text.editable(), deal: belongsTo(Deal).editable() })
-const list = [Company, Person, Deal, Note]
+// `Place` could be mistaken for the row number that loading adds.
+const Note = model('Note', { body: text.editable(), Place: integer.default(42).editable(), deal: belongsTo(Deal).editable() })
+const Tag = model('Tag', { label: text.editable(), note: belongsTo(Note).editable() })
+const list = [Company, Person, Deal, Note, Tag]
 
 /** How many reads were checked for access, which is how many reads there were. */
 let reads = 0
@@ -107,7 +109,7 @@ for (const [name, database] of databases) {
           const query = Company.with({ deals: Deal.with({ notes: Note, seller: Person }) })
           const expected = {
             ...acme,
-            deals: { items: [{ title: 'x', seller: kim, notes: { items: [{ body: 'hi' }] } }] },
+            deals: { items: [{ title: 'x', seller: kim, notes: { items: [{ body: 'hi', Place: 42 }] } }] },
           }
           expect(yield* query.find(acme.id)).toMatchObject(expected)
           expect(yield* query.first()).toMatchObject(expected)
@@ -138,6 +140,9 @@ for (const [name, database] of databases) {
           expect(yield* Company.list().pipe(as('lee'))).toEqual([acme])
           expect(yield* query.list().pipe(as('ben'))).toEqual([])
           expect(yield* tagOf(query.find(acme.id).pipe(as('ben')))).toBe('NotFound')
+          // Also while nothing is there to load.
+          expect(yield* Deal.where({ title: 'none' }).with({ notes: Note }).list()).toEqual([])
+          expect(yield* tagOf(Company.where({ name: 'none' }).with({ deals: Deal }).list().pipe(as('lee')))).toBe('AccessDenied')
 
           const wide = Company.with({ deals: Deal.with({ notes: Note }, { limit: 50 }) }, { limit: 50 })
           expect(yield* wide.paginate({ limit: 15 })).toMatchObject({ hasMore: false })
@@ -146,6 +151,10 @@ for (const [name, database] of databases) {
             _tag: 'InvalidInput',
             issue: expect.stringContaining('This could load 40816 records'),
           })
+          const notes = Note.with({ tags: Tag }, { limit: 50 })
+          const widest = Company.with({ deals: Deal.with({ notes }, { limit: 50 }) }, { limit: 50 })
+          expect(yield* tagOf(widest.first())).toBe('InvalidInput')
+          expect(yield* tagOf(widest.find(acme.id))).toBe('InvalidInput')
           expect(reads).toBe(0)
           expect(yield* tagOf(Company.with({ deals: Deal.where({ title: 1 } as {}) }).list())).toBe('InvalidInput')
         }).pipe(as('ana'), Effect.provide(app), Effect.provide(migrated)),
