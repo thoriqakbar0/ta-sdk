@@ -4,6 +4,7 @@ import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
 import type { ExposedModelOperation, RecoverableModel, RecoveryCalls } from './exposed-types.ts'
 import { isMoment, isNumeric, treeOf } from './fields.ts'
+import { maxAggregates } from './aggregate.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, type InspectedOperation, jsonForm } from './inspect.ts'
 import { type AnyModel, runAction } from './model.ts'
@@ -21,6 +22,7 @@ export type OperationName<M> =
   | 'first'
   | 'count'
   | 'exists'
+  | 'aggregate'
   | (M extends RecoverableModel ? keyof RecoveryCalls<M> : never)
   | {
       [K in keyof M]: M[K] extends ActionReference ? K : never
@@ -127,8 +129,8 @@ interface Prepared {
  * gives no permission: every call still needs the operation's grant.
  *
  * Each is named like its grant, such as `ArchiveContact`. `FirstContact`,
- * `CountContact` and `ExistsContact` need the grant `ListContact`, and
- * `ListDeletedContact` needs `RestoreContact`. Each is described from the same
+ * `CountContact`, `ExistsContact` and `AggregateContact` need the grant `ListContact`,
+ * and `ListDeletedContact` needs `RestoreContact`. Each is described from the same
  * definition the app runs.
  *
  * @experimental
@@ -185,9 +187,10 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       ]
     })
     .join('')
+  const { sum: numbers, min: ordered } = definition.aggregates.fields
   const matching =
     'Every condition in `where` must hold, and without it all match. ' +
-    `\`null\` means empty, and \`min\` and \`max\` include both ends.${below}`
+    `In a condition \`null\` means empty, and \`min\` and \`max\` include both ends.${below}`
   const sorting = 'Oldest first, unless `orderBy` says otherwise.'
   // The order of the keys in `orderBy` decides, and only what was sent still has it.
   const chosen = (
@@ -255,6 +258,36 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       description: `Tells whether any ${name} record matches. ${matching} Returns \`exists\`.`,
       ...filtered,
       run: (input) => Effect.map(chosen(input).exists(), (exists) => ({ exists })),
+    },
+    aggregate: {
+      kind: 'read',
+      description:
+        `Calculates numbers from all ${name} records that match, with no limit, so never add up a list yourself. ` +
+        `Under \`aggregates\`, give each result a name and say how to calculate it, 1 to ${maxAggregates} in one call: ` +
+        '`{ "won": { "kind": "sum", "field": "…", "where": { … } }, "all": { "kind": "count" } }`. ' +
+        `\`count\` counts records. \`sum\` and \`avg\` take ${numbers.join(', ')}. ` +
+        `\`min\` and \`max\` take ${ordered.join(', ')}. ` +
+        'The outer `where` holds for all of them, and the `where` of one narrows only that one. ' +
+        `${matching} Empty fields are left out. Of nothing, \`count\` and \`sum\` give 0 and the others \`null\`. ` +
+        'Returns each result under its name.',
+      schema: Schema.Struct({
+        where: Schema.optionalKey(definition.query.where),
+        aggregates: definition.aggregates.named,
+      }),
+      describe: (json) => {
+        const described = filtered.describe(json)
+        const properties = described['properties'] as Record<string, Json>
+        // JSON Schema has no word for the rule on names, and would then say nothing at all.
+        const aggregates = {
+          type: 'object',
+          description: 'What to calculate, under the names you choose.',
+          minProperties: 1,
+          maxProperties: maxAggregates,
+          additionalProperties: jsonForm(definition.aggregates.asked),
+        }
+        return { ...described, properties: { ...properties, aggregates } }
+      },
+      run: ({ where, aggregates }) => chosen({ where }).aggregate(aggregates),
     },
   }
   if (deleted) {

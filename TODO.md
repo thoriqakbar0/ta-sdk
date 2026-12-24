@@ -89,7 +89,9 @@ work. The implementation plan at the end tracks delivery separately.
     - [x] Relationship filtering
     - [x] Trees with `belongsTo(itself)`. Built, also filtering another model by a branch.
     - [x] Constrained loading
-    - [x] Named aggregates
+    - [x] Named aggregates. Built for the model's own fields.
+      - [ ] Paths through a link, such as `sum('deals.amount')`, beside each record (04.7)
+      - [ ] Group by a field
     - [x] Field selection
   - [~] 05 — Operations
     - [x] 05.1 Standard CRUD

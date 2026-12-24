@@ -1,4 +1,5 @@
 export type { Action, ActionError, ActionReference } from './action.ts'
+export { avg, count, max, min, sum } from './aggregate.ts'
 export { createTables, models } from './app.ts'
 export { Database, type Query, WriteFailed, writeFailed } from './database.ts'
 export { maxList, type Version } from './definition.ts'
@@ -9,6 +10,7 @@ export {
   MissingReference,
   NotUnique,
   StillReferenced,
+  SumTooLarge,
   UnderItself,
 } from './errors.ts'
 export { expose, type OperationName } from './expose.ts'

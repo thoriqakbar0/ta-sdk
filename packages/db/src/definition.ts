@@ -31,6 +31,7 @@ import * as Effect from 'effect/Effect'
 import type * as Rpc from 'effect/rpc/Rpc'
 import * as Schema from 'effect/Schema'
 import { type Actions, type ErrorClass, prepareAction, tagOf } from './action.ts'
+import { type CheckedAggregate, prepareAggregates } from './aggregate.ts'
 import { Database, type Query } from './database.ts'
 import {
   Conflict,
@@ -39,6 +40,7 @@ import {
   MissingReference,
   NotUnique,
   StillReferenced,
+  SumTooLarge,
   UnderItself,
 } from './errors.ts'
 import { type AnyField, datetime, type Fields, isIdOf, type Link, prefixOf, startOf } from './fields.ts'
@@ -65,12 +67,14 @@ const scopeOf = (actor: typeof CurrentActor.Service) =>
   actor.scope === undefined ? `owner:${actor.id}` : `workspace:${actor.scope}`
 
 interface ListInput {
-  readonly read: 'all' | 'first' | 'count' | 'page'
+  readonly read: 'all' | 'first' | 'count' | 'page' | 'aggregate'
   readonly where: ReadonlyArray<readonly [string, unknown]>
   readonly orderBy: ReadonlyArray<readonly [string, 'asc' | 'desc']>
   readonly page: PageRequest
   /** Reads a page of the records whose `field` holds each of these IDs. */
   readonly each?: { readonly field: string; readonly of: ReadonlyArray<string>; readonly limit: number }
+  /** What `aggregate` calculates. */
+  readonly aggregates?: ReadonlyArray<CheckedAggregate>
 }
 
 const makeColumn = {
@@ -429,8 +433,8 @@ export const define = (
   })
   const id = Schema.String.check(Schema.isPattern(isIdOf(prefix)))
   /**
-   * One Domain query, and so one grant, for every read of many records. A count tells no more
-   * than the list. `shown` says which of the records in scope it reads.
+   * One Domain query, and so one grant, for every read of many records. A count or a sum tells
+   * no more than the list. `shown` says which of the records in scope it reads.
    */
   const readMany = (
     tag: string,
@@ -439,9 +443,10 @@ export const define = (
     shown: SQL | undefined,
   ) => {
     const query = prepareQuery(named, id, table)
+    const aggregates = prepareAggregates(named, table, query)
     class List extends Domain.Query(tag, {
       input: {
-        read: Schema.Literals(['all', 'first', 'count', 'page']),
+        read: Schema.Literals(['all', 'first', 'count', 'page', 'aggregate']),
         where: query.conditions,
         orderBy: query.order,
         page: PageRequest,
@@ -452,25 +457,29 @@ export const define = (
             limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxRelated })),
           }),
         ),
+        aggregates: Schema.optionalKey(aggregates.checked),
       },
       success: Schema.Union([
         Schema.Array(record),
         Schema.Array(Schema.Struct({ of: Schema.String, page })),
         Schema.Int,
         page,
+        Schema.Struct({ values: Schema.Array(Schema.Union([Schema.Finite, Schema.String, Schema.Null])) }),
       ]),
       middleware: [Access],
-      rejects: listRejects,
+      rejects: [...listRejects, SumTooLarge],
     }) {
       static override readonly rpc = (super.rpc as Rpc.Rpc<string>)
         .annotate(SharedGrant, grant)
         // What is in a branch tells about the tree, so it needs the grant that loading its records does.
-        .annotate(InputGrants, ({ where }: ListInput) => query.treesIn(where).map((of) => `List${of}`))
+        .annotate(InputGrants, ({ where, aggregates = [] }: ListInput) =>
+          query.treesIn([where, ...aggregates.map((one) => one.where)].flat()).map((of) => `List${of}`),
+        )
     }
     const layer = List.toLayer(
       Effect.gen(function* () {
         const { drizzle } = yield* Database
-        return Effect.fn(function* ({ read, where, orderBy, page, each }: ListInput) {
+        return Effect.fn(function* ({ read, where, orderBy, page, each, aggregates: asked = [] }: ListInput) {
           const scope = scopeOf(yield* CurrentActor)
           const refuse = (issue: string) => new InvalidInput({ model: name, issue })
           const keys = sortKeys(orderBy)
@@ -513,6 +522,13 @@ export const define = (
               Effect.map(pageOf(rows, limit, [...where, [field, id]]), (page) => ({ of: id, page })),
             )
           }
+          if (read === 'aggregate') {
+            const inScope = (filter: SQL | undefined) => and(eq(table['scope'], scope), shown, filter)
+            const { refused, tooLarge, values } = yield* aggregates.run(drizzle, asked, where, inScope)
+            if (refused !== undefined) return yield* refuse(refused)
+            if (tooLarge !== undefined) return yield* new SumTooLarge({ model: name, field: tooLarge })
+            return { values }
+          }
           const filter = query.matching(where, read === 'page' ? orderBy.length : 0)
           if (typeof filter === 'string') return yield* refuse(filter)
           const matching = and(eq(table['scope'], scope), shown, filter)
@@ -549,7 +565,7 @@ export const define = (
         })
       }),
     )
-    return { tag, query, List, layer }
+    return { tag, query, aggregates, List, layer }
   }
   const FindLive = Find.toLayer(
     Effect.gen(function* () {
@@ -684,9 +700,10 @@ export const define = (
     changes,
     actions: prepared,
     query: live.query,
+    aggregates: live.aggregates,
     /** Reads the deleted records of a recoverable model. */
-    deleted: deleted && { operation: deleted.tag, query: deleted.query },
-    /** What the database side of each operation can fail with, by grant. */
+    deleted: deleted && { operation: deleted.tag, query: deleted.query, aggregates: deleted.aggregates },
+    /** What the database side of each operation can fail with, by grant. Only `aggregate` adds to it. */
     rejects: new Map<string, ReadonlyArray<Domain.Rejection.Any>>([
       ...commands.map(
         ({ tag, rejects }) => [tag, rejects.filter((error) => error !== Exists)] as const,

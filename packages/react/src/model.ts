@@ -54,6 +54,8 @@ export interface Model {
   readonly columns: ReadonlyArray<Field>
   readonly list: ListOperation
   readonly count: Operation | undefined
+  /** Adds up, averages and compares what the records hold. */
+  readonly aggregate: Operation | undefined
   readonly create: Change | undefined
   /** What needs something filled in: `update`, and actions that take input. */
   readonly forms: ReadonlyArray<Change>
@@ -115,6 +117,7 @@ const readModel = (
   const list = called('list')
   if (!list) return undefined
   const count = called('count')
+  const aggregate = called('aggregate')
   const fields = named(list.fields)
   const title = fields.find(({ type }) => type === 'text')
   const actions = its
@@ -132,6 +135,7 @@ const readModel = (
     ),
     list: operations[list.name] as ListOperation,
     count: count && operations[count.name],
+    aggregate: aggregate && operations[aggregate.name],
     create: change('create'),
     forms: [...(update ? [update] : []), ...actions].filter(({ inputs }) => inputs.length > 0),
     actions: actions.filter(({ inputs }) => inputs.length === 0),
@@ -156,7 +160,7 @@ export const readModels = (outline: Outline, client: object): ReadonlyArray<Mode
 
 /** The same model with only what may be offered, or nothing when its records may not be read. */
 export const offered = (model: Model, isAllowed: (operation: Operation) => boolean): Model | undefined => {
-  // Who may list may count: `CountDeal` needs the grant `ListDeal`, and has none of its own.
+  // Who may list may count and add up: `CountDeal` and `AggregateDeal` need the grant `ListDeal`.
   if (!isAllowed(model.list)) return undefined
   const mayRun = ({ operation }: Change) => isAllowed(operation)
   return {

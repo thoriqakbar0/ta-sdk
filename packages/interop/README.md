@@ -25,7 +25,7 @@ const { fetch, dispose } = Api.serve(App) // (request: Request) => Promise<Respo
 
 That is three routes and no others: `POST /CreateDeal`, `POST /ListDeal` and
 `POST /WinDeal`. Each is named after the grant it needs, except the reads that share
-one: `FirstDeal`, `CountDeal` and `ExistsDeal` need `ListDeal`, and `ListDeletedDeal`
+one: `FirstDeal`, `CountDeal`, `ExistsDeal` and `AggregateDeal` need `ListDeal`, and `ListDeletedDeal`
 needs `RestoreDeal`. The JSON body is the
 operation's input, and the JSON reply is its result:
 
@@ -239,6 +239,23 @@ Exposure, input, filters, replies and refusals work the same over HTTP.
   an `orderBy`, with the same conditions as in code. All four need the grant to list,
   and their tools are named `ListContact`, `FirstContact`, `CountContact` and
   `ExistsContact`.
+- **Adding up.** Expose `aggregate`, and `AggregateDeal` calculates in the database what a caller
+  could only guess from one page of a list. It needs the grant to list too. Its input is plain data,
+  and each result comes back under the name it was given:
+
+  ```ts
+  const { won, all } = await crm.AggregateDeal({
+    where: { ownerId },
+    aggregates: {
+      won: { kind: 'sum', field: 'amount', where: { stage: 'won' } },
+      all: { kind: 'count' },
+    },
+  }) // each is a number, a text or null
+  ```
+
+  `kind` is `count`, `sum`, `avg`, `min` or `max`. The rules are
+  [the same as in code](../db/README.md). A lowest or highest moment is ISO text. A sum
+  that cannot be given correctly is refused with `SumTooLarge`.
 - **Replies.** Public fields only. `list` gives a page,
   `{ items, hasMore, nextCursor }`, of 50 records, or up to 250 with `limit`. For the next
   page the agent repeats the call with `nextCursor` as `after`. `count` gives

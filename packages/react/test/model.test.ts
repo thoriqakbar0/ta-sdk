@@ -45,6 +45,13 @@ it('reads what a model has to show, and leaves out a model without a list', () =
   expect(deal!.count?.operation).toBe('CountDeal')
 })
 
+it('finds what adds up only when the app exposes it, and never makes a button of it', () => {
+  expect(deal!.aggregate).toBeUndefined()
+  const [adding] = read(api('Crm', [expose(Deal, ['list', 'aggregate'])]))
+  expect(adding!.aggregate?.operation).toBe('AggregateDeal')
+  expect([adding!.actions, adding!.forms]).toEqual([[], []])
+})
+
 it('tells forms from one click', () => {
   expect(keys(deal!.forms)).toEqual(['update', 'rename'])
   expect(keys(deal!.actions)).toEqual(['win', 'lose'])

@@ -9,6 +9,7 @@ import {
   MissingReference,
   NotUnique,
   StillReferenced,
+  SumTooLarge,
   UnderItself,
 } from './errors.ts'
 import {
@@ -204,6 +205,7 @@ export const ownErrors = [
   MissingReference.name,
   NotUnique.name,
   StillReferenced.name,
+  SumTooLarge.name,
   UnderItself.name,
 ]
 

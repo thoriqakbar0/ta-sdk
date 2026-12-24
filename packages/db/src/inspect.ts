@@ -1,8 +1,9 @@
 import { AccessDenied, NotFound, publicMessageOf } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ErrorClass, ownErrors, strict, tagOf } from './action.ts'
-import { InvalidInput, StillReferenced } from './errors.ts'
+import { InvalidInput, StillReferenced, SumTooLarge } from './errors.ts'
 import { type AnyField, type Fields, isNumeric, startOf, treeOf } from './fields.ts'
+import type { Definition } from './definition.ts'
 import type { AnyModel } from './model.ts'
 import { maxPage } from './page.ts'
 
@@ -60,6 +61,8 @@ export interface InspectedOperation {
    * when no link here points into the tree of another model.
    */
   readonly withinNeeds?: Readonly<Record<string, string>>
+  /** The fields that each kind of aggregate takes, such as `sum`. `count` takes none. Only on `aggregate`. */
+  readonly aggregates?: Definition['aggregates']['fields']
   /** Where the new values come from. Missing when the operation sets none. */
   readonly changes?: ActionChanges
   readonly failures: ReadonlyArray<InspectedFailure>
@@ -176,6 +179,9 @@ const withinText = (needs: Readonly<Record<string, string>>) =>
     .map(([key, grant]) => `the grant ${grant} for within on ${key}`)
     .join(', ')
 
+const aggregatesText = ({ sum, min }: NonNullable<InspectedOperation['aggregates']>) =>
+  `count, sum and avg of ${sum.join(', ')}; min and max of ${min.join(', ')}; each with its own where`
+
 const changesText = (changes: ActionChanges) => {
   if ('decidedBy' in changes) return `whatever its \`${changes.decidedBy}\` function returns`
   if ('fromInput' in changes) return changes.fromInput.join(', ')
@@ -199,6 +205,7 @@ const operationText = (name: string, operation: InspectedOperation) =>
     `${name} needs the grant ${operation.grant}`,
     `  takes    ${inputText(operation)}`,
     ...(operation.withinNeeds ? [`  also     ${withinText(operation.withinNeeds)}`] : []),
+    ...(operation.aggregates ? [`  gives    ${aggregatesText(operation.aggregates)}`] : []),
     ...(operation.changes ? [`  changes  ${changesText(operation.changes)}`] : []),
     `  fails    ${operation.failures.map(failureText).join(', ')}`,
   ].join('\n')
@@ -226,7 +233,7 @@ const inspectionText = ({ model, recoverable, fields, operations }: Inspection) 
  * @experimental
  */
 export const inspect = ({ definition }: AnyModel): Inspection => {
-  const { name, table, fields, actions, recoverable, rejects, query, deleted } = definition
+  const { name, table, fields, actions, recoverable, rejects, query, aggregates, deleted } = definition
   const editable = Object.fromEntries(
     Object.entries(fields).filter(([, { settings }]) => settings.access === 'editable'),
   )
@@ -252,7 +259,12 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
   })
   const withinNeeds = needs.length === 0 ? {} : { withinNeeds: Object.fromEntries(needs) }
   /** Every way to read many records, all through one Domain operation. */
-  const readsOf = (grant: string, filters: ReadonlyArray<string>, runs = grant) => {
+  const readsOf = (
+    grant: string,
+    filters: ReadonlyArray<string>,
+    { fields }: Definition['aggregates'],
+    runs = grant,
+  ) => {
     const read = (also?: ReadonlyArray<ErrorClass>, input?: InspectedOperation['input']) =>
       operation(
         grant,
@@ -271,13 +283,14 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
       first: read([NotFound]),
       count: read(),
       exists: read(),
+      aggregate: { ...read([SumTooLarge]), aggregates: structuredClone(fields) },
     }
   }
   const onRecord = { onRecord: true, input: {} }
   const recovery = (from: NonNullable<typeof deleted>) => {
     const reads = {
       find: operation(`Restore${name}`, { onRecord: false, input: oneId }, [NotFound], from.operation),
-      ...readsOf(`Restore${name}`, from.query.keys, from.operation),
+      ...readsOf(`Restore${name}`, from.query.keys, from.aggregates, from.operation),
     }
     return {
       restore: operation(`Restore${name}`, onRecord),
@@ -303,7 +316,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
       }),
       delete: operation(`Delete${name}`, onRecord),
       find: operation(`Find${name}`, { onRecord: false, input: oneId }),
-      ...readsOf(`List${name}`, query.keys),
+      ...readsOf(`List${name}`, query.keys, aggregates),
       ...(deleted ? recovery(deleted) : {}),
       ...Object.fromEntries(
         actions.map((action) => [

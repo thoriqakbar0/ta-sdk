@@ -1,5 +1,6 @@
 import type { CallTypes, ExposedOperation } from '@ta-sdk/core'
 import type * as Effect from 'effect/Effect'
+import type { Asked, OrderedValues } from './aggregate.ts'
 import type { Changes, CreateInput, Fields } from './fields.ts'
 import type { Operations } from './operations.ts'
 import type { Page, PageRequest } from './page.ts'
@@ -73,6 +74,12 @@ interface BuiltIn<M> {
   first: Call<Sorted<M>, RecordOf<M>, Member<M, 'first'>>
   count: Call<Matching<M>, { readonly count: number }, Member<M, 'count'>>
   exists: Call<Matching<M>, { readonly exists: boolean }, Member<M, 'exists'>>
+  /** Each result is under the name it was asked for. Only an average, lowest or highest can be `null`. */
+  aggregate: Call<
+    Matching<M> & { readonly aggregates: Readonly<Record<string, Asked<NameOf<M>, FieldsOf<M>>>> },
+    Readonly<Record<string, OrderedValues<FieldsOf<M>>[keyof OrderedValues<FieldsOf<M>>] | number | null>>,
+    Member<M, 'aggregate'>
+  >
 }
 
 /** Told apart by `deleted`, because any model can have an action named `restore`. */

@@ -61,7 +61,7 @@ const Api = api(
   [
     expose(Company, ['create', 'list']),
     expose(Deal, [
-      'create', 'update', 'delete', 'find', 'list', 'first', 'count', 'exists', 'rename', 'win', 'note', 'crash',
+      'create', 'update', 'delete', 'find', 'list', 'first', 'count', 'exists', 'aggregate', 'rename', 'win', 'note', 'crash',
     ]),
   ],
   { path: '/api' },
@@ -136,6 +136,32 @@ describe('a call', () => {
     expect(await crm.CountDeal({ where: { createdAt: { min: made.createdAt } } })).toEqual({ count: 1 })
     expect(await crm.ExistsDeal({ where: { amount: { min: 8 } } })).toEqual({ exists: false })
     expect(await crm.DeleteDeal({ id, revision: 4 })).toEqual({ deleted: id })
+  })
+
+  it('adds up in the database, and gives each result under its name', async () => {
+    const { crm, as } = start()
+    const closesAt = new Date('2027-01-31T09:00:00Z')
+    await crm.CreateDeal({ title: 'Site', amount: 5, closesAt })
+    await crm.CreateDeal({ title: 'Shop', amount: 7 })
+    const aggregates = {
+      worth: { kind: 'sum', field: 'amount' },
+      large: { kind: 'count', where: { amount: { min: 6 } } },
+      last: { kind: 'max', field: 'closesAt', where: { closesAt: { min: closesAt } } },
+      none: { kind: 'avg', field: 'amount', where: { stage: 'won' } },
+    } as const
+    const found = await crm.AggregateDeal({ aggregates })
+    expect(found).toEqual({ worth: 12, large: 1, last: '2027-01-31T09:00:00.000Z', none: null })
+    expectTypeOf(found).toEqualTypeOf<Readonly<Record<string, number | string | null>>>()
+    expect(await as('eve').AggregateDeal({ where: { title: 'Shop' }, aggregates })).toMatchObject({ worth: 7 })
+    // @ts-expect-error a private field
+    const hidden = await failure(crm.AggregateDeal({ aggregates: { a: { kind: 'min', field: 'risk' } } }))
+    expect(hidden).toMatchObject({ code: 'InvalidInput', detail: expect.stringContaining('aggregates.a.field') })
+    expect(JSON.stringify(hidden)).not.toContain('risk-default')
+
+    const largest = Number.MAX_SAFE_INTEGER
+    await crm.CreateDeal({ title: 'Moon', amount: largest })
+    const failed = await failure(crm.AggregateDeal({ aggregates }))
+    expect(crm.AggregateDeal.refused(failed) && failed.code === 'SumTooLarge' && failed.detail).toBe('amount')
   })
 
   it('can leave out an action input that needs nothing', async () => {

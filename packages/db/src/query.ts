@@ -41,7 +41,7 @@ type Tests<Value, Ordered, Tree> = {
 type Condition<Value, Ordered, Tree = false> = Value | Tests<Value, Ordered, Tree>
 
 type Types<F extends AnyField> = F['~types']
-type IsOrdered<F extends AnyField> = Types<F>['kind'] extends 'ordered'
+export type IsOrdered<F extends AnyField> = Types<F>['kind'] extends 'ordered'
   ? true
   : NonNullable<Types<F>['value']> extends number
     ? true
@@ -51,7 +51,7 @@ type Comparable<F extends AnyField> =
   | Types<F>['value']
   | (true extends Types<F>['optional'] ? null : never)
 
-type ReadableKey<F extends Fields> = {
+export type ReadableKey<F extends Fields> = {
   [K in keyof F]: Types<F[K]>['access'] extends 'private' ? never : K
 }[keyof F]
 
@@ -75,8 +75,12 @@ export type Order<F extends Fields> = {
 /** D1 refuses much larger statements: 100 bound values, or about 100 joined conditions. */
 const maxValues = 90
 const maxConditions = 50
+/** For several filters in one statement. One on an empty field has no value to count, only text. */
+const maxConditionsTogether = 100
 
 const dialect = new SQLiteDialect()
+
+type Pairs = ReadonlyArray<readonly [string, unknown]>
 
 interface Filterable {
   readonly value: Schema.Codec<any>
@@ -177,6 +181,24 @@ export const prepareQuery = (
     ]
   }
 
+  /** The parts of each filter, or a text when they are too many for one statement. */
+  const partsOf = (filters: ReadonlyArray<Pairs>, sortedBy: number) => {
+    const all = filters.map((pairs) =>
+      pairs.flatMap(([key, value]) => matches(key, value)).filter((part) => part !== undefined),
+    )
+    const most = Math.max(0, ...all.map(({ length }) => length))
+    if (most > maxConditions) return `This filter has ${most} conditions, more than the ${maxConditions} allowed.`
+    const together = all.flat().length
+    if (together > maxConditionsTogether) {
+      return `These filters together have ${together} conditions, more than the ${maxConditionsTogether} allowed.`
+    }
+    const values = all.flat().reduce((total, part) => total + valuesIn(part), 2 * sortedBy)
+    if (values <= maxValues) return all
+    const sorting = sortedBy === 0 ? '' : ' Each field that sorts pages counts as two.'
+    const what = filters.length === 1 ? 'This filter holds' : 'These filters together hold'
+    return `${what} ${values} values, more than the ${maxValues} allowed.${sorting}`
+  }
+
   return {
     /** The other models whose tree these conditions follow. */
     treesIn: (filters: ReadonlyArray<readonly [string, unknown]>) =>
@@ -206,18 +228,14 @@ export const prepareQuery = (
      * too many. `sortedBy` counts the fields a later page must compare as well,
      * so a query that has a first page has all of them.
      */
-    matching: (filters: ReadonlyArray<readonly [string, unknown]>, sortedBy = 0) => {
-      const given = filters.flatMap(([key, value]) => matches(key, value))
-      const all = given.filter((part) => part !== undefined)
-      if (all.length > maxConditions) {
-        return `This filter has ${all.length} conditions, more than the ${maxConditions} allowed.`
-      }
-      const values = all.reduce((total, part) => total + valuesIn(part), 2 * sortedBy)
-      if (values > maxValues) {
-        const sorting = sortedBy === 0 ? '' : ' Each field that sorts pages counts as two.'
-        return `This filter holds ${values} values, more than the ${maxValues} allowed.${sorting}`
-      }
-      return and(...all)
+    matching: (filter: Pairs, sortedBy = 0) => {
+      const parts = partsOf([filter], sortedBy)
+      return typeof parts === 'string' ? parts : and(...parts.flat())
+    },
+    /** The same for several filters in one statement, which share the values it can hold. */
+    matchingEach: (filters: ReadonlyArray<Pairs>) => {
+      const parts = partsOf(filters, 0)
+      return typeof parts === 'string' ? parts : parts.map((all) => and(...all))
     },
     /** Records that are equal so far come oldest first. */
     sorting: (orders: ReadonlyArray<readonly [string, 'asc' | 'desc']>) =>

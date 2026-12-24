@@ -52,7 +52,7 @@ const Contact = model('Contact', {
 
 const Tools = mcp('Crm', [
   expose(Contact, [
-    'create', 'find', 'list', 'update', 'archive', 'rename', 'flag', 'score', 'spoil', 'crash', 'meet',
+    'create', 'find', 'list', 'update', 'archive', 'rename', 'flag', 'score', 'spoil', 'crash', 'meet', 'aggregate',
   ]),
 ])
 
@@ -124,6 +124,27 @@ for (const [database, layer] of databases) {
           expect(moved.data).toMatchObject({ met: later, revision: 3 })
           const archived = yield* call('ArchiveContact', { id, revision: 3 })
           expect(archived.data).toMatchObject({ archived: true, revision: 4 })
+        }),
+      ), slow)
+
+    it.live('adds up for an agent, and refuses what it may not see', () =>
+      run(() =>
+        Effect.gen(function* () {
+          const { call } = yield* connect('ana')
+          const met = '2026-01-02T03:04:05.000Z'
+          yield* call('CreateContact', { ...sam, met })
+          const all = { kind: 'count' }
+          const aggregates = { all, sues: { ...all, where: { name: 'Sue' } }, met: { kind: 'min', field: 'met' } }
+          expect(yield* call('AggregateContact', { aggregates })).toEqual({
+            refused: false,
+            data: { all: 1, sues: 0, met },
+          })
+          for (const one of [{ kind: 'max', field: 'riskScore' }, { ...all, where: { riskScore: 'risk-default' } }]) {
+            const refusal = yield* call('AggregateContact', { aggregates: { one } })
+            expect(refusal).toMatchObject({ refused: true, data: { code: 'InvalidInput' } })
+          }
+          const { call: asEve } = yield* connect('eve')
+          expect(yield* asEve('AggregateContact', { aggregates })).toMatchObject({ data: { code: 'AccessDenied' } })
         }),
       ), slow)
 

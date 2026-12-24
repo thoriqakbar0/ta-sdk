@@ -1,6 +1,7 @@
 import { AccessEvidence, error, RequestHeaders } from '@ta-sdk/core'
 import {
   boolean,
+  count,
   createTables,
   date,
   datetime,
@@ -96,6 +97,11 @@ count needs the grant ListContact
 exists needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
   fails    AccessDenied, InvalidInput
+
+aggregate needs the grant ListContact
+  takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
+  gives    count, sum and avg of revision; min and max of revision, createdAt, updatedAt; each with its own where
+  fails    AccessDenied, InvalidInput, SumTooLarge
 
 archive needs the grant ArchiveContact
   takes    the record you read
@@ -241,6 +247,7 @@ it.live(
           if (name === 'first') return Contact.first()
           if (name === 'count') return Contact.count()
           if (name === 'exists') return Contact.exists()
+          if (name === 'aggregate') return Contact.aggregate({ all: count() })
           return record[name](call[name])
         }
         for (const { grant: other } of Object.values(operations)) {
