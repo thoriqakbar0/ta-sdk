@@ -79,7 +79,8 @@ const Api = api('Crm', [expose(Deal, ['create', 'list', 'win'])])
 ```
 
 A page calls the same operations over HTTP, as `POST /WinDeal`. `pnpm crm` starts a
-small CRM you can click. Win a deal as Ana, try it as Ben, then win one from an old tab.
+small CRM you can click, with sign-up, log in and log out. Win a deal as Ana, try it as
+Ben, then sign up yourself: you get your own empty workspace.
 
 The page itself calls them as typed functions, with nothing generated:
 
@@ -88,6 +89,18 @@ const crm = client<typeof Api>('/api')
 await crm.WinDeal({ id: deal.id, revision: deal.revision })
 ```
 
+## Let people log in
+
+```ts
+const Auth = auth({
+  database, secret, address,
+  roles: { owner: ['ListDeal', 'CreateDeal', 'WinDeal'], member: ['ListDeal', 'CreateDeal'] },
+})
+```
+
+Whoever signs up owns a new workspace, and sees only the deals in it. A role is the list
+of operations it may run, so Ben, a member, can't win a deal.
+
 ## What works today
 
 This is early. You can't build a whole app with it yet, nothing is published to
@@ -95,8 +108,8 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, on SQLite and Cloudflare D1. An HTTP API with a typed client. AI agents over MCP on the same machine. |
-| **Not yet** | Migrations, the `ta` command line, sign-in, billing. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, on SQLite and Cloudflare D1. An HTTP API with a typed client. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
+| **Not yet** | Migrations, the `ta` command line, password reset, invitations, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
 
@@ -120,10 +133,11 @@ the whole app behind the page. For one that an AI agent can run, read
 | --- | --- |
 | [packages/db](packages/db/README.md) | Models: fields, actions, links, filters and `inspect`. Start here. |
 | [packages/interop](packages/interop/README.md) | Running your app's operations over HTTP, from a typed client and from AI agents. |
+| [packages/auth](packages/auth/README.md) | Sign-up, log in, log out, workspaces and roles. |
 | [packages/core](packages/core/README.md) | Access and errors, which every package shares. |
 | [SPEC.md](SPEC.md) | Where this is going. Much of it is not built yet. |
 | [TODO.md](TODO.md) | Which decisions are made and which are open. |
 
-**Changing the code?** `core` imports no other ta-sdk package. `db` and `interop`
-import only `core`. Run `pnpm typecheck` and `pnpm test` before you push. A change
+**Changing the code?** `core` imports no other ta-sdk package. `db`, `interop`
+and `auth` import only `core`. Run `pnpm typecheck` and `pnpm test` before you push. A change
 is done when someone who read only its README and types can predict what it does.
