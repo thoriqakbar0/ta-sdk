@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTables, expose, model, models, text } from '@ta-sdk/db'
+import { createTables, expose, integer, model, models, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
 import { client } from '@ta-sdk/interop/client'
 import { api } from '@ta-sdk/interop/http'
@@ -94,6 +94,31 @@ describe('problemFrom, with what the real app answers', () => {
     expect(await invite(['Ana', 'Ben', 'Cy', 'Di'])).toEqual({ names: 'This is too long. The most is 3.' })
     const { fields } = await problemOf(visits.CreateVisit({ note: 'x' }))
     expect(fields).toEqual({ note: 'Use at least 2 characters.' })
+  })
+
+  it('says of a sum that is too large what a person can do, and not what code can', async () => {
+    const Bill = model('Bill', { amount: integer.editable() })
+    const Bills = api('Bills', [expose(Bill, ['create', 'list', 'aggregate'])])
+    const grants = new Set(['CreateBill', 'ListBill'])
+    const resolve = () => Effect.succeed({ actor: { id: 'ana' }, grants })
+    const { fetch, dispose } = Bills.serve(
+      models('Bills', [Bill]).pipe(
+        Layer.provide(Layer.succeed(AccessEvidence, { resolve })),
+        Layer.provideMerge(Layer.effectDiscard(createTables([Bill]))),
+        Layer.provide(SQLite.layer({ filename: ':memory:' })),
+      ),
+    )
+    running.push(dispose)
+    const bills = client<typeof Bills>('http://bills.example', { fetch })
+    await bills.CreateBill({ amount: Number.MAX_SAFE_INTEGER })
+    await bills.CreateBill({ amount: 1 })
+    const sum = bills.AggregateBill({ aggregates: { all: { kind: 'sum', field: 'amount' } } })
+    expect(await problemOf(sum)).toEqual({
+      code: 'SumTooLarge',
+      message: 'These numbers add up to more than the app can say exactly.',
+      next: 'Look at fewer of them at once.',
+      fields: {},
+    })
   })
 
   it('marks the field that is taken, or that points to nothing', async () => {

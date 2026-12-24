@@ -7,6 +7,8 @@ interface Props {
   state: string | null
   /** How many the database has, which may be more than the cards here. */
   count: number | undefined
+  /** What its records add up to, all of them and not only the cards here. */
+  sum: ReactNode
   isRead: boolean
   /** While a card is dragged: whether it may be dropped here. */
   drag: 'here' | 'not here' | undefined
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** One state of the board, with its cards. */
-export function BoardColumn({ name, state, count, isRead, drag, onDrop, onMore, children }: Props) {
+export function BoardColumn({ name, state, count, sum, isRead, drag, onDrop, onMore, children }: Props) {
   const [isOver, setOver] = useState(false)
   const isEmpty = isRead && Children.count(children) === 0
   return (
@@ -39,6 +41,7 @@ export function BoardColumn({ name, state, count, isRead, drag, onDrop, onMore, 
     >
       <h2>
         {state === null ? name : <State value={state} />} <small>{count?.toLocaleString('en-US')}</small>
+        {sum !== undefined && <small className="board-sum">{sum}</small>}
       </h2>
       <ul>{children}</ul>
       {isEmpty && <p className="board-empty">None</p>}

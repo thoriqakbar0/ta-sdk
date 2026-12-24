@@ -19,6 +19,7 @@ import { LeftOutContext, pageName, pageOf, SettingsContext, usePageModels } from
 import { LinkNames } from 'example-page/components/link-names.tsx'
 import { Overview } from 'example-page/components/overview.tsx'
 import { Value } from 'example-page/components/value.tsx'
+import { readSums, type SumOf, summedField } from 'example-page/lib/sums.ts'
 import { nameOf, sayAgo, textOf } from 'example-page/lib/values.ts'
 import { readView, viewsOf, withView } from 'example-page/lib/views.ts'
 import { labelOf, manyOf, verbOf } from 'example-page/lib/words.ts'
@@ -397,6 +398,53 @@ describe('the overview', () => {
     const ofOne = stateBars(deal, state, () => 1, true, { companyId: 'company_1' })
     expect(ofOne[0]!.link).toContain('companyId=company_1&')
     expect(stateBars(deal, state, () => 1, false).map(({ link }) => link)).toEqual([undefined, undefined])
+  })
+})
+
+describe('a sum', () => {
+  it('is one call for all the columns, with how many records it covers', async () => {
+    const calls: Array<unknown> = []
+    const answers: Readonly<Record<string, unknown>> = { count: 3, 'part 0': 700, 'part 1': 0 }
+    const aggregate = async (input: unknown) => {
+      calls.push(input)
+      return answers as Record<string, number | null>
+    }
+    const read = readSums(Object.assign(aggregate, { operation: 'AggregateDeal' }))
+    const asked = { field: 'amount', where: { companyId: 'company_1' }, parts: [{ stage: 'won' }, { stage: 'lost' }] }
+    expect(await read(asked)).toEqual([3, 700, 0])
+    expect(calls).toEqual([
+      {
+        where: { companyId: 'company_1' },
+        aggregates: {
+          count: { kind: 'count' },
+          'part 0': { kind: 'sum', field: 'amount', where: { stage: 'won' } },
+          'part 1': { kind: 'sum', field: 'amount', where: { stage: 'lost' } },
+        },
+      },
+    ])
+    // An answer that is no number never reads as 0.
+    await expect(read({ ...asked, parts: [{}, {}, {}] })).rejects.toThrow('A sum came back as undefined.')
+  })
+
+  it('takes a number of the model, and shows nothing where the app adds nothing up', () => {
+    expect(summedField(deal, { field: 'amount' })?.name).toBe('amount')
+    expect(summedField(deal, { field: 'title' })).toBeUndefined()
+    expect(summedField(deal, undefined)).toBeUndefined()
+    expect(summedField({ ...deal, aggregate: undefined }, { field: 'amount' })).toBeUndefined()
+    const crm = client<typeof Api>('http://crm.example')
+    const right: SumOf<typeof crm.ListDeal> = { field: 'amount' }
+    // @ts-expect-error A title holds no number.
+    const wrong: SumOf<typeof crm.ListDeal> = { field: 'title' }
+    expect([right, wrong]).toHaveLength(2)
+  })
+
+  it('has a place on the overview only where the app asks for it, and only for who may list', () => {
+    const waiting = (shown: ReadonlyArray<Model>, sums?: Readonly<Record<string, { field: string }>>) =>
+      drawn(shown, createElement(Overview, sums ? { sums } : {})).match(/overview-waiting/g)?.length ?? 0
+    const sums = { Deal: { field: 'amount' } }
+    expect(waiting(models, sums) - waiting(models)).toBe(2)
+    const others = models.filter(({ name }) => name !== 'Deal')
+    expect(waiting(others, sums)).toBe(waiting(others))
   })
 })
 

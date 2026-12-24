@@ -93,7 +93,7 @@ const usual = ['list', 'count', 'create', 'update', 'delete'] as const
 export const Api = api(
   'Crm',
   [
-    expose(Deal, [...usual, 'propose', 'win', 'lose']),
+    expose(Deal, [...usual, 'aggregate', 'propose', 'win', 'lose']),
     expose(Company, usual),
     expose(Person, usual),
     expose(Task, [...usual, 'finish', 'reopen']),

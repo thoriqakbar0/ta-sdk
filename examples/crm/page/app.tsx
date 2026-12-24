@@ -1,16 +1,20 @@
 import { DemoPeople } from 'example-page/components/demo-people.tsx'
 import { Entrance } from 'example-page/components/entrance.tsx'
 import { ListScreen } from 'example-page/components/list-screen.tsx'
+import { Overview } from 'example-page/components/overview.tsx'
 import { crm } from './api.ts'
-import { Money } from './money.tsx'
+import { Money, worth } from './money.tsx'
 
 /** Every model gets a list screen by itself. Name one here to change a part of it, or the whole page. */
 const pages = {
+  Overview: <Overview sums={{ Deal: worth }} />,
   Deal: (
     <ListScreen
       of={crm.ListDeal}
       // The model only knows that an amount is a whole number.
       values={{ amount: (deal) => <Money amount={deal.amount} /> }}
+      // Each column of the board says what its deals are worth.
+      sum={worth}
       // The app refuses to move a closed deal, and proposing twice changes nothing.
       applies={(action, deal) =>
         deal.stage === 'lead' || (deal.stage === 'proposal' && action !== 'propose')

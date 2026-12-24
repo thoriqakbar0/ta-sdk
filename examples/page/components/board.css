@@ -22,7 +22,8 @@
 }
 .board-column > h2 {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
   align-items: center;
   min-height: 1.75rem;
   padding-inline: 0.25rem;
@@ -31,6 +32,11 @@
   font-size: 1rem;
   font-weight: 450;
   color: var(--soft);
+}
+.board-column .board-sum {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .board-column ul {
   display: grid;

@@ -16,14 +16,14 @@ export interface Bar {
 export const stateBars = (
   model: Model,
   state: Field,
-  countIn: (value: string | null) => number | undefined,
+  valueIn: (value: string | null) => number | undefined,
   hasPage: boolean,
   /** What else narrows the records, as in the address. */
   query: Readonly<Record<string, string>> = {},
 ): ReadonlyArray<Bar> =>
   statesOf(state).map((value) => ({
     name: value === null ? `No ${labelOf(state).toLowerCase()}` : capital(value),
-    value: countIn(value) ?? 0,
+    value: valueIn(value) ?? 0,
     link:
       value === null || !hasPage
         ? undefined

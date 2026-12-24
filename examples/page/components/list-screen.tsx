@@ -6,6 +6,7 @@ import { linksToFill, type ListQuery, readQuery } from '../lib/list-query.ts'
 import { treesIn, useModelOf, useMyModels } from '../lib/models.ts'
 import type { Applies, LeadsTo } from '../lib/moves.ts'
 import { pageName, pageOf } from '../lib/pages.ts'
+import type { Sum, SumOf } from '../lib/sums.ts'
 import { readView, type Views, viewsOf } from '../lib/views.ts'
 import { useMedia } from '../lib/width.ts'
 import { oneOf } from '../lib/words.ts'
@@ -28,6 +29,7 @@ import './list-screen.css'
 /** What an app put in the place of the usual parts. */
 export interface ListParts {
   readonly values: Values
+  readonly sum: Sum | undefined
   readonly applies: Applies | undefined
   readonly leadsTo: LeadsTo
   readonly Form: ComponentType<RecordFormProps>
@@ -57,6 +59,8 @@ interface Props<Op extends ListOperation> {
   of: Op
   /** Draws a value your own way, wherever a record is shown. */
   values?: { readonly [Name in keyof ItemOf<Op>]?: (record: ItemOf<Op>) => ReactNode }
+  /** Adds up a number of the records. Each column of the board says what its own come to. */
+  sum?: SumOf<Op>
   /** Hides an action, such as `win`, on records where it makes no sense. */
   applies?: (action: string, record: ItemOf<Op>) => boolean
   /**
@@ -77,6 +81,7 @@ interface Props<Op extends ListOperation> {
 export function ListScreen<Op extends ListOperation>({
   of,
   values = {},
+  sum,
   applies,
   leadsTo = {},
   views = {},
@@ -91,7 +96,7 @@ export function ListScreen<Op extends ListOperation>({
       </Page>
     )
   }
-  const parts = { values: values as Values, applies, leadsTo, Form }
+  const parts = { values: values as Values, sum, applies, leadsTo, Form }
   return <Records model={model} views={views} parts={parts} top={top} />
 }
 

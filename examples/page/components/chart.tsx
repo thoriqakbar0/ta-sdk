@@ -5,6 +5,9 @@ import './chart.css'
 
 const say = (value: number) => value.toLocaleString('en-US')
 
+/** Draws a value your own way, such as with its currency. */
+type Draw = (value: number) => ReactNode
+
 interface FrameProps {
   title: string
   /** What the numbers cover. A reader takes a chart for everything there is unless it says otherwise. */
@@ -25,6 +28,7 @@ function Frame({ title, covers, children }: FrameProps) {
 interface NumberProps {
   title: string
   value: number
+  draw?: Draw | undefined
   /** Beside the number, such as how many are new. */
   note?: string
   /** Where the records behind it are. */
@@ -32,19 +36,24 @@ interface NumberProps {
 }
 
 /** One number, and a way to what it counts. */
-export function NumberChart({ title, value, note, link }: NumberProps) {
+export function NumberChart({ title, value, draw = say, note, link }: NumberProps) {
   return (
     <a className="chart-number" href={link}>
       <span>{title}</span>
-      <strong>{say(value)}</strong>
+      <strong>{draw(value)}</strong>
       {note && <small>{note}</small>}
     </a>
   )
 }
 
+interface BarProps extends Omit<FrameProps, 'children'> {
+  bars: ReadonlyArray<Bar>
+  draw?: Draw | undefined
+}
+
 /** Compares a few numbers. Each bar says its own, and leads to the records behind it if it has a link. */
-export function BarChart({ bars, ...frame }: Omit<FrameProps, 'children'> & { bars: ReadonlyArray<Bar> }) {
-  const highest = Math.max(1, ...bars.map(({ value }) => value))
+export function BarChart({ bars, draw = say, ...frame }: BarProps) {
+  const highest = Math.max(0, ...bars.map(({ value }) => value)) || 1
   return (
     <Frame {...frame}>
       <ul className="chart-bars">
@@ -55,7 +64,7 @@ export function BarChart({ bars, ...frame }: Omit<FrameProps, 'children'> & { ba
               <Row className="chart-bar" href={link}>
                 <span>{name}</span>
                 <span className="chart-track" style={{ '--long': value / highest } as CSSProperties} />
-                <b>{say(value)}</b>
+                <b>{draw(value)}</b>
               </Row>
             </li>
           )

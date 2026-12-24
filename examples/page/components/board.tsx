@@ -4,6 +4,8 @@ import { statesOf, useStateCounts } from '../lib/counts.ts'
 import type { ListQuery } from '../lib/list-query.ts'
 import { type Move, movesFor, movesOf } from '../lib/moves.ts'
 import { useMoving } from '../lib/moving.ts'
+import { toSay } from '../lib/problems.ts'
+import { drawSum, useStateSums } from '../lib/sums.ts'
 import { nameOf } from '../lib/values.ts'
 import { capital, labelOf, manyOf, verbOf } from '../lib/words.ts'
 import { BoardCard } from './board-card.tsx'
@@ -39,6 +41,12 @@ const useColumns = ({ list }: Model, state: Field, { filters, sort }: ListQuery)
 function Columns({ model, state, parts, place, query, opened, onShown }: ViewProps & { state: Field }) {
   const columns = useColumns(model, state, query)
   const counts = useStateCounts(model, query.filters)
+  const sums = useStateSums(model, parts.sum, query.filters)
+  const sumIn = (value: string | null) => {
+    if (sums.problem) return 'Not added up'
+    const sum = sums.in(value)
+    return parts.sum && sum !== undefined ? drawSum(parts.sum, sum) : undefined
+  }
   const stateLabel = labelOf(state).toLowerCase()
   const nameOfState = (value: unknown) => (value ? capital(String(value)) : `No ${stateLabel}`)
   const [said, setSaid] = useState('')
@@ -69,17 +77,18 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
   }
 
   const problem = columns.find((column) => column.problem)?.problem
-  const refusal = problem && (
-    <Refusal problem={problem}>
-      <TryAgain />
-    </Refusal>
-  )
+  const refusals = (problems: Parameters<typeof toSay>[0]) =>
+    toSay(problems).map((one) => (
+      <Refusal key={`${one.message} ${one.next}`} problem={one}>
+        <TryAgain />
+      </Refusal>
+    ))
   if (columns.some((column) => !column.records && !column.problem)) {
     return <p className="list-note list-loading">Loading</p>
   }
   if (records.length === 0) {
     const isNarrowed = Object.keys(query.filters).length > 0
-    return refusal || <NoRecords model={model} place={place} isNarrowed={isNarrowed} />
+    return problem ? refusals([problem]) : <NoRecords model={model} place={place} isNarrowed={isNarrowed} />
   }
 
   // A card that is gone cannot be dropped any more, also when nobody let go of it yet.
@@ -91,7 +100,7 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
   const homeless = Object.values(refused).filter(({ record }) => !onBoard.has(record.id))
   return (
     <LinkNames fields={facts} records={records}>
-      {refusal}
+      {refusals([problem, sums.problem])}
       {homeless.map(({ record, problem }) => (
         <Refusal
           key={record.id}
@@ -111,6 +120,7 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
               name={nameOfState(value)}
               state={value}
               count={counts.in(value)}
+              sum={sumIn(value)}
               isRead={its !== undefined}
               drag={dragged && (target ? 'here' : 'not here')}
               onDrop={() => {
