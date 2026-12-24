@@ -229,7 +229,7 @@ work. The implementation plan at the end tracks delivery separately.
   - [x] Workspace ownership
   - [x] Personal ownership
   - [~] Model-defined child scopes. Built with `.access({ within })`, a tree of any depth.
-  - [~] Branch isolation. Built for reading and changing, and `@ta-sdk/auth` gives such a role. The pages do not fit it yet.
+  - [~] Branch isolation. Built for reading and changing, `@ta-sdk/auth` gives such a role, and the pages offer it only what it may do. No page gives the role yet.
   - [x] Scoped role assignments
   - [x] Use core permission references for workspace grants (PKG-01.4)
   - [~] Memberships
@@ -761,6 +761,7 @@ Server work and optional HTTP and OpenAPI support can proceed independently.
   - [~] Workspace context: shown through `useSession`, not switched
   - [x] Permission checks, only to hide or disable
   - [x] Pages from the model (`readModels`, `useModels`): title, state, columns, forms, one-click actions and what they set
+  - [x] Only what a person may do to one record, also for a role in one branch (`useOffered`)
   - [x] Forms for an action with its own Effect Schema input
   - [x] TanStack integration decision: none, the package has no query library
 

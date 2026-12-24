@@ -62,7 +62,8 @@ at `isAllowed` either: run something you may not, and the server refuses it with
 
 `isAllowed` is true when `grants`, or those of one of the `branches`, holds the operation's own name, when the operation is in
 `alwaysAllowed` or is your `logOut`, or when the app has no log in. It is false until the page knows who is
-logged in. Some reads share the grant of another operation: `CountDeal` and `AggregateDeal` need `ListDeal`.
+logged in. For a role in one branch it is also false, once `readModels` has run, for a model that is closed to
+branches. Yes means "somewhere". To ask about one record, use [`useOffered`](#only-what-this-person-may-do-to-this-record). Some reads share the grant of another operation: `CountDeal` and `AggregateDeal` need `ListDeal`.
 For those it always says false, so ask about the other one: `useOperation(crm.ListDeal).isAllowed`.
 [`useModels`](#pages-drawn-from-the-model) does that for those two by itself.
 
@@ -87,6 +88,30 @@ const Models = () =>
 
 `useModels` gives only the models this person may list, each with only what they may do.
 `count` and `aggregate` are there for whoever may list, if the app exposes them. It hides things, as `isAllowed` does, and protects nothing.
+
+### Only what this person may do to this record
+
+A role can hold [in one branch](../auth/README.md#a-role-in-one-branch). Then one unit gets a button and the next one does not:
+
+```tsx
+const Finish = ({ model, project }: { model: Model; project: Project }) =>
+  useOffered(model, project).actions.map(({ key }) => <button key={key}>{key}</button>)
+```
+
+It gives back the same kind of model, without what the server would refuse for this record. Now guess: Cleo sees
+the whole company and manages only Berlin. What does she get for a project in London? No button at all.
+
+- **Adding.** `create` tells whether one more may be added in the same place. A place alone is enough:
+  `useOffered(model, { unitId }).create`.
+- **The top of a branch.** Its manager may edit it, and never move or delete it.
+- **What it reads.** Nothing, for somebody who sees only what they may change. For Cleo it reads which units are
+  below Berlin, once for the whole page. Until it knows, it offers nothing.
+- **What decides.** `model.within` names the link that puts a record in a branch, such as `unitId`.
+- **What it can't know.** An action with a `run` function may still refuse, or move the record out of the branch.
+
+It hides buttons and protects nothing, as `isAllowed` does.
+
+### What it reads from the outline
 
 It takes everything from the outline, by these rules:
 
@@ -115,7 +140,8 @@ values. Restoring deleted records is not read yet.
 ## What to expect
 
 - **Who is logged in.** `whoAmI` is any function that gives `{ grants }`, and whatever else
-  your pages show. It can add `branches`, a list of `{ grants }` for roles that hold in one branch only. For nobody it gives `null`, or is refused with `NotLoggedIn`, as the
+  your pages show. It can add `branches`, a list of `{ within, grants }` for roles that hold in one branch only,
+  where `within` is the ID of the record at its top. For nobody it gives `null`, or is refused with `NotLoggedIn`, as the
   `WhoAmI` of [@ta-sdk/auth](../auth/README.md) is. `useSession()` tells which it is:
   `checking`, `loggedIn` with `me`, `loggedOut`, `unknown` when the first question got no
   answer, or `noLogin`. It is asked again after every change, and when an operation or a

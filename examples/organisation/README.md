@@ -78,17 +78,21 @@ await Auth.addMember({ personId, workspaceId, role: 'manager', within: berlin.id
 
 Now guess: how many projects does Greta count, and what does a link to London show her?
 
-She counts 6, where Ana counts 17. The link says "This unit is not there", as for a unit that never existed. Lists,
+She counts 6, where Ana counts 17. The link says "You can't open this page", as for a unit that never existed. Lists,
 numbers, choices in a form and changes all keep to Berlin, because the server does, and the models say how:
 `.access({ within: 'unit' })` means that a project is seen from its unit. If Ana moves Berlin Shop under London,
 Greta no longer has it from her next click on.
 
 She can rename Berlin and set its holidays, but not move or delete it. Its place belongs to whoever has the level above.
 
-The pages are not made for her yet, so some of what she sees is wrong or of no use:
+She lands on Berlin, with **What needs doing** on top: the projects that are not done, the first to end above the
+others, each with the button for its next step. She sees only buttons that work:
 
-- Berlin has a Delete button, and a parent to choose. The server refuses both.
-- A setting that Berlin follows from above says "Not set", and budgets show no currency. Both come from Europe, which she cannot see.
+- Berlin has no Delete button and no parent to choose. Berlin Shop has both, and offers only her own units.
+- A setting that Berlin follows says "Set above your branch", without the value. She cannot see Europe, so
+  the page can't tell her more, not even whether anybody above did set it. Budgets that follow it show no currency.
+- Give Cleo the same role, and she still sees the whole company. Berlin Shop gets buttons, and London none.
+- When her last role is taken back, Settings says that she has no role, and who can give her one.
 
 There is no page to give or take back a role. Only the app's own code can do that.
 
