@@ -1,5 +1,5 @@
 import { AccessEvidence } from '@ta-sdk/core'
-import { createTables, model, models, Operations, text } from '@ta-sdk/db'
+import { belongsTo, createTables, model, models, Operations, text } from '@ta-sdk/db'
 import { describe, expect, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -10,17 +10,51 @@ const wide = (fields: number) =>
   model('Wide', Object.fromEntries(Array.from({ length: fields }, (_, at) => [`f${at}`, text.optional().editable()])))
 type Wide = ReturnType<typeof wide>
 const recoverable = (fields: number) => wide(fields).recoverable() as unknown as Wide
-const appOf = (Model: Wide) =>
-  models('Crm', [Model]).pipe(
+const appOf = (Model: Wide, ...others: ReadonlyArray<Wide>) =>
+  models('Crm', [Model, ...others]).pipe(
     Layer.provide(
       Layer.succeed(AccessEvidence, {
-        resolve: () => Effect.succeed({ actor: { id: 'ana' }, grants: new Set(Model.definition.operations) }),
+        resolve: () => Effect.succeed({ actor: { id: 'ana' }, grants: new Set([Model, ...others].flatMap(({ definition }) => definition.operations)) }),
       }),
     ),
   )
 
 for (const [name, database] of databases) {
   describe(name, () => {
+    for (const [kind, isRecoverable, most] of [['model', false, 95], ['recoverable model', true, 94]] as const) {
+      it.live(
+        `finds in a query, and loads both ways, on a ${kind} with ${most} fields`,
+        () => {
+          const Unit = model('Unit', { name: text.editable() })
+          const texts = Array.from({ length: most - 1 }, (_, at) => `f${at}`)
+          const plain = model('Wide', {
+            ...Object.fromEntries(texts.map((field) => [field, text.optional().editable()])),
+            unit: belongsTo(Unit).editable(),
+          })
+          const Wide = (isRecoverable ? plain.recoverable() : plain) as any
+          const Note = model('Note', { wide: belongsTo(plain).editable() })
+          const Notes = isRecoverable ? (model('Note', { wide: belongsTo(Wide).editable() }) as unknown as typeof Note) : Note
+          const all = [Unit, Notes] as unknown as ReadonlyArray<Wide>
+          return Effect.gen(function* () {
+            yield* createTables([Unit, Wide, Notes])
+            const unit = yield* Unit.create({ name: 'u' })
+            const filled = Object.fromEntries(texts.map((field) => [field, 'a']))
+            const wide = yield* Wide.create({ ...filled, unitId: unit.id })
+            const note = yield* Notes.create({ wideId: wide.id })
+            expect(yield* Wide.where({ f0: 'a' }).find(wide.id)).toEqual(wide)
+            expect(yield* Wide.with({ unit: Unit }).find(wide.id)).toEqual({ ...wide, unit })
+            expect(yield* Wide.with({ unit: Unit }).list()).toEqual([{ ...wide, unit }])
+            expect((yield* (Unit as any).with({ wides: Wide }).find(unit.id)).wides.items).toEqual([wide])
+            expect(yield* (Notes as any).with({ wide: Wide }).list()).toEqual([{ ...note, wide }])
+            if (!isRecoverable) return
+            yield* Wide.delete(wide)
+            expect(yield* Wide.deleted.find(wide.id)).toMatchObject({ id: wide.id, ...filled })
+          }).pipe(as('ana'), Effect.provide(appOf(Wide, ...all)), Effect.provide(database)) as Effect.Effect<void, any>
+        },
+        60_000,
+      )
+    }
+
     for (const [kind, version, most] of [['model', wide, 95], ['recoverable model', recoverable, 94]] as const) {
       it.live(
         `runs every command on a ${kind} with ${most} fields`,

@@ -1,5 +1,22 @@
 import { AccessEvidence, publicError } from '@ta-sdk/core'
-import { belongsTo, count, createTables, Database, datetime, expose, model, models, oneOf, text } from '@ta-sdk/db'
+import {
+  belongsTo,
+  boolean,
+  count,
+  createTables,
+  Database,
+  date,
+  datetime,
+  email,
+  expose,
+  integer,
+  model,
+  models,
+  number,
+  oneOf,
+  text,
+  url,
+} from '@ta-sdk/db'
 import { describe, expect, expectTypeOf, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -15,7 +32,20 @@ const Person = model('Person', {
   pin: oneOf('1', '2').default('1'),
 }).recoverable()
 const Deal = model('Deal', { title: text.editable(), person: belongsTo(Person).editable() })
-const list = [Person, Deal]
+const Every = model('Every', {
+  text: text.min(2).max(3).default('ab').readonly(),
+  email: email.default('a@b.co').readonly(),
+  url: url.default('https://a.co/').readonly(),
+  integer: integer.min(1).max(9).default(1).readonly(),
+  number: number.min(-1).default(1).readonly(),
+  boolean: boolean.default(true).readonly(),
+  date: date.default('2026-01-01').readonly(),
+  datetime: datetime.default(new Date(0)).readonly(),
+  choice: oneOf('a', 'b').default('a').readonly(),
+  maybe: datetime.nullable().optional().editable(),
+  person: belongsTo(Person).optional().readonly(),
+})
+const list = [Person, Deal, Every]
 
 const app = models('Crm', list).pipe(
   Layer.provide(
@@ -97,6 +127,50 @@ for (const [name, database] of databases) {
             // A private value outside the rules stops nothing.
             yield* execute(`UPDATE person SET stage = 'new', phone = NULL, pin = '9'`)
             expect(yield* Person.list()).toHaveLength(3)
+          }),
+        ),
+      slow,
+    )
+
+    it.live(
+      'sees what does not fit in every kind of field, and takes what does',
+      () =>
+        run(
+          Effect.gen(function* () {
+            const one = yield* Every.create({})
+            const set = (field: string, value: string) => execute(`UPDATE every SET "${field}" = ${value}`)
+            // How each field starts, values that fit as well, and values that do not.
+            const kinds: Readonly<Record<string, readonly [string, ReadonlyArray<string>, ReadonlyArray<string>]>> = {
+              text: [`'ab'`, [`'👍👍👍'`], [`'a'`, `'abcd'`, `''`]],
+              email: [`'a@b.co'`, [], [`'a'`, `'a@b'`]],
+              url: [`'https://a.co/'`, [`'http://a.co/x'`], [`'javascript:1'`, `'a.co'`]],
+              integer: ['1', ['9'], ['0', '10', '1.5', `'many'`, '9e999']],
+              number: ['1', ['-0.0', '1.5'], ['-2', '9e999', `'many'`]],
+              boolean: ['1', ['0'], []],
+              date: [`'2026-01-01'`, [], [`'2026-02-30'`, `'May 6'`]],
+              datetime: ['0', ['-1'], [`'some day'`, '9e15']],
+              choice: [`'a'`, [`'b'`], [`'c'`, `'A'`]],
+              maybe: ['NULL', ['5'], [`'some day'`, '9e15']],
+              createdAt: ['0', ['5'], [`'some day'`, '9e15']],
+              revision: ['1', ['2'], ['1.5', `'many'`]],
+            }
+            for (const [field, [start, fitting, misfitting]] of Object.entries(kinds)) {
+              for (const value of misfitting) {
+                yield* set(field, value)
+                for (const read of [Every.find(one.id), Every.list()]) {
+                  const failure = yield* Effect.flip(read as Effect.Effect<unknown, any, any>)
+                  expect({ ...failure }, `${field} ${value}`).toEqual({
+                    _tag: 'InvalidRecord',
+                    model: 'Every',
+                    fields: [field],
+                  })
+                }
+              }
+              for (const value of [...fitting, start]) {
+                yield* set(field, value)
+                expect(yield* Every.list(), `${field} ${value}`).toHaveLength(1)
+              }
+            }
           }),
         ),
       slow,

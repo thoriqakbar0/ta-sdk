@@ -224,6 +224,8 @@ export const define = (
   const encodeRecord = Schema.encodeUnknownResult(Schema.toCodecJson(record as unknown as Schema.Codec<unknown>), {
     errors: 'all',
   })
+  /** Holds for the same records that can be encoded, and tells it sooner. */
+  const fits = Schema.is(record as unknown as Schema.Codec<unknown>)
   /** The caller learns the fields of rows that break the model's rules, and only the log which rows they are. */
   const invalidRecord = Effect.fnUntraced(function* (ids: ReadonlyArray<string>, fields: ReadonlyArray<string>) {
     const more = ids.length > maxLogged ? ` and ${ids.length - maxLogged} more` : ''
@@ -234,7 +236,9 @@ export const define = (
   /** One row that does not fit fails the whole read. Without it, nobody would notice what is missing. */
   const checkRows = (rows: ReadonlyArray<Record<string, unknown>>) => {
     const misfits = rows.flatMap((row) => {
-      const encoded = encodeRecord(toRecord(row))
+      const data = toRecord(row)
+      if (fits(data)) return []
+      const encoded = encodeRecord(data)
       return encoded._tag === 'Success' ? [] : [{ id: String(row['id']), fields: fieldsOf(encoded.failure) }]
     })
     if (misfits.length === 0) return Effect.void
@@ -536,8 +540,10 @@ export const define = (
             const filter = query.matching([...where, [field, { oneOf: of }]], orderBy.length)
             if (typeof filter === 'string') return yield* refuse(filter)
             const place = sql<number>`row_number() over (partition by ${table[field]} order by ${sql.join(query.sorting(orderBy), sql`, `)})`
+            // D1 allows as many columns in a result as in a table. Nothing reads the scope, so the number takes its place.
+            const { scope: _, ...columns } = getTableColumns(table)
             const ranked = drizzle
-              .select({ ...getTableColumns(table), [itsPlace]: place.as(itsPlace) })
+              .select({ ...columns, [itsPlace]: place.as(itsPlace) })
               .from(table)
               .where(and(eq(table['scope'], scope), shown, filter))
               .as('ranked')

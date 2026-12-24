@@ -184,7 +184,6 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `top.where({ companyId: company.id })` with its `nextCursor`. A read that could give
   more than 40,000 records in all fails with `InvalidInput` before it starts.
   On D1 a model can hold 95 fields, and a recoverable one 94. An app with a wider one stops when it starts.
-  A model that holds the most can be listed but not loaded.
 - **Streams.** `open.stream()` is an Effect `Stream` of every match, however many.
   It reads 250 at a time as you take them, and checks access each time, so a revoked
   grant ends it with `AccessDenied`. It is not a snapshot: it reads on from its place,
@@ -299,7 +298,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   read, so that none goes missing unnoticed, and a command changes nothing. Only the fields that callers read
   are checked. An old private value outside the rules stops nothing. The error names the model and those
   fields, never a value. Only the server log names the records, up to 50 for each read. Fix the rows or
-  loosen the model. `count`, `exists` and `aggregate` read no records, so they still answer. Callers over HTTP
+  loosen the model. `count`, `exists` and `aggregate` read no records, so they still answer. A value of the wrong type,
+  such as text that somebody put in a number field by hand, can make the result of `aggregate` wrong. Callers over HTTP
   and MCP only see `Something went wrong.`
 - **Storage.** A command's events, receipt and row commit in one write.
   Alchemy Domain runs every command.
