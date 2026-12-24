@@ -109,9 +109,10 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `nextCursor` is `null` exactly when nothing more matches. It marks a place, not a
   count, so records added or deleted before it never make you skip or repeat one.
   A record whose sorted field changes between two pages moves, so you may miss it or
-  see it twice. Use a cursor with the same conditions, order and caller, or it fails with
-  `InvalidInput`. It holds the last record's sorted values, which that caller could
-  already read, so treat it like the record. `paginate({ page: 3 })` jumps to a
+  see it twice. Use a cursor with the same conditions and order, in the same
+  workspace, or by the same caller where there is none. Otherwise it fails with
+  `InvalidInput`. It holds the last record's sorted values, so treat it like the
+  record. `paginate({ page: 3 })` jumps to a
   numbered page, where a record can be skipped or repeated as others come and go.
   Each field you sort pages by counts as two of the 90 values.
 - **Streams.** `open.stream()` is an Effect `Stream` of every match, however many.
