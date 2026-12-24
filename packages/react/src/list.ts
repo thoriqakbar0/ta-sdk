@@ -76,7 +76,7 @@ export class List {
       this.state.set({ items, hasMore: after !== undefined, problem: undefined })
     } catch (error) {
       if (turn !== this.#newest) return
-      const problem = knownProblem(error)
+      const problem = knownProblem(error, 'read')
       if (problem && isDenied(problem)) {
         // What this person may no longer see does not stay on the screen.
         this.#shown = 0

@@ -1,11 +1,12 @@
 import { client } from '@ta-sdk/interop/client'
+import { addPeople, dayInDays, type DemoPerson } from 'example-page/demo.ts'
 import { type Api, Auth } from './crm.ts'
 
 /** Two people to try the app as. Ana owns the workspace, and Ben is a member of it. */
-export const people = [
+export const people: ReadonlyArray<DemoPerson> = [
   { name: 'Ana', email: 'ana@example.com', password: 'ana-demo-only' },
-  { name: 'Ben', email: 'ben@example.com', password: 'ben-demo-only' },
-] as const
+  { name: 'Ben', email: 'ben@example.com', password: 'ben-demo-only', role: 'member' },
+]
 
 const companies = [
   { name: 'Harbor Bakery', industry: 'food', city: 'Bergen' },
@@ -68,26 +69,7 @@ const tasks: ReadonlyArray<
   ['Ask for the brand colours', 'Logo refresh', 0, 'to do'],
 ]
 
-const dayInDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 const websiteOf = (name: string) => `https://${name.toLowerCase().replaceAll(/[^a-z]+/g, '-')}.example/`
-
-/** Signs both up, and gives Ana's cookie. */
-const addPeople = async () => {
-  await Auth.createTables()
-  let cookie = ''
-  const account = client<typeof Auth>('http://localhost:1/api/auth', {
-    fetch: async (request) => {
-      const reply = await Auth.fetch(request)
-      cookie = reply.headers.getSetCookie().map((one) => one.split(';')[0]).join('; ')
-      return reply
-    },
-  })
-  const [ana, ben] = people
-  const { person } = await account.SignUp(ben)
-  const { workspace } = await account.SignUp(ana)
-  await Auth.addMember({ personId: person.id, workspaceId: workspace.id, role: 'member' })
-  return cookie
-}
 
 /** Finds what was added under a name. A wrong name is a mistake in the lists above. */
 const idIn = <Id>(added: ReadonlyMap<string, Id>, name: string): Id => {
@@ -98,7 +80,7 @@ const idIn = <Id>(added: ReadonlyMap<string, Id>, name: string): Id => {
 
 /** Fills the demo through the same two APIs the page uses, without a network between. */
 export const addDemo = async (fetch: (request: Request) => Promise<Response>) => {
-  const cookie = await addPeople()
+  const cookie = await addPeople(Auth, people)
   const crm = client<typeof Api>('http://localhost/api', { fetch, headers: () => ({ cookie }) })
 
   await crm.CreateMoney({ currency: 'USD' })

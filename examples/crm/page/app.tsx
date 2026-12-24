@@ -1,11 +1,8 @@
+import { DemoPeople } from 'example-page/components/demo-people.tsx'
+import { Entrance } from 'example-page/components/entrance.tsx'
+import { ListScreen } from 'example-page/components/list-screen.tsx'
 import { crm } from './api.ts'
-import { DemoPeople } from './components/demo-people.tsx'
-import { Enter } from './components/enter.tsx'
-import { ListScreen } from './components/list-screen.tsx'
-import { Money } from './components/money.tsx'
-import { Refusal, TryAgain } from './components/refusal.tsx'
-import { Shell } from './components/shell.tsx'
-import { useMe } from './lib/me.ts'
+import { Money } from './money.tsx'
 
 /** Every model gets a list screen by itself. Name one here to change a part of it, or the whole page. */
 const pages = {
@@ -24,26 +21,16 @@ const pages = {
   ),
 }
 
-export function App() {
-  const session = useMe()
-  if (session.status === 'checking') return null
-  if (session.status === 'loggedIn') {
-    const { person, workspace, role } = session.me
-    // Somebody else gets new pages, so nothing the person before them read is left on one.
-    return <Shell key={`${person.id} ${workspace.id} ${role}`} me={session.me} pages={pages} />
-  }
-  if (session.status === 'unknown') {
-    return (
-      <main className="enter">
-        <Refusal problem={session.problem}>
-          <TryAgain />
-        </Refusal>
-      </main>
-    )
-  }
-  return (
-    <Enter>
-      <DemoPeople />
-    </Enter>
-  )
+/**
+ * Models that hold one record for the whole workspace. Their forms stand on the Settings page,
+ * with these words.
+ */
+const settings = {
+  Money: 'The currency every amount is shown in. Changing it does not convert them.',
 }
+
+const note = 'Or try it as Ana, who owns the workspace, or Ben, who is a member.'
+
+export const App = () => (
+  <Entrance pages={pages} settings={settings} underLogIn={<DemoPeople note={note} />} />
+)

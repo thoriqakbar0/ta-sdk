@@ -688,6 +688,8 @@ it, in one query, also in a count. The answer tells the caller about the tree, s
 `ListUnit` beside `ListProject`, as loading the units would. An ID of another scope finds nothing.
 Projects of a deleted unit are included, also when the caller names the deleted unit itself.
 It needs exactly one readable link of `Unit` to itself. With two, naming the tree to follow is open.
+The other way, reading the records above one, is open too. [examples/organisation](examples/organisation/README.md)
+reads the whole tree at once to find which setting is in force.
 
 **04.3 — Loading.** Use `.with({ company: Company, deals: Deal })` for explicit,
 batched loading. The related model is passed in, so both directions are checked at

@@ -1,0 +1,36 @@
+.overview {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1.25rem;
+}
+.overview-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--round) * 1.5);
+}
+.overview-numbers > * {
+  background: var(--paper);
+}
+.overview-numbers .chart-number:focus-visible {
+  outline-offset: -2px;
+  border-radius: calc(var(--round) * 1.5);
+}
+.overview-charts {
+  display: grid;
+  /* One or two beside each other, never three. */
+  grid-template-columns: repeat(auto-fit, minmax(min(max(24rem, 34%), 100%), 1fr));
+  gap: 1rem;
+}
+/* Keeps the place of a chart, so nothing jumps when its numbers come. */
+.overview-numbers > .overview-waiting {
+  border: 0;
+  border-radius: 0;
+  min-height: 7rem;
+}
+.overview-charts > .overview-waiting {
+  min-height: 18rem;
+}

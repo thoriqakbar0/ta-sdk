@@ -15,8 +15,10 @@ what the API offers.
 
 ## Change a part
 
-The components are plain files, and they are yours. Start in [page/app.tsx](page/app.tsx),
-where one list screen draws every model. Name a model there to change a part of its screen:
+The components are plain files in [examples/page](../page/README.md). In your own app you copy
+that folder, point the `example-page/…` imports to the copy, and every file is yours. Here two examples use one copy, so an edit shows in both.
+
+Start in [page/app.tsx](page/app.tsx), where one list screen draws every model. Name a model there to change a part of its screen:
 
 ```tsx
 const pages = {
@@ -37,11 +39,12 @@ const pages = {
 | When an action such as Win is offered | `applies` |
 | Where an action leads on the board | `leadsTo`, for actions with a `run` function: [see below](#look-at-records-another-way) |
 | The list, board or calendar | `views`: your own component, or `false` to leave it out |
-| The form to add and edit | `Form`, a component that takes the props of [record-form.tsx](page/components/record-form.tsx) |
+| What stands above the records | `top`, any component of yours |
+| The form to add and edit | `Form`, a component that takes the props of [record-form.tsx](../page/components/record-form.tsx) |
 | A whole page | Put your own component in `pages` instead of `<ListScreen>`, or `false` to leave it out, also of Find and of links. `Overview` and `Settings` are pages too |
 | The charts on the first page | `Overview: <Overview>…</Overview>` in `pages`, with your own charts inside |
-| Colors, the font and round corners, light and dark | [page/theme.css](page/theme.css) |
-| Everything else | The component's own file in [page/components](page/components) |
+| Colors, the font and round corners, light and dark | [theme.css](../page/public/theme.css) |
+| Everything else | The component's own file in [examples/page/components](../page/components) |
 
 ## Look at records another way
 
@@ -58,7 +61,7 @@ the Back button brings you to the same one.
 - **Overview**, the first page. How many there are of everything, and a chart for the state
   and one for each date. The server counts, so a chart is never one page of a list. It says what it
   covers. `NumberChart`, `BarChart` and `LineChart` in
-  [chart.tsx](page/components/chart.tsx) take any numbers you have.
+  [chart.tsx](../page/components/chart.tsx) take any numbers you have.
 
 An action with `set` says by itself where it leads. One with `run` decides in its code, so the
 app says it: `leadsTo={{ win: 'won' }}`, or `null` for no state. Leave one out, and no card can be moved by it.
@@ -66,7 +69,7 @@ app says it: `leadsTo={{ win: 'won' }}`, or `null` for no state. Leave one out, 
 ## Settings
 
 A setting for the whole workspace is a model with one record, such as `Money` in
-[crm.ts](crm.ts). Name the model in [page/lib/pages.ts](page/lib/pages.ts), and its form stands
+[crm.ts](crm.ts). Name the model under `settings` in [page/app.tsx](page/app.tsx), and its form stands
 on the Settings page instead of a page of its own. Roles decide who may change it, as they do
 for every model: Ben sees the currency, and only Ana may choose it. The currency is only how
 amounts are shown. Choosing another one converts nothing.
@@ -76,12 +79,12 @@ amounts are shown. Choosing another one converts nothing.
 - **Who may do what.** A page offers only what your role allows. That is a courtesy: the
   server checks every call. Ben, a member, may not win, lose or delete a deal.
 - **The outline.** `Api.outline` says what the API offers, and the page reads it from
-  `/outline`. The API gives it to nobody by itself. [server.ts](server.ts) gives it to
+  `/outline`. The API gives it to nobody by itself. [server.ts](../page/server.ts) gives it to
   everybody, and says why.
 - **Find** looks through the newest 250 records of each model. The API has no text search
   yet, so a list has filters and no search box.
 - **Labels** come from the names in the model: `closesOn` reads "Closes on".
-  [page/lib/words.ts](page/lib/words.ts) makes them.
+  [words.ts](../page/lib/words.ts) makes them.
 - **Forms** send only what the person changed. What they may not see stays as it is, and a new
   record leaves a blank to the default of the model. A number or date that is not clear is
   marked, and never guessed.
