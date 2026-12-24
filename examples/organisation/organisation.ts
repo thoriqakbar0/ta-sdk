@@ -64,7 +64,7 @@ const Person = model('Person', {
   unit: belongsTo(Unit).editable(),
 })
 
-const usual = ['list', 'count', 'create', 'update', 'delete'] as const
+const usual = ['list', 'aggregate', 'create', 'update', 'delete'] as const
 
 export const Api = api(
   'Organisation',

@@ -2,6 +2,7 @@ import { type Field, type Model, type Saved, useList } from '@ta-sdk/react'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { linkTo } from '../lib/address.ts'
 import { useCounts } from '../lib/counts.ts'
+import { useTold } from '../lib/problems.ts'
 import {
   afterMonday,
   dayOf,
@@ -20,7 +21,6 @@ import { capital, labelOf, manyOf, oneOf } from '../lib/words.ts'
 import { Button } from './button.tsx'
 import { Icon } from './icon.tsx'
 import type { ListPlace, ViewProps } from './list-screen.tsx'
-import { Refusal, TryAgain } from './refusal.tsx'
 import { toneOf } from './state.tsx'
 import './calendar.css'
 
@@ -48,6 +48,7 @@ function Month({ model, place, query, opened, onShown, field }: ViewProps & { fi
     orderBy: { [field.name]: 'asc' },
     limit: atOnce,
   })
+  useTold(problem)
   const records = items as ReadonlyArray<Saved> | undefined
   const body = useRef<HTMLDivElement>(null)
   const width = useWidth(body)
@@ -59,11 +60,6 @@ function Month({ model, place, query, opened, onShown, field }: ViewProps & { fi
   return (
     <div ref={body}>
       <MonthBar month={month} place={place} />
-      {problem && (
-        <Refusal problem={problem}>
-          <TryAgain />
-        </Refusal>
-      )}
       {!records && !problem && <p className="list-note list-loading">Loading</p>}
       {records?.length === 0 && <p className="list-note">No {many} in this month.</p>}
       {width >= leastForWeeks && <Weeks {...list} />}
@@ -104,9 +100,10 @@ function MonthBar({ month, place }: { month: string; place: ListPlace }) {
 
 /** A record without a date is on no day, so the calendar says how many there are. */
 function WithoutDate({ model, field, query }: Pick<ViewProps, 'model' | 'query'> & { field: Field }) {
-  const { counts } = useCounts(model, [{ ...query.filters, ...query.state, [field.name]: null }])
-  const count = counts?.[0] ?? 0
-  if (count === 0) return null
+  const { counts, problem } = useCounts(model, [{ ...query.filters, ...query.state, [field.name]: null }])
+  useTold(problem)
+  const count = counts?.[0]
+  if (!count) return null
   const have = count === 1 ? `${oneOf(model)} has` : `${manyOf(model)} have`
   return `${count.toLocaleString('en-US')} ${have} no date.`
 }

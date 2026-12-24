@@ -87,13 +87,13 @@ const Money = model('Money', {
   only: boolean.default(true).unique(), // so a second one is refused
 })
 
-const usual = ['list', 'count', 'create', 'update', 'delete'] as const
+const usual = ['list', 'aggregate', 'create', 'update', 'delete'] as const
 
 // The page can run these operations and nothing else. It draws itself from them too.
 export const Api = api(
   'Crm',
   [
-    expose(Deal, [...usual, 'aggregate', 'propose', 'win', 'lose']),
+    expose(Deal, [...usual, 'propose', 'win', 'lose']),
     expose(Company, usual),
     expose(Person, usual),
     expose(Task, [...usual, 'finish', 'reopen']),

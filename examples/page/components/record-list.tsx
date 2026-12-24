@@ -1,5 +1,6 @@
 import { type Field, type Model, type Saved, useList } from '@ta-sdk/react'
 import { useEffect, useRef } from 'react'
+import { useTold } from '../lib/problems.ts'
 import { useMedia, useWidth } from '../lib/width.ts'
 import { manyOf } from '../lib/words.ts'
 import { Button } from './button.tsx'
@@ -8,7 +9,6 @@ import type { ViewProps } from './list-screen.tsx'
 import { NoRecords } from './no-records.tsx'
 import { RecordCards } from './record-cards.tsx'
 import { RecordTable } from './record-table.tsx'
-import { Refusal, TryAgain } from './refusal.tsx'
 
 /** How much room a row needs, in pixels. With less, each record is a small card. */
 const leastForRows = 620
@@ -31,6 +31,7 @@ export function RecordList({ model, parts, place, opened, query, onShown }: View
     where: { ...filters, ...state },
     orderBy: { [sort.by]: sort.direction },
   })
+  useTold(problem)
   const records = items as ReadonlyArray<Saved> | undefined
   const body = useRef<HTMLDivElement>(null)
   const width = useWidth(body)
@@ -43,11 +44,6 @@ export function RecordList({ model, parts, place, opened, query, onShown }: View
   const list = { model, records: records ?? [], parts, place, opened }
   return (
     <div ref={body}>
-      {problem && (
-        <Refusal problem={problem}>
-          <TryAgain />
-        </Refusal>
-      )}
       {!records && !problem && <p className="list-note list-loading">Loading</p>}
       {records?.length === 0 && <NoRecords model={model} place={place} isNarrowed={isNarrowed} />}
       {width > 0 && list.records.length > 0 && (
