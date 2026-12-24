@@ -3,6 +3,7 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { SQLiteDialect } from 'drizzle-orm/sqlite-core/dialect'
 import * as Schema from 'effect/Schema'
 import { type AnyField, type Fields, isOrdered, type PublicRecord } from './fields.ts'
+import { sortKeys } from './page.ts'
 
 /** Tests beside plain equality. All that are given must hold. */
 type Tests<Value, Ordered> = {
@@ -148,24 +149,34 @@ export const prepareQuery = (
      */
     conditions: Schema.Array(pairs(conditions)),
     order: Schema.Array(Schema.Tuple([Schema.Literals(Object.keys(conditions)), direction])),
-    /** Every condition of every `where` must hold. Gives a text when there are too many. */
-    matching: (filters: ReadonlyArray<readonly [string, unknown]>) => {
+    /** The value of each field on its own, for a cursor. */
+    values: {
+      id,
+      revision: Schema.Int,
+      createdAt: Schema.Date,
+      updatedAt: Schema.Date,
+      ...Object.fromEntries(readable.map(([key, { type }]) => [key, type])),
+    } as Readonly<Record<string, Schema.Codec<any>>>,
+    /**
+     * Every condition of every `where` must hold. Gives a text when there are
+     * too many. `sortedBy` counts the fields a later page must compare as well,
+     * so a query that has a first page has all of them.
+     */
+    matching: (filters: ReadonlyArray<readonly [string, unknown]>, sortedBy = 0) => {
       const given = filters.flatMap(([key, value]) => matches(key, value))
       const all = given.filter((part) => part !== undefined)
       if (all.length > maxConditions) {
         return `This filter has ${all.length} conditions, more than the ${maxConditions} allowed.`
       }
-      const values = all.reduce((total, part) => total + valuesIn(part), 0)
+      const values = all.reduce((total, part) => total + valuesIn(part), 2 * sortedBy)
       if (values > maxValues) {
-        return `This filter holds ${values} values, more than the ${maxValues} allowed.`
+        const sorting = sortedBy === 0 ? '' : ' Each field that sorts pages counts as two.'
+        return `This filter holds ${values} values, more than the ${maxValues} allowed.${sorting}`
       }
       return and(...all)
     },
     /** Records that are equal so far come oldest first. */
-    sorting: (orders: ReadonlyArray<readonly [string, 'asc' | 'desc']>) => [
-      ...orders.map(([key, way]) => (way === 'asc' ? asc(table[key]) : desc(table[key]))),
-      asc(table['createdAt']),
-      asc(table['id']),
-    ],
+    sorting: (orders: ReadonlyArray<readonly [string, 'asc' | 'desc']>) =>
+      sortKeys(orders).map(([key, way]) => (way === 'asc' ? asc(table[key]) : desc(table[key]))),
   }
 }

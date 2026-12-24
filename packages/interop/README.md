@@ -103,7 +103,9 @@ grant to archive, so that call is refused:
   an `orderBy`, with the same conditions as in code. All four need the grant to list,
   and their tools are named `ListContact`, `FirstContact`, `CountContact` and
   `ExistsContact`.
-- **Replies.** Public fields only. `list` gives `{ records }`, `count` gives
+- **Replies.** Public fields only. `list` gives a page,
+  `{ items, hasMore, nextCursor }`, of 50 records, or up to 250 with `limit`. For the next
+  page the agent repeats the call with `nextCursor` as `after`. `count` gives
   `{ count }`, `exists` gives `{ exists }`, and `delete` gives
   `{ deleted }` with the id.
 - **Refusals.** A refused call has `isError`, a `code`, a `message`, often what to
@@ -133,4 +135,4 @@ a model.
 ## Not built yet
 
 HTTP, where each request brings its own headers. An app CLI. MCP resources and
-prompts. Pages for `list`, which returns at most 1000 records.
+prompts.

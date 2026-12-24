@@ -2,11 +2,11 @@ import type { ExposedOperation } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
-import { maxList } from './definition.ts'
 import { isMoment, isNumeric } from './fields.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, jsonForm } from './inspect.ts'
 import { type AnyModel, type Operations, runAction } from './model.ts'
+import { CursorRequest, defaultPage } from './page.ts'
 
 /** The operations of one model that can be exposed: the built-in ones and its actions. */
 export type OperationName<M> =
@@ -148,6 +148,10 @@ export const expose = <const M extends AnyModel>(
     ...filtered,
     schema: Schema.Struct({ ...filtered.schema.fields, orderBy: Schema.optionalKey(orderBy) }),
   }
+  const paged = {
+    ...sorted,
+    schema: Schema.Struct({ ...sorted.schema.fields, ...CursorRequest.fields }),
+  }
   const matching =
     'Every condition in `where` must hold, and without it all match. ' +
     '`null` means empty, and `min` and `max` include both ends.'
@@ -188,10 +192,11 @@ export const expose = <const M extends AnyModel>(
     list: {
       kind: 'read',
       description:
-        `Lists the ${name} records you may see that match, at most ${maxList}. ${matching} ${sorting} ` +
-        `Returns them as \`records\`, each with ${record}.`,
-      ...sorted,
-      run: (input, sent) => Effect.map(chosen(input, sent).list(), (records) => ({ records })),
+        `Lists the ${name} records you may see that match, ${defaultPage} at a time unless you give a \`limit\`. ` +
+        `${matching} ${sorting} Returns them as \`items\`, each with ${record}. When \`hasMore\` is true, ` +
+        'call again with the same `where` and `orderBy`, and `nextCursor` as `after`.',
+      ...paged,
+      run: ({ where, orderBy, ...page }, sent) => chosen({ where }, sent).paginate(page),
     },
     first: {
       kind: 'read',
