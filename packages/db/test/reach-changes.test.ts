@@ -1,7 +1,7 @@
 import { publicError } from '@ta-sdk/core'
-import { Database, type Id, inspect } from '@ta-sdk/db'
+import { Database, expose, type Id, inspect } from '@ta-sdk/db'
 import { D1 } from '@ta-sdk/db/d1'
-import { describe, expect, it } from '@effect/vitest'
+import { describe, expect, expectTypeOf, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import {
@@ -383,8 +383,13 @@ it('says in `inspect` how a change is refused in a branch', () => {
   for (const operation of Object.values(inspect(Unit).operations)) {
     expect(operation.failures.filter(({ code }) => code === 'AccessDenied')).toHaveLength(1)
   }
-  const again = inspect(Project).operations['create']!.failures.find(({ code }) => code === 'NotFound')
-  expect(again?.onlyIf).toBe('a repeat finds a record you no longer see')
+  // Only a command sent again gives this, and no app can do that yet.
+  for (const code of ['NotFound', 'ProjectExists']) expect(codes(Project, 'create')).not.toContain(code)
+  expect(codes(Project, 'update')).toContain('NotFound')
+  expectTypeOf<Effect.Error<ReturnType<typeof Project.create>>['_tag']>().toEqualTypeOf<
+    'AccessDenied' | 'InvalidInput' | 'NotUnique' | 'MissingReference'
+  >()
+  expect(expose(Project, ['create'])[0]!.failures.map(({ code }) => code)).not.toContain('NotFound')
   expect(String(inspect(Unit))).toContain('It cannot move or delete its own branch, only what is below.')
   expect(String(inspect(Project))).not.toContain('its own branch')
 })

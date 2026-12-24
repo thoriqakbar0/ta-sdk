@@ -349,7 +349,7 @@ export const define = (
   const Create = command(`Create${name}`, {
     input: { id: Schema.String, fields: input },
     events: [Created],
-    // Only a command sent again meets a record, which its caller may no longer see.
+    // `NotFound` is for a command sent again whose record its caller no longer sees. No app can send one again yet.
     rejects: [Exists, NotFound, ...refusals((key) => isEditable(key) || (defaults[key] ?? null) !== null, followsBranches)],
     reply: record.fields,
   })
@@ -856,9 +856,11 @@ export const define = (
     deleted: deleted && { operation: deleted.tag, query: deleted.query, aggregates: deleted.aggregates },
     /** What the database side of each operation can fail with, by grant. The reads of many records add to it. */
     rejects: new Map<string, ReadonlyArray<Domain.Rejection.Any>>([
-      ...commands.map(
-        ({ tag, rejects }) => [tag, rejects.filter((error) => error !== Exists && error !== AccessDenied)] as const,
-      ),
+      ...commands.map(({ tag, rejects }) => {
+        // `AccessDenied` is said of every operation, and no app can cause the others on a create.
+        const unsaid = tag === Create.tag ? [AccessDenied, Exists, NotFound] : [AccessDenied]
+        return [tag, rejects.filter((error) => !unsaid.includes(error as never))] as const
+      }),
       [`Find${name}`, findRejects],
       [live.tag, listRejects],
       ...(deleted ? [[deleted.tag, listRejects] as const] : []),

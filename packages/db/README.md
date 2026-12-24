@@ -409,8 +409,6 @@ of the units Berlin itself and all below it. For them nothing else exists:
   one to a hidden record. Handing a project to another branch takes a role with that operation in both.
 - **Something still points here.** A delete for good fails with `StillReferenced`, and `by` names only models with a record
   this person sees. When only others point here, `by` is empty and the message says "Something you may not see still points here".
-- **`create` lists `NotFound`** for one case: the same command is sent again after its record left the caller's branch or was deleted for good. No
-  call here sends a command again yet, so you never meet it.
 - **Several branches** add up, and a record in two of them counts once. Each operation works only in the branches that
   grant all it needs, so a right to delete in London is none in Berlin. And `within` on `unitId` finds only projects of branches with both `ListProject` and `ListUnit`.
 - **`with` checks each model on its own**, and `within` needs its grants together. Take `ListProject` for the whole workspace

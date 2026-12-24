@@ -311,23 +311,17 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
     }
   }
 
-  const create = operation(`Create${name}`, {
-    onRecord: false,
-    input: inputs(editable, ({ settings }) => !settings.optional && settings.default === undefined),
-    changes: { fromInput },
-  })
-  const onlyWhenRepeated = (failure: InspectedFailure): InspectedFailure =>
-    failure.code === 'NotFound'
-      ? { ...failure, onlyIf: 'a repeat finds a record you no longer see' }
-      : failure
-
   const inspection: Inspection = {
     model: name,
     recoverable,
     ...(access ? { within: access.link.slice(0, -2) } : {}),
     fields: mapFields(fields, inspectField),
     operations: {
-      create: { ...create, failures: create.failures.map(onlyWhenRepeated) },
+      create: operation(`Create${name}`, {
+        onRecord: false,
+        input: inputs(editable, ({ settings }) => !settings.optional && settings.default === undefined),
+        changes: { fromInput },
+      }),
       update: operation(`Update${name}`, {
         onRecord: true,
         input: inputs(editable, () => false),

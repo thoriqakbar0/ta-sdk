@@ -3189,7 +3189,7 @@ record the caller sees.
 
 **Repeated commands.** A stored receipt is answered only to a caller who still reaches the record, and everybody else gets `NotFound`, also
 from another workspace. Once a record is gone for good nothing tells its branch, so a role in one branch
-then hears only that a removal was done. No app can send a command ID yet.
+then hears only that a removal was done. No app can send a command ID yet, so a create does not list this `NotFound`.
 
 **Not built.** Unique values in each branch, and giving such a role with `@ta-sdk/auth`. Following the
 tree through another record, such as a comment through its project, is not planned: the comment needs its own link.

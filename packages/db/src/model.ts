@@ -247,15 +247,12 @@ interface ModelMembers<Name extends string, F extends Fields, A, R extends boole
     : [KeptField<F>] extends [never]
       ? Definition
       : Mistake<`${KeptField<F> & string} is unique with includeDeleted, which needs .recoverable()`>
-  /**
-   * Creates a record in the caller's scope. Needs the grant `Create<Model>`. `NotFound` is only for
-   * a command sent again when its caller no longer sees the record it made.
-   */
+  /** Creates a record in the caller's scope. Needs the grant `Create<Model>`. */
   readonly create: (
     input: CreateInput<F>,
   ) => Effect.Effect<
     ModelRecord<Name, F, A, OwnOf<R>>,
-    AccessDenied | InvalidInput | NotFound | NotUnique | MissingReference,
+    AccessDenied | InvalidInput | NotUnique | MissingReference,
     Operations
   >
   /**
