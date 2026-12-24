@@ -31,8 +31,11 @@ const run = async (operation, input) => {
     })
     reply = await response.json()
   } catch {
-    const message = 'The app did not answer.'
-    throw new Refusal({ message, next: 'Check that it is still running, then try again.' }, operation)
+    const next =
+      operation === 'ListDeal'
+        ? 'Check that it is still running, then try again.'
+        : 'It may have gone through. Reload the page before you try again.'
+    throw new Refusal({ message: 'The app did not answer.', next }, operation)
   }
   if (response.ok) return reply
   throw new Refusal(reply, `${operation} answered ${response.status} ${reply.code ?? ''}`.trim())
@@ -70,14 +73,27 @@ const makeButton = (label, onClick) => {
   return button
 }
 
-/** Keeps a button from sending twice. It stays focusable, so the keyboard keeps its place. */
-const whileBusy = async (button, work) => {
-  if (button.ariaDisabled === 'true') return
-  button.ariaDisabled = 'true'
+let lastWork = Promise.resolve()
+let waiting = 0
+
+/**
+ * Runs one piece of work at a time, in the order asked, so a late reply never
+ * meets a page that has moved on. The person cannot change meanwhile. A button
+ * cannot ask twice, but it stays focusable, so the keyboard keeps its place.
+ */
+const inTurn = async (button, work) => {
+  if (button?.ariaDisabled === 'true') return
+  if (button) button.ariaDisabled = 'true'
+  waiting += 1
+  byId('people').disabled = true
+  const done = lastWork.then(work)
+  lastWork = done.catch(() => {})
   try {
-    await work()
+    await done
   } finally {
-    button.ariaDisabled = 'false'
+    waiting -= 1
+    byId('people').disabled = waiting > 0
+    if (button) button.ariaDisabled = 'false'
   }
 }
 
@@ -89,7 +105,7 @@ const drawDeal = (deal, largest) => {
   row.querySelector('.money').textContent = dollars.format(deal.amount)
   row.querySelector('.bar').style.setProperty('--share', largest ? deal.amount / largest : 0)
   if (deal.stage === 'open') {
-    const button = makeButton('Win', () => whileBusy(button, () => win(deal, row)))
+    const button = makeButton('Win', () => inTurn(button, () => win(deal)))
     button.setAttribute('aria-label', `Win ${deal.title}`)
     row.querySelector('.end').append(button)
   }
@@ -123,52 +139,50 @@ const drawDeals = () => {
   byId('win-twice').hidden = won.length === 0
 }
 
-let latestLoad = 0
-
-/** Reads the list again. A slower, older answer never replaces a newer one. */
+/** Reads the list again. */
 const load = async () => {
-  const thisLoad = ++latestLoad
   const area = byId('deals')
   area.ariaBusy = 'true'
   try {
-    const found = await readDeals()
-    if (thisLoad !== latestLoad) return
-    deals = found
+    deals = await readDeals()
     drawDeals()
   } catch (refusal) {
-    if (thisLoad !== latestLoad) return
     byId('summary').textContent = 'Deals'
-    showRefusal(area, refusal, makeButton('Try again', load))
+    const retry = makeButton('Try again', () => inTurn(retry, load))
+    showRefusal(area, refusal, retry)
   } finally {
-    if (thisLoad === latestLoad) area.ariaBusy = 'false'
+    area.ariaBusy = 'false'
   }
 }
 
-/** Shows a deal as the app returned it, and moves the keyboard and screen reader to it. */
-const settle = (deal, news, focusRow) => {
-  deals = [...deals.filter(({ id }) => id !== deal.id), deal].sort((a, b) => b.amount - a.amount)
-  drawDeals()
+const rowOf = ({ id }) => document.querySelector(`[data-id="${id}"]`)
+
+/** Says what happened, then shows the deals as the app has them now. */
+const settle = async (deal, news) => {
   byId('news').textContent = news
-  const row = document.querySelector(`[data-id="${deal.id}"]`)
-  row.classList.add('changed')
-  if (focusRow) row.focus({ preventScroll: true })
+  await load()
+  rowOf(deal)?.classList.add('changed')
 }
 
-const win = async (deal, row) => {
+const win = async (deal) => {
   try {
     // The revision says which version this page saw. The app refuses if the deal changed since.
     const won = await run('WinDeal', { id: deal.id, revision: deal.revision })
-    settle(won, `Won: ${won.title}`, true)
+    await settle(won, `Won: ${won.title}`)
+    rowOf(won)?.focus({ preventScroll: true })
   } catch (refusal) {
-    const place = row.querySelector('.answer')
+    // The list may have been read again since the click, so the row is found now.
+    const place = rowOf(deal).querySelector('.answer')
     if (refusal.code !== 'Conflict') return showRefusal(place, refusal)
     // The app's own advice is for code that calls it. Here a button does the same.
     refusal.message = 'This deal changed since you loaded it.'
     refusal.next = 'Nothing was overwritten. See what changed before you decide.'
-    const reload = makeButton('Load the latest deals', async () => {
-      await load()
-      byId('summary').focus()
-    })
+    const reload = makeButton('Load the latest deals', () =>
+      inTurn(reload, async () => {
+        await load()
+        byId('summary').focus()
+      }),
+    )
     showRefusal(place, refusal, reload)
   }
 }
@@ -187,7 +201,7 @@ const markFields = (detail) => {
 
 form.addEventListener('submit', (event) => {
   event.preventDefault()
-  whileBusy(form.querySelector('button'), async () => {
+  inTurn(form.querySelector('button'), async () => {
     const title = form.elements.title.value.trim()
     const amount = form.elements.amount.value.replaceAll(/[\s,$]/g, '')
     try {
@@ -199,7 +213,7 @@ form.addEventListener('submit', (event) => {
       form.reset()
       markFields('')
       formAnswer.replaceChildren()
-      settle(deal, `Added: ${deal.title}`, false)
+      await settle(deal, `Added: ${deal.title}`)
       form.elements.title.focus()
     } catch (refusal) {
       if (refusal.code === 'InvalidInput') {
@@ -213,7 +227,7 @@ form.addEventListener('submit', (event) => {
 })
 
 byId('win-twice').addEventListener('click', ({ currentTarget: button }) =>
-  whileBusy(button, async () => {
+  inTurn(button, async () => {
     const { id, revision } = deals.find(({ stage }) => stage === 'won')
     try {
       await run('WinDeal', { id, revision })
@@ -248,4 +262,4 @@ const showPeople = async () => {
   showGrants()
 }
 
-await Promise.all([showPeople(), load()])
+await Promise.all([showPeople(), inTurn(undefined, load)])
