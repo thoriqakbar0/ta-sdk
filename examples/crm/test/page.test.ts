@@ -6,8 +6,10 @@ import { linkTo, readAddress } from '../page/lib/address.ts'
 import { matching, pagesAndActions } from '../page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
 import { readQuery, withSort, withValue } from '../page/lib/list-query.ts'
+import { movesFor, movesOf } from '../page/lib/moves.ts'
 import { pageName, pageOf } from '../page/lib/pages.ts'
 import { nameOf, sayAgo, textOf } from '../page/lib/values.ts'
+import { readView, viewsOf, withView } from '../page/lib/views.ts'
 import { labelOf, manyOf, verbOf } from '../page/lib/words.ts'
 
 const models = readModels(Api.outline, client('http://crm.example'))
@@ -252,5 +254,37 @@ describe('find', () => {
     const all = pagesAndActions([], [{ ...deal, create: undefined }])
     const [reader] = all.filter(({ kind }) => kind === 'action')
     expect(reader).toBeUndefined()
+  })
+})
+
+describe('views', () => {
+  const company = models.find(({ name }) => name === 'Company')!
+
+  it('are those the model has a state for, without the ones the app left out', () => {
+    expect(viewsOf(deal, {})).toEqual(['list', 'board'])
+    expect(viewsOf(company, {})).toEqual(['list'])
+    expect(viewsOf(deal, { list: false })).toEqual(['board'])
+  })
+
+  it('stand in the address, and the first one needs no word there', () => {
+    const all = viewsOf(deal, {})
+    expect(withView({ stage: 'won' }, 'board', all)).toEqual({ stage: 'won', view: 'board' })
+    expect(withView({ stage: 'won', view: 'board' }, 'list', all)).toEqual({ stage: 'won' })
+    expect(readView(all, {})).toBe('list')
+    expect(readView(all, { view: 'board' })).toBe('board')
+    expect(readView(all, { view: 'map' })).toBe('list')
+  })
+})
+
+describe('moves on the board', () => {
+  it('come from the model, or from the app where the code of an action decides', () => {
+    const task = models.find(({ name }) => name === 'Task')!
+    const named = (moves: ReturnType<typeof movesOf>) => moves.map(({ action, to }) => [action.key, to])
+    expect(named(movesOf(task, {}))).toEqual([['finish', 'done'], ['reopen', 'to do']])
+    expect(movesOf(deal, {})).toEqual([])
+    const moves = movesOf(deal, { propose: 'proposal', win: 'won' })
+    expect(named(moves)).toEqual([['propose', 'proposal'], ['win', 'won']])
+    expect(named(movesFor(moves, booking, 'stage'))).toEqual([['win', 'won']])
+    expect(movesFor(moves, booking, 'stage', () => false)).toEqual([])
   })
 })

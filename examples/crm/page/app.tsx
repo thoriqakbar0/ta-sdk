@@ -18,6 +18,8 @@ const pages = {
       applies={(action, deal) =>
         deal.stage === 'lead' || (deal.stage === 'proposal' && action !== 'propose')
       }
+      // These are decided in the code of each action, so only the app can say where they lead.
+      leadsTo={{ propose: 'proposal', win: 'won', lose: 'lost' }}
     />
   ),
 }

@@ -26,6 +26,8 @@ const askedValue = ({ type, choices = [] }: Field, text: string | undefined) => 
   return text
 }
 
+export type ListQuery = ReturnType<typeof readQuery>
+
 /** Somebody may have typed the address, so whatever does not fit the model is left out. */
 export const readQuery = (model: Model, query: Query) => {
   const chosen = (fields: ReadonlyArray<Field>) =>

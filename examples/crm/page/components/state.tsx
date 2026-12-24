@@ -15,10 +15,12 @@ const tones: Readonly<Record<string, 'good' | 'bad' | 'now'>> = {
   'in progress': 'now',
 }
 
+export const toneOf = (value: unknown) => tones[String(value)]
+
 /** Where a record stands, such as won. */
 export function State({ value }: { value: string }) {
   return (
-    <span className="state" data-tone={tones[value]}>
+    <span className="state" data-tone={toneOf(value)}>
       {capital(value)}
     </span>
   )
