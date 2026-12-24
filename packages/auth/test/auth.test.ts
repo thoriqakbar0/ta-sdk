@@ -1,49 +1,11 @@
 import { DatabaseSync } from 'node:sqlite'
-import { AccessEvidence } from '@ta-sdk/core'
-import { auth, type AuthOptions } from '@ta-sdk/auth'
-import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ana, login, start as startOn } from './start.ts'
 
-const ana = { name: 'Ana', email: 'ana@example.com', password: 'correct horse' }
-const login = { email: ana.email, password: ana.password }
-const start = async (options: Partial<Pick<AuthOptions, 'address' | 'path'>> = {}) => {
+/** The app on a new database of its own. */
+const start = async (options: Parameters<typeof startOn>[1] = {}) => {
   const database = new DatabaseSync(':memory:')
-  const Auth = auth({
-    database,
-    secret: 'a-secret-only-for-tests-0123456789-abcdef',
-    address: 'https://crm.example',
-    roles: { owner: ['ListDeal', 'WinDeal'], member: ['ListDeal'] },
-    ...options,
-  })
-  await Auth.createTables()
-  /** One browser: it keeps the cookies it is given. */
-  const browser = () => {
-    let jar = new Map<string, string>()
-    const cookie = () => [...jar].map(([name, value]) => `${name}=${value}`).join('; ')
-    const call = async (operation: string, input: unknown = {}, headers: Record<string, string> = {}) => {
-      const response = await Auth.fetch(
-        new Request(`https://crm.example/api/auth/${operation}`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', origin: 'https://crm.example', cookie: cookie(), ...headers },
-          body: JSON.stringify(input),
-        }),
-      )
-      for (const set of response.headers.getSetCookie()) {
-        const [, name = '', value = ''] = /^([^=]+)=([^;]*)/.exec(set) ?? []
-        if (/max-age=0/i.test(set)) jar.delete(name)
-        else jar.set(name, value)
-      }
-      return { status: response.status, body: (await response.json()) as any, set: response.headers.getSetCookie() }
-    }
-    return { call, cookie, use: (cookies: string) => (jar = new Map(cookies.split('; ').map((one) => one.split(/=(.*)/s) as [string, string]))) }
-  }
-  const evidence = (cookie: string) =>
-    Effect.runPromise(
-      Effect.flatMap(AccessEvidence, ({ resolve }) => resolve({ cookie })).pipe(
-        Effect.provide(Auth.evidence),
-      ),
-    )
-  return { Auth, database, browser, evidence }
+  return { ...(await startOn(database, options)), database }
 }
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T09:00:00Z') }))
@@ -74,6 +36,7 @@ describe('sign-up and log in', () => {
     expect(await evidence(two.cookie())).toEqual({
       actor: { id: ben.body.person.id, scope: ben.body.workspace.id },
       grants: new Set(['ListDeal', 'WinDeal']),
+      branches: [],
     })
     // The same workspace again, from another browser.
     expect((await browser().call('LogIn', login)).body).toEqual(signed.body)

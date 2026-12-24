@@ -1,5 +1,5 @@
 import { AccessEvidence, type CallTypes, type PublicError } from '@ta-sdk/core'
-import { type BetterAuthOptions, betterAuth } from 'better-auth'
+import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from 'better-auth'
 import { getMigrations } from 'better-auth/db/migration'
 import { organization } from 'better-auth/plugins'
 import * as Effect from 'effect/Effect'
@@ -13,9 +13,16 @@ const maxBodyBytes = 16 * 1024
 export interface Me {
   readonly person: { readonly id: string; readonly name: string; readonly email: string }
   readonly workspace: { readonly id: string; readonly name: string }
-  readonly role: string
-  /** The operations this person may run, such as `WinDeal`. */
+  /** Their role in the whole workspace. Missing for somebody who has only roles in a branch, or none. */
+  readonly role?: string
+  /** The operations this person may run in the whole workspace, such as `WinDeal`. */
   readonly grants: ReadonlyArray<string>
+  /** Their roles in one branch, each only at the record `within` names and below it. */
+  readonly branches: ReadonlyArray<{
+    readonly role: string
+    readonly within: string
+    readonly grants: ReadonlyArray<string>
+  }>
 }
 
 type Credentials = { readonly email: string; readonly password: string }
@@ -44,10 +51,50 @@ export interface AuthOptions<R extends Roles = Roles> {
   readonly path?: string
 }
 
-interface Membership<R> {
+interface Place {
   readonly personId: string
   readonly workspaceId: string
+  /** The ID of the record at the top of one branch, such as `berlin.id`. The whole workspace when left out. */
+  readonly within?: string
+}
+
+interface Membership<R> extends Place {
   readonly role: keyof R & string
+}
+
+interface Member {
+  readonly id: string
+  readonly role: string
+}
+
+/** Adds the table for roles in one branch. Better Auth's own `member` holds the role for the whole workspace. */
+const branchRoles = {
+  id: 'ta-branch-roles',
+  schema: {
+    branchRole: {
+      fields: {
+        memberId: {
+          type: 'string',
+          required: true,
+          index: true,
+          references: { model: 'member', field: 'id', onDelete: 'cascade' },
+        },
+        within: { type: 'string', required: true },
+        role: { type: 'string', required: true },
+        createdAt: { type: 'date', required: true },
+      },
+    },
+  },
+} satisfies BetterAuthPlugin
+
+/** Better Auth reads 100 rows unless told otherwise, and says nothing about the rest. */
+const everyBranch = 1_000_000
+
+/** `within: berlin?.id` must not reach the whole workspace when there is no Berlin. */
+const checkWithin = (place: Place) => {
+  if ('within' in place && (typeof place.within !== 'string' || place.within === '')) {
+    throw new TypeError('`within` is empty. Give the ID of a record, or leave `within` out for the whole workspace.')
+  }
 }
 
 const refusals = {
@@ -175,25 +222,82 @@ export const auth = <const R extends Roles>({
     advanced: { disableOriginCheck: false, useSecureCookies: isSecure },
     // The deadline is fixed at log in. `current` below ends an idle session sooner.
     session: { expiresIn: 24 * hour, disableSessionRefresh: true, cookieCache: { enabled: false } },
-    plugins: [organization()],
+    plugins: [organization(), branchRoles],
   } satisfies BetterAuthOptions
   const native = betterAuth(options)
 
-  /** Sets the role a person has in a workspace, and adds them when they are new there. */
-  const join = async ({ personId, workspaceId, role }: Membership<R>) => {
+  // The ID of a row is made of what it is about, so the database refuses a second row when two calls race.
+  const memberIdOf = ({ personId, workspaceId }: Place) => `${workspaceId}:${personId}`
+
+  const memberAt = async ({ personId, workspaceId }: Place) => {
     const { adapter } = await native.$context
-    const where = [
-      { field: 'userId', value: personId },
-      { field: 'organizationId', value: workspaceId },
-    ]
-    const change = () => adapter.update({ model: 'member', where, update: { role } })
+    return adapter.findOne<Member>({
+      model: 'member',
+      where: [
+        { field: 'userId', value: personId },
+        { field: 'organizationId', value: workspaceId },
+      ],
+    })
+  }
+
+  /** The member row of this person. Somebody new gets one, with this role. */
+  const memberWith = async (place: Place, role: string): Promise<Member> => {
+    const { adapter } = await native.$context
+    const { personId, workspaceId } = place
+    const data = {
+      id: memberIdOf(place),
+      userId: personId,
+      organizationId: workspaceId,
+      role,
+      createdAt: new Date(),
+    }
+    const add = () => adapter.create<typeof data, Member>({ model: 'member', data, forceAllowId: true })
+    const known = await memberAt(place)
+    if (known) return known
+    return add().catch(async (cause: unknown) => {
+      const added = await memberAt(place)
+      if (!added) throw cause
+      return added
+    })
+  }
+
+  const addMember = async (membership: Membership<R>) => {
+    checkWithin(membership)
+    const { within, role } = membership
+    const { adapter } = await native.$context
+    if (within === undefined) {
+      const { id, role: before } = await memberWith(membership, role)
+      if (before === role) return
+      await adapter.update({ model: 'member', where: [{ field: 'id', value: id }], update: { role } })
+      return
+    }
+    // Better Auth wants a role in every member row. An empty one grants nothing.
+    const { id: memberId } = await memberWith(membership, '')
+    const id = `${memberId}:${within}`
+    const where = [{ field: 'id', value: id }]
+    const change = () => adapter.update({ model: 'branchRole', where, update: { role } })
     if (await change()) return
-    // The id is made of both, so the database refuses a second row when two calls race.
-    const id = `${workspaceId}:${personId}`
-    const data = { id, userId: personId, organizationId: workspaceId, role, createdAt: new Date() }
-    await adapter.create({ model: 'member', data, forceAllowId: true }).catch(async (cause: unknown) => {
+    const data = { id, memberId, within, role, createdAt: new Date() }
+    await adapter.create({ model: 'branchRole', data, forceAllowId: true }).catch(async (cause: unknown) => {
       if (!(await change())) throw cause
     })
+  }
+
+  const removeMember = async (place: Place) => {
+    checkWithin(place)
+    const member = await memberAt(place)
+    if (!member) return
+    const { adapter } = await native.$context
+    const { within } = place
+    const ofMember = { field: 'memberId', value: member.id }
+    if (within !== undefined) {
+      await adapter.deleteMany({ model: 'branchRole', where: [ofMember, { field: 'within', value: within }] })
+      return
+    }
+    await adapter.delete({ model: 'member', where: [{ field: 'id', value: member.id }] })
+    // The database does this too, unless it was opened without foreign keys. A role left here would come back with
+    // the next membership, because that gets the same ID.
+    await adapter.deleteMany({ model: 'branchRole', where: [ofMember] })
   }
 
   /** Opens the workspace this person joined last, and makes one for a person who has none. */
@@ -210,11 +314,25 @@ export const auth = <const R extends Roles>({
         model: 'organization',
         data: { name: `${user.name}'s workspace`, slug: crypto.randomUUID(), createdAt: new Date() },
       })
-      await join({ personId: user.id, workspaceId: id, role: 'owner' })
+      await addMember({ personId: user.id, workspaceId: id, role: 'owner' })
       return id
     }
     const activeOrganizationId = joined?.organizationId ?? (await make())
     await internalAdapter.updateSession(token, { activeOrganizationId })
+  }
+
+  const grantsOf = (role: string) => (Object.hasOwn(roles, role) ? roles[role as keyof R]! : [])
+
+  const branchesOf = async (memberId: string): Promise<Me['branches']> => {
+    const { adapter } = await native.$context
+    const found = await adapter.findMany<{ role: string; within: string }>({
+      model: 'branchRole',
+      where: [{ field: 'memberId', value: memberId }],
+      // Always the same order, because a cursor holds the branches it was made for.
+      sortBy: { field: 'within', direction: 'asc' },
+      limit: everyBranch,
+    })
+    return found.map(({ role, within }) => ({ role, within, grants: grantsOf(role) }))
   }
 
   /** The person whose session this cookie carries, as the database has it now. */
@@ -232,22 +350,20 @@ export const auth = <const R extends Roles>({
 
     const id = session.activeOrganizationId
     if (!id) return undefined
-    const [member, workspace] = await Promise.all([
-      adapter.findOne<{ role: string }>({
-        model: 'member',
-        where: [
-          { field: 'userId', value: user.id },
-          { field: 'organizationId', value: id },
-        ],
-      }),
+    const place = { personId: user.id, workspaceId: id }
+    const usualId = memberIdOf(place)
+    const [member, branches, workspace] = await Promise.all([
+      memberAt(place),
+      branchesOf(usualId),
       adapter.findOne<{ name: string }>({ model: 'organization', where: [{ field: 'id', value: id }] }),
     ])
     if (!member || !workspace) return undefined
     return {
       person: { id: user.id, name: user.name, email: user.email },
       workspace: { id, name: workspace.name },
-      role: member.role,
-      grants: Object.hasOwn(roles, member.role) ? roles[member.role as keyof R]! : [],
+      ...(member.role === '' ? { grants: [] } : { role: member.role, grants: grantsOf(member.role) }),
+      // Better Auth gives another ID to a member it adds itself, so theirs take one more read.
+      branches: member.id === usualId ? branches : await branchesOf(member.id),
     }
   }
 
@@ -340,14 +456,26 @@ export const auth = <const R extends Roles>({
       resolve: (headers) =>
         Effect.promise(async () => {
           const me = await current(headers['cookie'] ?? '')
-          return me && { actor: { id: me.person.id, scope: me.workspace.id }, grants: new Set(me.grants) }
+          return (
+            me && {
+              actor: { id: me.person.id, scope: me.workspace.id },
+              grants: new Set(me.grants),
+              branches: me.branches.map(({ within, grants }) => ({ within, grants: new Set(grants) })),
+            }
+          )
         }),
     }),
     /**
-     * Adds a person to a workspace, or changes the role they have there. It checks no
-     * grant, so call it only from code you trust. They enter it at their next log in.
+     * Gives a person a role in a workspace, or changes the one they have there. With `within`,
+     * the role holds only at that record and below it, beside their other roles. It checks no
+     * grant, so call it only from code you trust. Somebody new enters at their next log in.
      */
-    addMember: join,
+    addMember,
+    /**
+     * With `within`, takes back the role in that branch, and the person stays a member. Without
+     * it, they leave the workspace and lose every branch. Both count from the next call on.
+     */
+    removeMember,
     /** Creates the tables that are missing. For local use until migrations exist. */
     createTables: async () => (await getMigrations(options)).runMigrations(),
     /** Better Auth itself, for what is not offered here. */
@@ -357,6 +485,7 @@ export const auth = <const R extends Roles>({
     readonly fetch: (request: Request) => Promise<Response>
     readonly evidence: Layer.Layer<AccessEvidence>
     readonly addMember: (membership: Membership<R>) => Promise<void>
+    readonly removeMember: (place: Place) => Promise<void>
     readonly createTables: () => Promise<void>
     readonly native: typeof native
   }
