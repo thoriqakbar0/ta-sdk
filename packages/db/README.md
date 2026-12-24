@@ -67,7 +67,8 @@ See [@ta-sdk/interop](../interop/README.md).
 For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 - **Access.** Each call needs a grant: `CreateContact`, `UpdateContact`,
-  `DeleteContact`, `FindContact` or `ListContact`, which covers every other read of many records too. Pass the request's headers with `RequestHeaders`
+  `DeleteContact`, `FindContact` or `ListContact`, which covers every other read of many records too.
+  A [recoverable](#delete-and-bring-back) model adds `RestoreContact` and `ForceDeleteContact`. Pass the request's headers with `RequestHeaders`
   from `@ta-sdk/core`.
 - **Scope.** Records belong to the caller's workspace, or to the caller when
   there is none. Unique values are unique within that scope.
@@ -127,7 +128,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   ```
 
   A name that is a link of the model, such as `company`, loads the one record it points
-  to, or `null` when the link is empty. Any other name loads a page of the records that
+  to, or `null` when the link is empty or the record is [deleted](#delete-and-bring-back). Any other name loads a page of the records that
   link to this one: 5 for each, or up to 50 with `limit`. If a model links here twice,
   say which link: `Person.with({ sales: Deal.by('seller') })`. A wrong name or a private
   link is a type error, and throws.
@@ -139,7 +140,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   per record. For the next page of a company's deals, use
   `top.where({ companyId: company.id })` with its `nextCursor`. A read that could give
   more than 40,000 records in all fails with `InvalidInput` before it starts.
-  On D1, a model with 95 fields, the most it can hold, can be listed but not loaded.
+  On D1, a model with 95 fields, the most it can hold, can be listed but not loaded. On a
+  recoverable model the most is 94.
 - **Streams.** `open.stream()` is an Effect `Stream` of every match, however many.
   It reads 250 at a time as you take them, and checks access each time, so a revoked
   grant ends it with `AccessDenied`. It is not a snapshot: it reads on from its place,
@@ -181,7 +183,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 - **Relationships.** `company: belongsTo(Company)` stores and reads a
   `companyId`, which callers pass as `{ companyId: company.id }`. It has the same
   modifiers as other fields. An ID that is not in the caller's scope fails with
-  `MissingReference`. Deleting a record that others point to fails with
+  `MissingReference`. Deleting a record for good while others point to it fails with
   `StillReferenced`. The database enforces both. An action's own `input` keeps the
   names you give it, so `input: { company: belongsTo(Company) }` takes `company`.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
@@ -210,16 +212,72 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   not allow. Its `issue` names every wrong field and the rule it broke. `InvalidChange` means an action's function
   gave such a value. It names the action, not the value, which may be private.
 - **Deletion.** `delete` removes the record for good and frees its unique
-  values. Its past values stay in the event log and in stored receipts, so this
-  is not erasure of personal data.
+  values, unless the model is [recoverable](#delete-and-bring-back). Its past values stay
+  in the event log and in stored receipts, so this is not erasure of personal data.
 - **Storage.** A command's events, state, receipt and row commit in one write.
   Alchemy Domain runs every command.
 
+## Delete and bring back
+
+`delete` is for good, unless the model says `.recoverable()`:
+
+```ts
+const Deal = model('Deal', { title: text.unique().editable() }).recoverable()
+
+yield* Deal.delete(deal) // gone from every ordinary read
+const [gone] = yield* Deal.deleted.orderBy({ deletedAt: 'desc' }).list()
+const back = yield* Deal.restore(gone) // the deal as it was
+yield* Deal.forceDelete(back) // for good
+```
+
+| Call | Works on | Needs the grant | Can also fail with |
+| --- | --- | --- | --- |
+| `Deal.delete` | a record that is not deleted | `DeleteDeal` | |
+| `Deal.restore` | a deleted record | `RestoreDeal` | `NotUnique` |
+| `Deal.forceDelete` | either | `ForceDeleteDeal` | `StillReferenced` |
+| `Deal.deleted` | reads deleted records | `RestoreDeal` | |
+
+- **What the calls take.** The same as `update`: the record, or its ID and `{ revision }`. Deleting
+  and restoring each raise `revision` by one and set `updatedAt`. An older revision fails with
+  `Conflict`. To undo a delete, read the record from `Deal.deleted`, because that one has the new
+  revision.
+- **The wrong kind of record gives `NotFound`.** So do `find`, `update`, `delete` and every action on
+  a deleted record, and `restore` on one that is not deleted. When two people delete or restore the
+  same record at once, one succeeds and the other gets `NotFound`.
+- **Reading.** Ordinary reads never give a deleted record, by ID or in a list, count, page, stream or
+  `with`. `Deal.deleted` takes everything a query does, also `find(id)`, and its `where` and `orderBy`
+  take `deletedAt` too. Without `orderBy` the oldest record comes first, not the one deleted first.
+- **`deletedAt`.** `null` on an ordinary record, and a `Date` on a deleted one. Only the server sets it.
+  Naming it in `Deal.where` fails with `InvalidInput`: use `Deal.deleted`. A deleted record has no
+  action methods.
+- **Links.** A record can be deleted while others point to it. They keep their link, and `with` gives
+  `null` for it until the record is back. That is why the type of a link to a recoverable model always
+  includes `null`. `Deal.with({ company: Company.deleted })` loads the deleted one instead, and
+  needs the grant `RestoreCompany`. A new link to a deleted record fails with `MissingReference`, but an update may send along a link the record
+  already has. A restored record keeps its own links, also to records deleted meanwhile.
+- **For good.** `forceDelete` fails with `StillReferenced` while anything points to the record, and
+  deleted records count too. Force delete those first.
+- **Unique values.** A deleted record frees its values, so someone else can take them. `restore` then
+  fails with `NotUnique` and the record stays deleted. `text.unique({ includeDeleted: true })` keeps the
+  value reserved until `forceDelete`. The database enforces both.
+- **Names.** On a recoverable model no action can be called `deleted`, `restore`, `forceDelete` or
+  `deletedAt`, and no field `deletedAt`. Such a name is a type error, and throws. So the `Contact` above,
+  with its own `restore` action, would have to rename it first. `.recoverable()` can come before or after
+  `.actions()`, but pass the finished model to `belongsTo`. Without `.recoverable()`, none of these exist,
+  and `includeDeleted` is refused where the model is used, such as in `models()`.
+- **Events.** The log holds `DealSoftDeleted` and `DealRestored`. `DealDeleted` means gone for good, as in
+  every model.
+
+For agents and HTTP, expose `delete`, `restore`, `forceDelete` and `listDeleted`. That last one is
+called `ListDeletedDeal`, works like `ListDeal`, and needs the grant `RestoreDeal`.
+
+There are no migrations yet, so `.recoverable()` works only on a table that was created with it.
+
 ## Not built yet
 
-Custom action results, soft deletion and restore, clearing an `.optional()` field
+Custom action results, clearing an `.optional()` field
 that is not `.nullable()`, erasure, filters on related records, text search, bulk
-writes, loading related records for agents and HTTP callers,
+writes and restores, removing deleted records after a time, loading related records for agents and HTTP callers,
 cascading deletes, links from a model to itself, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`
 returns at most 1000 records. `createTables` fills an empty database for tests

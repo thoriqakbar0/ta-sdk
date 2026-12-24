@@ -24,7 +24,9 @@ const { fetch, dispose } = Api.serve(App) // (request: Request) => Promise<Respo
 ```
 
 That is three routes and no others: `POST /CreateDeal`, `POST /ListDeal` and
-`POST /WinDeal`. Each is named after the grant it needs. The JSON body is the
+`POST /WinDeal`. Each is named after the grant it needs, except the reads that share
+one: `FirstDeal`, `CountDeal` and `ExistsDeal` need `ListDeal`, and `ListDeletedDeal`
+needs `RestoreDeal`. The JSON body is the
 operation's input, and the JSON reply is its result:
 
 ```http
@@ -233,8 +235,13 @@ Exposure, input, filters, replies and refusals work the same over HTTP.
 - **Replies.** Public fields only. `list` gives a page,
   `{ items, hasMore, nextCursor }`, of 50 records, or up to 250 with `limit`. For the next
   page the agent repeats the call with `nextCursor` as `after`. `count` gives
-  `{ count }`, `exists` gives `{ exists }`, and `delete` gives
+  `{ count }`, `exists` gives `{ exists }`, and `delete` and `forceDelete` give
   `{ deleted }` with the id.
+- **Deleted records.** A model with
+  [`.recoverable()`](../db/README.md#delete-and-bring-back) can also expose `restore`,
+  `forceDelete` and `listDeleted`. Restoring takes the `id` and the `revision` that
+  `ListDeletedContact` shows, because deleting raised the revision. Listing deleted
+  records needs the grant `RestoreContact`.
 - **Refusals.** A refused call has `isError`, a `code`, a `message`, often what to
   do `next`, and sometimes a `detail`, such as
   `name: Expected a string with at least 2 code points`. Give your own errors a
@@ -246,7 +253,8 @@ Exposure, input, filters, replies and refusals work the same over HTTP.
   private fields or private codes. If an action's own `input` asks for a private
   field, the agent sees that input's name, because it has to send it.
 - **Hints.** Reading is marked read-only, creating as not destructive, and deleting
-  as destructive. `update` and actions keep MCP's default, which is destructive,
+  as destructive. On a recoverable model, `delete` and `restore` are not destructive and
+  `forceDelete` is. `update` and actions keep MCP's default, which is destructive,
   because they replace values.
 - **Logs.** Standard output carries the protocol. Effect's logs go to standard
   error. Do not call `console.log` in code the server runs.

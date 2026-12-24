@@ -108,7 +108,7 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, on SQLite and Cloudflare D1. An HTTP API with a typed client. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
 | **Not yet** | Migrations, the `ta` command line, password reset, invitations, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
@@ -131,7 +131,7 @@ the whole app behind the page. For one that an AI agent can run, read
 
 | Where | What |
 | --- | --- |
-| [packages/db](packages/db/README.md) | Models: fields, actions, links, filters and `inspect`. Start here. |
+| [packages/db](packages/db/README.md) | Models: fields, actions, links, filters, deleting and restoring, and `inspect`. Start here. |
 | [packages/interop](packages/interop/README.md) | Running your app's operations over HTTP, from a typed client and from AI agents. |
 | [packages/auth](packages/auth/README.md) | Sign-up, log in, log out, workspaces and roles. |
 | [packages/core](packages/core/README.md) | Access and errors, which every package shares. |

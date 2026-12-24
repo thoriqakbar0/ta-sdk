@@ -613,6 +613,14 @@ Ordinary reads exclude deleted records. Preserve links on soft deletion.
 Authorize deletion, restoration and permanent removal independently. Historical
 events and backups follow their own retention rules.
 
+`Contact.delete`, `Contact.restore` and `Contact.forceDelete` take the record or
+its ID and revision, and need the grants `DeleteContact`, `RestoreContact` and
+`ForceDeleteContact`. Deleting and restoring each advance `revision`.
+`Contact.deleted` is a query over the deleted records. It needs `RestoreContact`,
+because it is there for whoever may restore. An operation on a record of the
+other kind fails with `NotFound`, as if the record did not exist. A link to a
+deleted record loads as `null`, and a new link to one fails with `MissingReference`.
+
 **03.4 — Uniqueness after deletion.** By default, only active records reserve
 unique values. Use `text.unique({ includeDeleted: true })` to keep a value
 reserved until permanent deletion. Support the same option for composite keys.
@@ -621,7 +629,8 @@ has claimed the value, restoration returns a typed uniqueness error and leaves
 the original record deleted.
 
 **03.5 — Permanent deletion of a referenced record.** A `belongsTo` relationship
-defaults to `restrict`. Block deletion while dependent records exist. Opt into
+defaults to `restrict`. Block deletion while dependent records exist, soft-deleted
+ones included. Opt into
 `.onDelete('cascade')` to delete dependents or `.nullable().onDelete('setNull')`
 to clear their reference. Reject `setNull` on a non-nullable relationship.
 Enforce scope boundaries and business rules throughout the operation.
