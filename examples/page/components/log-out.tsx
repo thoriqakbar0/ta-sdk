@@ -1,5 +1,5 @@
 import { useOperation } from '@ta-sdk/react'
-import { account } from '../api.ts'
+import { account } from '../account.ts'
 import { goTo } from '../lib/address.ts'
 import { Button } from './button.tsx'
 import { Refusal } from './refusal.tsx'

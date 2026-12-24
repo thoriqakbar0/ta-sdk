@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { linkTo, useAddress } from '../lib/address.ts'
 import type { Me } from '../lib/me.ts'
-import { LeftOutContext, overviewPage, pageName, pageOf, settingsPage, usePageModels } from '../lib/pages.ts'
+import { LeftOutContext, overviewPage, pageName, pageOf, type SettingNotes, SettingsContext, settingsPage, usePageModels } from '../lib/pages.ts'
 import { useMedia } from '../lib/width.ts'
 import { AccountMenu } from './account-menu.tsx'
 import { Button } from './button.tsx'
@@ -13,14 +13,18 @@ import { Overview } from './overview.tsx'
 import { Settings } from './settings.tsx'
 import './shell.css'
 
-interface Props {
+export interface ShellProps {
   me: Me
   /**
    * Your own page, by the name of a model, or for `Overview` or `Settings`. `false` leaves that
    * page out, and nothing leads there any more. Every other model gets a list screen.
    */
   pages: Readonly<Record<string, ReactNode>>
+  /** What to say about each model that is a setting, by its name. */
+  settings?: SettingNotes
 }
+
+type Props = Omit<ShellProps, 'settings'>
 
 /** One page of the app, and its place in the sidebar. */
 export interface AppPage {
@@ -54,15 +58,19 @@ const useAppPages = ({ me, pages }: Props): ReadonlyArray<AppPage> => {
   return all.filter(({ content }) => content !== false)
 }
 
+const noSettings: SettingNotes = {}
+
 /** The frame of the app: a sidebar with every page this person may see, and the open page. */
-export function Shell({ me, pages }: Props) {
+export function Shell({ me, pages, settings = noSettings }: ShellProps) {
   const leftOut = useMemo(
     () => new Set(Object.keys(pages).filter((name) => pages[name] === false)),
     [pages],
   )
   return (
     <LeftOutContext value={leftOut}>
-      <Frame me={me} pages={pages} />
+      <SettingsContext value={settings}>
+        <Frame me={me} pages={pages} />
+      </SettingsContext>
     </LeftOutContext>
   )
 }

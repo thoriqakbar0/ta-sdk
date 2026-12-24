@@ -51,6 +51,7 @@
     },
     { "name": "Databases", "packages": ["packages/db/src/sqlite", "packages/db/src/d1"] },
     { "name": "Pages, which know no models", "packages": ["packages/react/src"] },
+    { "name": "Pages that the examples share", "packages": ["examples/page"] },
     { "name": "Examples", "packages": ["packages/interop/example", "examples/crm"] }
   ]
 }

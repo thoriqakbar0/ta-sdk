@@ -1,5 +1,5 @@
 import { useList } from '@ta-sdk/react'
-import { crm } from '../api.ts'
+import { crm } from './api.ts'
 
 /** What a workspace uses until somebody chooses in Settings. */
 const usual = 'USD'

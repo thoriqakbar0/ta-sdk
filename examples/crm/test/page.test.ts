@@ -7,21 +7,21 @@ import { createElement, type ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Api } from '../crm.ts'
-import { linkTo, readAddress } from '../page/lib/address.ts'
-import { stateBars, ticksFor, weeksAround } from '../page/lib/chart.ts'
-import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from '../page/lib/days.ts'
-import { matching, pagesAndActions } from '../page/lib/find.ts'
-import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
-import { readQuery, withSort, withValue } from '../page/lib/list-query.ts'
-import { ModelsContext } from '../page/lib/models.ts'
-import { movesFor, movesOf } from '../page/lib/moves.ts'
-import { LeftOutContext, pageName, pageOf, usePageModels } from '../page/lib/pages.ts'
-import { LinkNames } from '../page/components/link-names.tsx'
-import { Overview } from '../page/components/overview.tsx'
-import { Value } from '../page/components/value.tsx'
-import { nameOf, sayAgo, textOf } from '../page/lib/values.ts'
-import { readView, viewsOf, withView } from '../page/lib/views.ts'
-import { labelOf, manyOf, verbOf } from '../page/lib/words.ts'
+import { linkTo, readAddress } from 'example-page/lib/address.ts'
+import { stateBars, ticksFor, weeksAround } from 'example-page/lib/chart.ts'
+import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from 'example-page/lib/days.ts'
+import { matching, pagesAndActions } from 'example-page/lib/find.ts'
+import { hintOf, needsLines, readForm, type Typed } from 'example-page/lib/form.ts'
+import { readQuery, withSort, withValue } from 'example-page/lib/list-query.ts'
+import { ModelsContext } from 'example-page/lib/models.ts'
+import { movesFor, movesOf } from 'example-page/lib/moves.ts'
+import { LeftOutContext, pageName, pageOf, SettingsContext, usePageModels } from 'example-page/lib/pages.ts'
+import { LinkNames } from 'example-page/components/link-names.tsx'
+import { Overview } from 'example-page/components/overview.tsx'
+import { Value } from 'example-page/components/value.tsx'
+import { nameOf, sayAgo, textOf } from 'example-page/lib/values.ts'
+import { readView, viewsOf, withView } from 'example-page/lib/views.ts'
+import { labelOf, manyOf, verbOf } from 'example-page/lib/words.ts'
 
 const models = readModels(Api.outline, client('http://crm.example'))
 const deal = models.find(({ name }) => name === 'Deal')!
@@ -389,7 +389,14 @@ describe('the overview', () => {
 
 describe('a page the app left out', () => {
   const without = (name: string, children: ReactNode) =>
-    drawn(models, createElement(LeftOutContext, { value: new Set([name]) }, children))
+    drawn(
+      models,
+      createElement(
+        SettingsContext,
+        { value: { Money: 'The currency.' } },
+        createElement(LeftOutContext, { value: new Set([name]) }, children),
+      ),
+    )
 
   it('is not among the pages, so nothing to add leads there', () => {
     const Names = () => {

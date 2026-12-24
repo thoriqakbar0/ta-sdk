@@ -16,14 +16,10 @@ export const settingsPage = 'settings'
 
 /**
  * Models that hold one record for the whole workspace, and what to say about each. Its form
- * stands on the Settings page, and it has no page of its own. Add yours here.
+ * stands on the Settings page, and it has no page of its own. The app names them.
  */
-const settings: Readonly<Record<string, string>> = {
-  Money: 'The currency every amount is shown in. Changing it does not convert them.',
-}
-
-export const settingNote = ({ name }: Pick<Model, 'name'>) => settings[name]
-const isSetting = ({ name }: Model) => Object.hasOwn(settings, name)
+export type SettingNotes = Readonly<Record<string, string>>
+export const SettingsContext = createContext<SettingNotes>({})
 
 /** The names of the pages the app left out, with `false` in `pages` of the shell. */
 export const LeftOutContext = createContext<ReadonlySet<string>>(new Set())
@@ -32,13 +28,15 @@ export const LeftOutContext = createContext<ReadonlySet<string>>(new Set())
 export const usePageModels = () => {
   const models = useMyModels()
   const leftOut = useContext(LeftOutContext)
+  const notes = useContext(SettingsContext)
   return useMemo(() => {
+    const isSetting = ({ name }: Model) => Object.hasOwn(notes, name)
     const offered = models.filter(({ name }) => !leftOut.has(name))
     return {
       pages: offered.filter((model) => !isSetting(model)),
       settings: offered.filter(isSetting),
     }
-  }, [models, leftOut])
+  }, [models, leftOut, notes])
 }
 
 /** Whether a link to the records of a model leads anywhere. */

@@ -1,7 +1,7 @@
 import { type Model, type Saved, useList } from '@ta-sdk/react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import type { Me } from '../lib/me.ts'
-import { settingNote, usePageModels } from '../lib/pages.ts'
+import { SettingsContext, usePageModels } from '../lib/pages.ts'
 import { textOf } from '../lib/values.ts'
 import { capital, labelOf, oneOf } from '../lib/words.ts'
 import { LogOut } from './log-out.tsx'
@@ -68,6 +68,7 @@ function Facts({ all }: { all: ReadonlyArray<readonly [name: string, value: stri
 
 /** A model that holds one record. Its form is the setting, and the first save adds the record. */
 function Setting({ model }: { model: Model }) {
+  const note = useContext(SettingsContext)[model.name]
   const { items, problem } = useList(model.list, { limit: 1 })
   const [saves, setSaves] = useState(0)
   const body = useRef<HTMLElement>(null)
@@ -80,7 +81,7 @@ function Setting({ model }: { model: Model }) {
   return (
     <section ref={body}>
       <h3>{capital(oneOf(model))}</h3>
-      <p className="quiet">{settingNote(model)}</p>
+      <p className="quiet">{note}</p>
       {problem && (
         <Refusal problem={problem}>
           <TryAgain />

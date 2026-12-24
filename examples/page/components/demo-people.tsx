@@ -1,17 +1,17 @@
 import { useOperation } from '@ta-sdk/react'
-import { account } from '../api.ts'
-import type { people as demoPeople } from '../../demo.ts'
+import { account } from '../account.ts'
+import type { DemoPerson } from '../demo.ts'
 import { Button } from './button.tsx'
 import { Refusal } from './refusal.tsx'
 
-const people: typeof demoPeople = await (await fetch('/demo-people')).json()
+const people: ReadonlyArray<DemoPerson> = await (await fetch('/demo-people')).json()
 
-/** Two people to try the example as. Leave this out of a real app. */
-export function DemoPeople() {
+/** People to try the example as. `note` says who they are. Leave this out of a real app. */
+export function DemoPeople({ note }: { note: string }) {
   const { run, isBusy, problem } = useOperation(account.LogIn)
   return (
     <section className="demo-people">
-      <p className="quiet">Or try it as Ana, who owns the workspace, or Ben, who is a member.</p>
+      <p className="quiet">{note}</p>
       <div>
         {people.map(({ name, email, password }) => (
           <Button key={name} isBusy={isBusy} onClick={() => run({ email, password })}>

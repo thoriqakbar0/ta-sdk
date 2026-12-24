@@ -1,6 +1,6 @@
 import { type Operation, useOperation } from '@ta-sdk/react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { account } from '../api.ts'
+import { account } from '../account.ts'
 import { Button } from './button.tsx'
 import { Field } from './field.tsx'
 import { Refusal } from './refusal.tsx'
