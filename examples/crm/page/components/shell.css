@@ -1,0 +1,138 @@
+.shell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 16.5rem;
+  height: 100dvh;
+  padding: 0.75rem;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--side);
+  border: 0 solid var(--line);
+  border-right-width: 1px;
+}
+.workspace {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.25rem;
+  padding-inline: 0.5rem;
+  font-weight: 650;
+}
+.workspace > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.find-button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.4rem;
+  padding-inline: 0.6rem;
+  color: var(--soft);
+  cursor: pointer;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+}
+.find-button:hover {
+  color: var(--ink);
+}
+.find-button span {
+  flex: 1;
+  text-align: start;
+}
+.find-button kbd {
+  font: inherit;
+  font-size: 0.9rem;
+}
+.pages {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  align-content: start;
+}
+.pages a {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  min-height: var(--tap);
+  padding-inline: 0.6rem;
+  color: color-mix(in srgb, var(--ink) 80%, var(--paper));
+  text-decoration: none;
+  border-radius: var(--round);
+}
+.pages .icon {
+  color: var(--soft);
+}
+.pages a:hover {
+  background: var(--hover);
+}
+.pages [aria-current] {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--chosen);
+}
+.pages [aria-current] .icon {
+  color: inherit;
+}
+
+/* small screens */
+@media (max-width: 63.99rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell > * {
+    grid-area: 1 / 1;
+  }
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: none;
+    width: min(18rem, 85vw);
+    max-height: none;
+    margin: 0;
+    box-shadow: 0 0 60px #0b122759;
+  }
+  .sidebar:popover-open {
+    display: flex;
+    animation: slide-in 0.18s ease-out;
+  }
+  .sidebar::backdrop {
+    background: #0b122766;
+  }
+  .find-button kbd {
+    display: none;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-2rem);
+  }
+}
+/* The button stands in the strip of the page, which leaves room for it. */
+.shell-bar {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  align-items: center;
+  align-self: start;
+  justify-self: start;
+  height: var(--strip);
+  padding-inline-start: 0.5rem;
+}
+@media (max-width: 63.99rem) {
+  .page-strip {
+    padding-inline-start: calc(var(--tap) + 0.9rem);
+  }
+}

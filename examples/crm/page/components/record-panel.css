@@ -1,0 +1,72 @@
+.record-beside {
+  position: sticky;
+  top: 0;
+  width: 26rem;
+  height: 100dvh;
+  padding: 1rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+}
+.record-beside h2:focus-visible {
+  outline: none;
+}
+.record {
+  display: grid;
+  gap: 1.15rem;
+}
+.record-actions,
+.record-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.record-actions > .state {
+  margin-inline-end: 0.35rem;
+}
+.record-changes > p {
+  width: 100%;
+}
+/* From the left here, because the panel ends right beside its buttons. */
+.record .action > .refusal {
+  right: auto;
+  left: 0;
+}
+.record dl > div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+.record dt {
+  color: var(--soft);
+}
+.record dd {
+  overflow-wrap: anywhere;
+}
+.pointing-here ul {
+  padding: 0;
+  margin-top: 0.4rem;
+  list-style: none;
+}
+.pointing-here li {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  min-height: 2.6rem;
+  border-top: 1px solid var(--line);
+}
+.pointing-here a {
+  color: inherit;
+}
+.pointing-here li a {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pointing-here li a:hover {
+  text-decoration: underline;
+}

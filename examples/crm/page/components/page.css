@@ -1,0 +1,42 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 100%;
+}
+.page-strip {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  height: var(--strip);
+  padding: 0 1.5rem;
+  line-height: var(--strip);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.page-strip h1 {
+  overflow: hidden;
+  font-size: 1.25rem;
+  line-height: inherit;
+  text-overflow: ellipsis;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.page-actions {
+  align-self: center;
+  margin-inline-start: auto;
+  line-height: 1.45;
+}
+.page-body {
+  padding: 0 1.5rem 3rem;
+}
+@media (max-width: 40rem) {
+  .page-strip {
+    padding-inline-end: 1.15rem;
+  }
+  .page-body {
+    padding-inline: 1.15rem;
+  }
+}

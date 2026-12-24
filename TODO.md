@@ -727,9 +727,11 @@ before implementing the affected contracts.
 
 ## 10. Client and frontend
 
-**PKG-01.9 (partly built)** `@ta-sdk/react` holds the behavior pages share. Its
-components, and Vite, which is approved but not used yet, come next. Forms and
-UI stay deferred: keep their tasks below as backlog.
+**PKG-01.9 (partly built)** `@ta-sdk/react` holds the behavior pages share, and reads
+what a model has to show from `Api.outline`. The components are files in the app:
+[examples/crm](examples/crm/README.md) has them, on Vite. Charts, a calendar, a
+board, restoring deleted records and settings beyond Profile are not built. Packages
+for forms and UI stay deferred: keep their tasks below as backlog.
 Server work and optional HTTP and OpenAPI support can proceed independently.
 
 - [~] `@ta-sdk/interop/client`, not a package of its own
@@ -753,6 +755,7 @@ Server work and optional HTTP and OpenAPI support can proceed independently.
   - [x] Authentication context (`useSession`)
   - [~] Workspace context: shown through `useSession`, not switched
   - [x] Permission checks, only to hide or disable
+  - [x] Pages from the model (`readModels`, `useModels`): title, state, columns, forms, one-click actions
   - [x] TanStack integration decision: none, the package has no query library
 
 - [D] `@ta-sdk/forms`
@@ -831,7 +834,7 @@ Server work and optional HTTP and OpenAPI support can proceed independently.
   - [ ] AI coding agent instructions
 - [ ] Reference applications
   - [ ] Personal task manager
-  - [~] Multitenant CRM (`pnpm crm`: log in, workspaces, deals)
+  - [~] Multitenant CRM (`pnpm crm`: log in, workspaces, and pages for deals, companies, people and tasks)
   - [ ] Subscription-based SaaS
   - [ ] Multi-branch inventory system
 

@@ -1,0 +1,20 @@
+.refusal {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+  font-weight: 450;
+  text-align: start;
+  white-space: normal;
+  background: var(--paper);
+  border: 1px solid var(--stop);
+  border-radius: var(--round);
+}
+.refusal strong {
+  font-weight: 600;
+  color: var(--stop);
+}
+.refusal-buttons {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
