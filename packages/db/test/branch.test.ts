@@ -5,6 +5,7 @@ import {
   Database,
   expose,
   type Id,
+  inspect,
   integer,
   itself,
   model,
@@ -193,6 +194,7 @@ for (const [name, database] of databases) {
             yield* Folder.delete(middle)
             // The paper of the deleted folder is itself still there.
             expect(titles(yield* Paper.where({ folderId: { within: top.id } }).list())).toBe('Top Middle Low')
+            expect(titles(yield* Paper.where({ folderId: { within: middle.id } }).list())).toBe('Middle Low')
           }),
         ),
       slow,
@@ -251,4 +253,18 @@ it('tells agents what a branch finds and which grant it needs', () => {
   const [notes] = expose(Note, ['list'])
   expect(notes!.description).not.toContain('within')
   expect(JSON.stringify(notes!.input)).not.toContain('"within"')
+})
+
+it('says in inspect which other grant a branch needs', () => {
+  const { list, find, 'deleted.count': gone } = inspect(Project).operations
+  // `sponsor` is private, and `helper` points into the same tree.
+  const needs = { unitId: 'ListUnit', helperId: 'ListUnit' }
+  expect(list!.withinNeeds).toEqual(needs)
+  expect(gone!.withinNeeds).toEqual(needs)
+  expect(find!).not.toHaveProperty('withinNeeds')
+  expect(String(inspect(Project))).toContain(
+    '  also     the grant ListUnit for within on unitId, the grant ListUnit for within on helperId',
+  )
+  // A tree of its own needs no other grant, and `Note` points to models without one tree.
+  for (const model of [Unit, Note]) expect(String(inspect(model))).not.toContain('  also ')
 })

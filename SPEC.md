@@ -686,6 +686,7 @@ record under itself, in the same transaction as the change, with `UnderItself`.
 `Project.where({ unitId: { within: id } })` finds the projects of that unit and of every unit below
 it, in one query, also in a count. The answer tells the caller about the tree, so it needs the grant
 `ListUnit` beside `ListProject`, as loading the units would. An ID of another scope finds nothing.
+Projects of a deleted unit are included, also when the caller names the deleted unit itself.
 It needs exactly one readable link of `Unit` to itself. With two, naming the tree to follow is open.
 
 **04.3 — Loading.** Use `.with({ company: Company, deals: Deal })` for explicit,

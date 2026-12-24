@@ -218,8 +218,9 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   ```
 
   The answer tells about the units, so it also needs the grant `ListUnit`, as loading them does. Without it
-  the read fails with `AccessDenied`. An ID from another workspace finds nothing. It works when callers can
-  read exactly one link of `Unit` to itself. With none, or with two, `within` is a type error and fails
+  the read fails with `AccessDenied`. An ID from another workspace finds nothing.
+  Projects of a deleted unit are included, also when you name the deleted unit itself: they still exist,
+  and a total without them would be wrong. It works when callers can read exactly one link of `Unit` to itself. With none, or with two, `within` is a type error and fails
   with `InvalidInput`.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
