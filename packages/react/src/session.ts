@@ -43,6 +43,7 @@ export class SessionReader {
   readonly #whoAmI: WhoAmI | undefined
   readonly #onOther: () => void
   #newest = 0
+  #isAsking = false
 
   /** `onOther` runs when somebody else is logged in than before, or the same person may do other things. */
   constructor(whoAmI: WhoAmI | undefined, onOther: () => void) {
@@ -61,10 +62,17 @@ export class SessionReader {
     return this.settled
   }
 
+  /** Asks again after a list was refused, unless a question is on its way. Many lists can be refused at once. */
+  check(): Promise<void> {
+    return this.#isAsking ? this.settled : this.read()
+  }
+
   async #ask(whoAmI: WhoAmI) {
     const turn = ++this.#newest
+    this.#isAsking = true
     const answer = await this.#answerOf(whoAmI)
     if (turn !== this.#newest) return
+    this.#isAsking = false
     const { session: before } = this.state.get()
     if ('thrown' in answer) return this.state.set({ session: before, thrown: answer.thrown })
     const { session } = answer
@@ -72,7 +80,8 @@ export class SessionReader {
     if (session.status === 'unknown' && isKnown(before)) return
     if (meIn(session) === meIn(before) && session.status !== 'unknown') return
     this.state.set({ session })
-    if (isKnown(before)) this.#onOther()
+    // Lists show themselves before anybody is known when the first question got no answer.
+    if (before.status !== 'checking' && session.status !== 'unknown') this.#onOther()
   }
 
   async #answerOf(whoAmI: WhoAmI): Promise<{ session: Session } | { thrown: { error: unknown } }> {

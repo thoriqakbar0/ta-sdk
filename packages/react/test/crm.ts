@@ -13,6 +13,7 @@ const Deal = model('Deal', {
   amount: integer.min(0).editable(),
   company: belongsTo(Company).optional().editable(),
   closesOn: date.optional().editable(),
+  payer: belongsTo(Company).optional(),
   source: oneOf('web', 'friend').optional().editable(),
   stage: oneOf('open', 'won').default('open').readonly(),
 }).actions({
@@ -24,15 +25,17 @@ const Deal = model('Deal', {
       return { stage: 'won' }
     },
   },
+  // Its link is private, so nobody outside may hear which record is missing.
+  bill: { set: { payerId: 'company_gone' as never } },
   crash: { run: () => Effect.die(new Error('secret')) },
 })
 
 export const Api = api('Crm', [
   expose(Company, ['create']),
-  expose(Deal, ['create', 'update', 'list', 'rename', 'win', 'crash']),
+  expose(Deal, ['create', 'update', 'list', 'rename', 'win', 'bill', 'crash']),
 ])
 
-const grants = ['CreateCompany', 'CreateDeal', 'UpdateDeal', 'ListDeal', 'RenameDeal', 'WinDeal', 'CrashDeal']
+const grants = ['CreateCompany', 'CreateDeal', 'UpdateDeal', 'ListDeal', 'RenameDeal', 'WinDeal', 'BillDeal', 'CrashDeal']
 
 /** The real app in this process, with its own empty database. */
 export const start = () => {

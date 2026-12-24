@@ -1,5 +1,5 @@
 import type { Operation } from './operation.ts'
-import { mayHaveRun, type Problem, problemFrom } from './problem.ts'
+import { isDenied, mayHaveRun, type Problem, problemFrom } from './problem.ts'
 import type { Screen } from './screen.ts'
 import { State } from './state.ts'
 
@@ -32,7 +32,7 @@ export class Runner {
       this.state.set({ isBusy: true, problem })
       if (mayHaveRun(problem)) await this.#screen.refresh()
       // The session may have ended, or the role changed.
-      else if (problem.code === 'AccessDenied') await this.#screen.session.read()
+      else if (isDenied(problem)) await this.#screen.session.read()
       return undefined
     } finally {
       this.state.set({ ...this.state.get(), isBusy: false })

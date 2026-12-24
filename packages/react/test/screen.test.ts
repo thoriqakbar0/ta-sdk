@@ -265,6 +265,27 @@ describe('running an operation', () => {
   })
 })
 
+describe('two buttons at once', () => {
+  it('stay busy until the newest reading is on the screen', async () => {
+    const { crm, screen, named, show, win } = open()
+    const list = show()
+    await settle()
+    await named('ListDeal')[0]!.give(page(['old']))
+    const other = new Runner(screen, crm.WinDeal)
+    void win.run(deal)
+    void other.run({ id: 'deal_b', revision: 1 })
+    await settle()
+    await named('WinDeal')[0]!.give({})
+    await named('WinDeal')[1]!.give({})
+    // The first reading was replaced by the second, so its answer is not on the screen.
+    await named('ListDeal')[1]!.give(page(['late']))
+    expect([win.state.get().isBusy, list.titles()]).toEqual([true, ['old']])
+    await named('ListDeal')[2]!.give(page(['new']))
+    expect([win, other].map(({ state }) => state.get().isBusy)).toEqual([false, false])
+    expect(list.titles()).toEqual(['new'])
+  })
+})
+
 describe('who is logged in', () => {
   const ana = { name: 'Ana', grants: ['ListDeal', 'WinDeal'] }
   const ben = { name: 'Ben', grants: ['ListDeal'] }
@@ -330,6 +351,47 @@ describe('who is logged in', () => {
     await named('WinDeal')[0]!.refuse(403, denied)
     expect(screen.session.state.get().session).toEqual({ status: 'loggedOut' })
     expect(whoAmI).toHaveBeenCalledTimes(3)
+  })
+
+  it('takes their records off the screen after a log out, also when the first answer was lost', async () => {
+    const whoAmI = vi.fn<NonNullable<ScreenOptions['whoAmI']>>(async () => null)
+    const { crm, calls } = byHand()
+    whoAmI.mockImplementationOnce(() => (crm as any).WhoAmI())
+    const { screen, named, show } = open({ whoAmI })
+    screen.session.start()
+    const list = show()
+    await settle()
+    await calls[0]!.fail(new TypeError('offline'))
+    await named('ListDeal')[0]!.give(page(['for Ana']))
+    expect([screen.session.state.get().session.status, list.titles()]).toEqual(['unknown', ['for Ana']])
+    void screen.refresh()
+    await settle()
+    expect([screen.session.state.get().session.status, list.titles()]).toEqual(['loggedOut', undefined])
+  })
+
+  it('is asked again when a list is refused, which takes its records off the screen', async () => {
+    const whoAmI = vi.fn<NonNullable<ScreenOptions['whoAmI']>>(async () => ana)
+    const { screen, named, show } = open({ whoAmI })
+    screen.session.start()
+    const lists = [show(), show({ limit: 1 })]
+    await settle()
+    for (const call of named('ListDeal')) await call.give(page(['for Ana'], 'after-a'))
+    // Nobody can tell who is logged in, but the refusal says enough.
+    const { crm, calls } = byHand()
+    whoAmI.mockImplementation(() => (crm as any).WhoAmI())
+    void screen.refresh()
+    await settle()
+    await calls[0]!.fail(new TypeError('offline'))
+    for (const call of named('ListDeal').slice(2)) await call.refuse(403, denied)
+    // Both were refused, and one question is enough.
+    expect(whoAmI).toHaveBeenCalledTimes(3)
+    await calls[1]!.fail(new TypeError('offline'))
+    const refused = { items: undefined, hasMore: false, problem: { code: 'AccessDenied' } }
+    expect(lists.map((list) => list.get())).toMatchObject([refused, refused])
+    whoAmI.mockResolvedValue(null)
+    void screen.refresh()
+    await settle()
+    expect(screen.session.state.get().session.status).toBe('loggedOut')
   })
 
   it('never shows one person what was read for another', async () => {

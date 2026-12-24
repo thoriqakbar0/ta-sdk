@@ -89,7 +89,9 @@ const problemOfRefusal = (refusal: Refused): Problem => {
   if (code === undefined) {
     return { code, message, next: 'It may have gone through. Look before you try it again.', fields }
   }
-  const words = Object.hasOwn(forPeople, code) ? forPeople[code]! : { message, next }
+  // Without a `detail` the record is behind a private field, which this person cannot choose.
+  const isTheirs = code !== 'MissingReference' || Boolean(detail)
+  const words = isTheirs && Object.hasOwn(forPeople, code) ? forPeople[code]! : { message, next }
   // Without a field there is nothing to mark, so the person gets the reason itself.
   const isUnmarked = code === 'InvalidInput' && Object.keys(fields).length === 0
   return { code, ...words, ...(isUnmarked ? { next: detail } : {}), fields }
@@ -120,6 +122,9 @@ export const problemFrom = (error: unknown): Problem => {
   if (!problem) throw error
   return problem
 }
+
+/** Whether this person may not do it, or not any more. */
+export const isDenied = ({ code }: Problem) => code === 'AccessDenied' || code === 'NotLoggedIn'
 
 /** Whether the change may be there although no result came back. */
 export const mayHaveRun = ({ code }: Problem) => code === undefined || code === 'NoAnswer'

@@ -1,5 +1,6 @@
 import type { ListOperation } from './operation.ts'
-import { knownProblem, type Problem } from './problem.ts'
+import { isDenied, knownProblem, type Problem } from './problem.ts'
+import type { SessionReader } from './session.ts'
 import { State } from './state.ts'
 
 export interface ListState {
@@ -19,7 +20,7 @@ export class List {
   latest: Promise<void> = Promise.resolve()
   readonly #operation: ListOperation
   readonly #query: object
-  readonly #whoIsKnown: () => Promise<void>
+  readonly #session: SessionReader
   #newest = 0
   #isReading = false
   /** Pages on the screen, and how many there should be after the next answer. */
@@ -27,10 +28,10 @@ export class List {
   #wanted = 1
   #next: string | undefined
 
-  constructor(operation: ListOperation, query: object, whoIsKnown: () => Promise<void>) {
+  constructor(operation: ListOperation, query: object, session: SessionReader) {
     this.#operation = operation
     this.#query = query
-    this.#whoIsKnown = whoIsKnown
+    this.#session = session
   }
 
   /** Reads every page on the screen again. An answer that is still on its way no longer counts. */
@@ -74,9 +75,16 @@ export class List {
       this.state.set({ items, hasMore: after !== undefined, problem: undefined })
     } catch (error) {
       if (turn !== this.#newest) return
-      const { items: shown, hasMore } = this.state.get()
       const problem = knownProblem(error)
-      this.state.set({ items: shown, hasMore, problem, ...(problem ? {} : { thrown: { error } }) })
+      if (problem && isDenied(problem)) {
+        // What this person may no longer see does not stay on the screen.
+        this.#shown = 0
+        this.state.set({ ...nothingYet, problem })
+        void this.#session.check()
+      } else {
+        const { items: shown, hasMore } = this.state.get()
+        this.state.set({ items: shown, hasMore, problem, ...(problem ? {} : { thrown: { error } }) })
+      }
     }
     this.#wanted = Math.max(1, this.#shown)
     this.#isReading = false
@@ -87,7 +95,7 @@ export class List {
       return await this.#operation(after === undefined ? this.#query : { ...this.#query, after })
     } finally {
       // If somebody else turns out to be logged in, this answer is dropped before anyone sees it.
-      await this.#whoIsKnown()
+      await this.#session.settled
     }
   }
 }

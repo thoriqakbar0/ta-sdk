@@ -70,8 +70,8 @@ For those it always says false, so ask about the other one: `useOperation(crm.Li
   your pages show. For nobody it gives `null`, or is refused with `NotLoggedIn`, as the
   `WhoAmI` of [@ta-sdk/auth](../auth/README.md) is. `useSession()` tells which it is:
   `checking`, `loggedIn` with `me`, `loggedOut`, `unknown` when the first question got no
-  answer, or `noLogin`. It is asked again after every change and after an `AccessDenied`.
-  A lost connection logs nobody out.
+  answer, or `noLogin`. It is asked again after every change, and when an operation or a
+  list is refused with `AccessDenied` or `NotLoggedIn`. A lost connection logs nobody out.
 - **Without log in.** Leave `whoAmI` out, and everything is offered.
 - **Somebody else.** When anything in what `whoAmI` gives changes, the lists drop what they
   hold and read again. So leave out values that differ each time, such as the hour.
@@ -80,7 +80,8 @@ For those it always says false, so ask about the other one: `useOperation(crm.Li
   knows whether a change went through, the lists are read again too. Use `useOperation` for
   changes, and call `crm.CountDeal()` directly when you only want an answer.
 - **Lists.** `items` is `undefined` until the first answer, also after the query changes. If
-  reading again fails, the old items stay and `problem` says why. An answer to an older
+  reading again fails, the old items stay and `problem` says why. After an `AccessDenied` or
+  `NotLoggedIn` they go, because this person may no longer see them. An answer to an older
   question never replaces a newer one. Equal queries share one request. Nothing is kept once no
   component shows the list. After three pages, a change reads those three pages again.
 - **"Show the latest".** `useRefresh()` gives a function that reads everything again. Offer

@@ -44,10 +44,16 @@ export class Screen {
 
   /** Reads who is logged in and every list on the screen again. It never rejects. */
   readonly refresh = async (): Promise<void> => {
-    const session = this.session.read()
+    void this.session.read()
     for (const list of this.#allLists()) list.read()
-    await session
-    await Promise.all(this.#allLists().map(({ latest }) => latest))
+    // Another change may start newer readings meanwhile, and only those reach the screen.
+    let waitedFor: ReadonlyArray<Promise<void>> = []
+    let latest = this.#latest()
+    while (latest.some((one) => !waitedFor.includes(one))) {
+      await Promise.all(latest)
+      waitedFor = latest
+      latest = this.#latest()
+    }
   }
 
   /** What the page may offer. The server decides again on every call. */
@@ -67,7 +73,7 @@ export class Screen {
       more: () => find()?.more(),
       watch: (watcher) => {
         const found = find()
-        const list = found ?? new List(operation, query, () => this.session.settled)
+        const list = found ?? new List(operation, query, this.session)
         if (!found) this.#keep(operation, text, list)
         const leave = list.state.watch(watcher)
         if (!found) list.read()
@@ -80,6 +86,10 @@ export class Screen {
         }
       },
     }
+  }
+
+  #latest() {
+    return [this.session.settled, ...this.#allLists().map(({ latest }) => latest)]
   }
 
   #allLists() {

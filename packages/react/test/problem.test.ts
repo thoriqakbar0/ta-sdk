@@ -19,6 +19,16 @@ const problemOf = (call: Promise<unknown>): Promise<Problem> =>
   }, problemFrom)
 
 describe('problemFrom, with what the real app answers', () => {
+  it('does not ask a person to choose another record for a private field', async () => {
+    const crm = open()
+    const { id, revision } = await crm.CreateDeal({ title: 'Bakery', amount: 1 })
+    expect(await problemOf(crm.BillDeal({ id, revision }))).toMatchObject({
+      code: 'MissingReference',
+      next: 'Do not retry. Tell whoever runs this app.',
+      fields: {},
+    })
+  })
+
   it('says once at each field what is wrong, in words for a person', async () => {
     const crm: any = open()
     const wrong = { title: 'S', amount: 'x', companyId: 'nope', closesOn: '2026-02-30', source: 'tv', stage: 'won' }
