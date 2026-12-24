@@ -38,6 +38,9 @@ const atField: Readonly<Record<string, string>> = {
   UnderItself: 'Choose one that is not below this.',
 }
 
+/** A read has no field to mark, and what did not fit is no text for a person. */
+const unfitRead: Words = { message: 'This cannot be looked up.', next: 'Take a filter away, then try again.' }
+
 const characters = (count: string) => `${count} ${count === '1' ? 'character' : 'characters'}`
 
 /** `"web" | "friend"` as `web, friend`. */
@@ -112,6 +115,7 @@ const problemOfRefusal = (refusal: Refused, tried: Tried): Problem => {
   const { code, message, next, detail } = refusal
   const fields = fieldsOf(refusal)
   if (code === undefined) return { code, message, next: afterFault[tried], fields }
+  if (code === 'InvalidInput' && tried === 'read') return { code, ...unfitRead, fields }
   // Without a `detail` the record is behind a private field, which this person cannot choose.
   const isTheirs = code !== 'MissingReference' || Boolean(detail)
   const words = isTheirs && Object.hasOwn(forPeople, code) ? forPeople[code]! : { message, next }

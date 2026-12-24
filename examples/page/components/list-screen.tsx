@@ -6,7 +6,7 @@ import { linksToFill, type ListQuery, readQuery } from '../lib/list-query.ts'
 import { treesIn, useModelOf, useMyModels } from '../lib/models.ts'
 import type { Applies, LeadsTo } from '../lib/moves.ts'
 import { pageName, pageOf } from '../lib/pages.ts'
-import type { Sum, SumOf } from '../lib/sums.ts'
+import { type Sum, summedField, type SumOf } from '../lib/sums.ts'
 import { readView, type Views, viewsOf } from '../lib/views.ts'
 import { useMedia } from '../lib/width.ts'
 import { oneOf } from '../lib/words.ts'
@@ -97,6 +97,8 @@ export function ListScreen<Op extends ListOperation>({
       </Page>
     )
   }
+  // The list and the calendar show no sum. Without this, only the board would tell of a mistake in it.
+  if (sum) summedField(model, sum)
   const parts = { values: values as Values, sum, applies, leadsTo, Form }
   return <Records model={model} views={views} parts={parts} top={top} />
 }

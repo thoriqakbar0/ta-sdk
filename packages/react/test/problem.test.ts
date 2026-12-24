@@ -58,6 +58,17 @@ describe('problemFrom, with what the real app answers', () => {
     expect((await problemOf(crm.CreateDeal({}))).fields).toEqual({ title: 'Fill this in.', amount: 'Fill this in.' })
   })
 
+  it('says of a read that did not fit neither a path nor a pattern', async () => {
+    const crm: any = open()
+    // The second one is a line that names no field.
+    for (const where of [{ companyId: 'junk' }, { 'no field': 'junk' }]) {
+      const error = await crm.ListDeal({ where }).catch((error: unknown) => error)
+      expect(error).toMatchObject({ code: 'InvalidInput' })
+      const { message, next } = problemFrom(error, 'read')
+      expect([message, next]).toEqual(['This cannot be looked up.', 'Take a filter away, then try again.'])
+    }
+  })
+
   it('names a field the same way for a create, an update and an action', async () => {
     const crm = open()
     const { id } = await crm.CreateDeal({ title: 'Site', amount: 5 })

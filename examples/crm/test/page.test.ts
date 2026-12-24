@@ -19,6 +19,7 @@ import { movesFor, movesOf } from 'example-page/lib/moves.ts'
 import { LeftOutContext, pageName, pageOf, SettingsContext, usePageModels } from 'example-page/lib/pages.ts'
 import { LinkNames } from 'example-page/components/link-names.tsx'
 import { ByState, ByWeek, type Part, Overview, saySummed, Total } from 'example-page/components/overview.tsx'
+import { ListScreen } from 'example-page/components/list-screen.tsx'
 import { Value } from 'example-page/components/value.tsx'
 import { type SumOf, summedField } from 'example-page/lib/sums.ts'
 import { nameOf, sayAgo, textOf } from 'example-page/lib/values.ts'
@@ -38,6 +39,7 @@ const booking: Saved = { id: 'deal_1', revision: 1, title: 'Booking system', sta
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('words', () => {
@@ -418,6 +420,20 @@ describe('an app that does not offer `aggregate`', () => {
     const missing = 'Expose `aggregate` on Trip'
     for (const Chart of [Total, ByState, ByWeek]) {
       expect(() => drawn(trips, createElement(Chart, { of: trips[0]!.list }))).toThrow(missing)
+    }
+  })
+})
+
+describe('a list with a sum', () => {
+  it('stops in every view when its model cannot be added up', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    const bare = models.map((model) => (model === deal ? { ...deal, aggregate: undefined } : model))
+    const screen = (more: object) => () => drawn(bare, createElement(ListScreen, { of: deal.list, ...more }))
+    for (const view of ['list', 'board', 'calendar']) {
+      vi.stubGlobal('location', { hash: `#/deals?view=${view}` })
+      expect(screen({ sum: { field: 'amount' } }), view).toThrow('Expose `aggregate` on Deal to add up its amount.')
+      // Without a sum it goes on, up to what only a browser can give it.
+      expect(screen({}), view).not.toThrow('Expose')
     }
   })
 })

@@ -123,6 +123,39 @@ it('still counts when a sum is too large to add up', async () => {
   expect(summed).toMatchObject({ status: 'rejected', reason: { code: 'SumTooLarge' } })
 })
 
+it('lets only the part with a filter that does not fit fail', async () => {
+  await add('won', 700)
+  const [right, wrong, other] = await Promise.allSettled([
+    now.ask([count({})]),
+    now.ask([count({}), count({ stage: 'nowhere' })]),
+    now.ask([count({ stage: 'won' })]),
+  ])
+  expect(right).toEqual({ status: 'fulfilled', value: [[1]] })
+  expect(wrong).toMatchObject({ status: 'rejected', reason: { code: 'InvalidInput' } })
+  expect(other).toEqual({ status: 'fulfilled', value: [[1]] })
+  // All together, and then each by itself, once.
+  expect(sizes()).toEqual([3, 1, 2, 1])
+})
+
+const manyParts = Array.from({ length: 45 }, (_, at) => ({ title: `Trip ${at}` }))
+
+it('does not ask again for a chart that was too large for one call', async () => {
+  await Promise.all([add('won', Number.MAX_SAFE_INTEGER), add('won', Number.MAX_SAFE_INTEGER)])
+  const parts = [{ stage: 'won' }, ...manyParts]
+  await expect(now.ask(sumQuestion(price, {}, parts))).rejects.toMatchObject({ code: 'SumTooLarge' })
+  expect(sizes()).toEqual([40, 40, 14])
+})
+
+it('keeps a chart that was too large for one call away from the mistakes of others', async () => {
+  const [many, wrong] = await Promise.allSettled([
+    now.ask(manyParts.map(count)),
+    now.ask([count({ stage: 'nowhere' })]),
+  ])
+  expect(many).toEqual({ status: 'fulfilled', value: manyParts.map(() => [0]) })
+  expect(wrong.status).toBe('rejected')
+  expect(sizes()).toEqual([40, 5, 1])
+})
+
 it('reads an answer that is no number as a mistake, and never as 0', async () => {
   const ask = askingTogether(Object.assign(async () => ({}), { operation: 'AggregateTrip' }))
   await expect(ask([count({})])).rejects.toThrow('came back as undefined.')

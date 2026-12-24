@@ -60,61 +60,76 @@ const fits = (question: Question): boolean => {
   )
 }
 
-/**
- * Puts questions in as few calls as they fit in. One question stays in one call if it can. If it is too
- * large for that, only its groups stay whole.
- */
-export const packed = (questions: ReadonlyArray<Question>): ReadonlyArray<ReadonlyArray<Question>> => {
-  const calls: Array<Array<Question>> = []
-  const parts = questions.flatMap((one) => (fits(one) ? [one] : one.map((group) => [group])))
-  for (const part of parts) {
-    const call = calls.find((call) => fits([...call, part].flat()))
-    if (call) call.push(part)
-    else calls.push([part])
-  }
-  return calls
-}
-
 /** The client also has text and `null` for an answer, as for the last date. These are all numbers. */
 const numberIn = (value: number | string | null | undefined): number => {
   if (typeof value !== 'number') throw new Error(`A number came back as ${value}.`)
   return value
 }
 
-/** Runs one call, and finds the numbers of a group in what came back. */
-const read = async (aggregate: Aggregate, parts: ReadonlyArray<Question>) => {
-  const { input, nameOf } = callFor(parts.flat())
-  const found = await aggregate(input)
-  return (group: Group) => group.map((one) => numberIn(found[nameOf(one)]))
-}
-
-/** One sum that is too large takes its whole call with it. The other parts can still be read. */
-const isTooLarge = (error: unknown) => error instanceof Refused && error.code === 'SumTooLarge'
-
-/** The numbers of each group in these parts, from one call. */
-const send = (aggregate: Aggregate, parts: ReadonlyArray<Question>) => {
-  const together = read(aggregate, parts)
-  return parts.flatMap((part) => {
-    const its = together.catch((error) => {
-      if (parts.length === 1 || !isTooLarge(error)) throw error
-      return read(aggregate, [part])
-    })
-    return part.map((group) => [group, its.then((numbersOf) => numbersOf(group))] as const)
-  })
-}
-
 type Numbers = ReadonlyArray<ReadonlyArray<number>>
+
+/** Runs one call. What it gives finds the numbers of each question in the answer. */
+const read = async (aggregate: Aggregate, asked: Question) => {
+  const { input, nameOf } = callFor(asked)
+  const found = await aggregate(input)
+  return (question: Question): Numbers =>
+    question.map((group) => group.map((one) => numberIn(found[nameOf(one)])))
+}
+
+/** Asks one question by itself. If it is too large for one call, only its groups stay whole. */
+const askAlone = async (aggregate: Aggregate, question: Question): Promise<Numbers> => {
+  const calls: Array<Array<Group>> = []
+  for (const group of question) {
+    const last = calls.at(-1)
+    if (last && fits([...last, group])) last.push(group)
+    else calls.push([group])
+  }
+  const answers = calls.map(async (groups) => (await read(aggregate, groups))(groups))
+  return (await Promise.all(answers)).flat()
+}
+
+/** One wrong filter, or one sum that is too large, takes its whole call with it. */
+const isOfOne = (error: unknown) =>
+  error instanceof Refused && (error.code === 'InvalidInput' || error.code === 'SumTooLarge')
+
+interface Waiting {
+  readonly question: Question
+  readonly answer: (numbers: Promise<Numbers>) => void
+}
+
+/** Asks these in one call. If one of them is refused, each is asked by itself, once. */
+const askInOne = (aggregate: Aggregate, call: ReadonlyArray<Waiting>) => {
+  const together = read(aggregate, call.flatMap(({ question }) => question))
+  for (const { question, answer } of call) {
+    const alone = (error: unknown) => {
+      if (isOfOne(error)) return askAlone(aggregate, question)
+      throw error
+    }
+    answer(together.then((numbersOf) => numbersOf(question), alone))
+  }
+}
+
+/** Puts questions in as few calls as they fit in. One that is too large for a call shares none. */
+const packed = (waiting: ReadonlyArray<Waiting>) => {
+  const calls: Array<Array<Waiting>> = []
+  for (const one of waiting) {
+    const call = calls.find((call) => fits([...call, one].flatMap(({ question }) => question)))
+    if (call) call.push(one)
+    else calls.push([one])
+  }
+  return calls
+}
 
 /** Asks all that comes in one moment together, such as every chart of a page. */
 export const askingTogether = (aggregate: Aggregate) => {
-  let waiting: Array<{ question: Question; answer: (numbers: Promise<Numbers>) => void }> = []
+  let waiting: Array<Waiting> = []
   const sendAll = () => {
-    const asked = waiting
+    const calls = packed(waiting)
     waiting = []
-    const calls = packed(asked.map(({ question }) => question))
-    const answers = new Map(calls.flatMap((parts) => send(aggregate, parts)))
-    for (const { question, answer } of asked) {
-      answer(Promise.all(question.map((group) => answers.get(group)!)))
+    for (const call of calls) {
+      const [first, second] = call
+      if (first && !second) first.answer(askAlone(aggregate, first.question))
+      else askInOne(aggregate, call)
     }
   }
   return (question: Question) =>
