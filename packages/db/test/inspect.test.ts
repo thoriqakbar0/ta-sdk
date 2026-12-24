@@ -64,31 +64,31 @@ create needs the grant CreateContact
 update needs the grant UpdateContact
   takes    the record you read, name (text of 2 to 100 characters, optional), email (email, optional)
   changes  name, email
-  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidRecord, NotUnique
 
 delete needs the grant DeleteContact
   takes    the record you read
-  fails    AccessDenied, InvalidInput, NotFound, Conflict, StillReferenced (only if other records point here)
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidRecord, StillReferenced (only if other records point here)
 
 find needs the grant FindContact
   takes    id (Contact ID)
-  fails    AccessDenied, NotFound
+  fails    AccessDenied, NotFound, InvalidRecord
 
 list needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
-  fails    AccessDenied, InvalidInput
+  fails    AccessDenied, InvalidInput, InvalidRecord
 
 paginate needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived, limit (integer of 1 to 250, optional), after (text, optional), page (integer of at least 1, optional)
-  fails    AccessDenied, InvalidInput
+  fails    AccessDenied, InvalidInput, InvalidRecord
 
 stream needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
-  fails    AccessDenied, InvalidInput
+  fails    AccessDenied, InvalidInput, InvalidRecord
 
 first needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
-  fails    AccessDenied, InvalidInput, NotFound
+  fails    AccessDenied, InvalidInput, NotFound, InvalidRecord
 
 count needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
@@ -106,22 +106,22 @@ aggregate needs the grant ListContact
 archive needs the grant ArchiveContact
   takes    the record you read
   changes  whatever its \`run\` function returns
-  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique, InvalidChange, AlreadyArchived "This contact is already archived.", Quiet, Named
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidRecord, NotUnique, InvalidChange, AlreadyArchived "This contact is already archived.", Quiet, Named
 
 restore needs the grant RestoreContact
   takes    the record you read
   changes  archived to false
-  fails    AccessDenied, InvalidInput, NotFound, Conflict
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidRecord
 
 rename needs the grant RenameContact
   takes    the record you read, name (text of 2 to 100 characters)
   changes  name
-  fails    AccessDenied, InvalidInput, NotFound, Conflict
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidRecord
 
 remark needs the grant RemarkContact
   takes    the record you read, note (text of at least 1 character), by (text, optional)
   changes  whatever its \`set\` function returns
-  fails    AccessDenied, InvalidInput, NotFound, Conflict, NotUnique, InvalidChange
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidRecord, NotUnique, InvalidChange
 `)
 })
 

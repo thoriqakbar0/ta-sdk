@@ -285,9 +285,11 @@ it('has types that say what a page and a stream give', () => {
   expectTypeOf<Deals['items'][number]['title']>().toEqualTypeOf<string>()
   expectTypeOf<Deals['nextCursor']>().toEqualTypeOf<string | null>()
   expectTypeOf<Effect.Error<ReturnType<typeof Deal.paginate>>['_tag']>().toEqualTypeOf<
-    'AccessDenied' | 'InvalidInput'
+    'AccessDenied' | 'InvalidInput' | 'InvalidRecord'
   >()
-  expectTypeOf<Stream.Error<ReturnType<typeof Deal.stream>>['_tag']>().toEqualTypeOf<'AccessDenied'>()
+  expectTypeOf<Stream.Error<ReturnType<typeof Deal.stream>>['_tag']>().toEqualTypeOf<
+    'AccessDenied' | 'InvalidRecord'
+  >()
   // @ts-expect-error the last page has no cursor, so check before reading on
   Deal.paginate({ after: null })
 })

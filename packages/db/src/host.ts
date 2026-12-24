@@ -2,7 +2,7 @@ import * as Domain from '@alchemy.run/domain'
 import type { AggregateKit, AggregateStore, Json, SendResult } from '@alchemy.run/domain/Platform'
 import { reusedBy, sendResultOf, storedResult } from '@alchemy.run/domain/Platform'
 import type { StoredResult } from '@alchemy.run/domain/Platform'
-import { and, asc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { integer, primaryKey, type SQLiteTable, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -23,11 +23,6 @@ const events = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.stream, table.seq] })],
 )
-const states = sqliteTable('ta_states', {
-  stream: text().primaryKey(),
-  version: integer().notNull(),
-  state: text().notNull(),
-})
 const receipts = sqliteTable(
   'ta_receipts',
   {
@@ -38,7 +33,7 @@ const receipts = sqliteTable(
   (table) => [primaryKey({ columns: [table.stream, table.commandId] })],
 )
 
-export const hostTables = [events, states, receipts]
+export const hostTables = [events, receipts]
 
 /**
  * How often a delete refused for a link runs again when no model here explains it.
@@ -54,6 +49,8 @@ export interface RowMapping {
   readonly table: SQLiteTable & Record<string, any>
   readonly links: ReadonlyArray<Link>
   readonly isReadable: (field: string) => boolean
+  /** What a command decides on, as JSON. */
+  readonly stateOf: (row: Record<string, unknown>) => Json
   readonly rows: (drizzle: Database['Service']['drizzle'], event: Json) => ReadonlyArray<Query>
   readonly refused: (columns: ReadonlyArray<string>) => Json | undefined
 }
@@ -120,23 +117,38 @@ const storeAggregate = Effect.fn(function* (
   const { drizzle, write } = yield* Database
   const streamOf = (id: string) => `${kit.name}/${id}`
 
-  /** State and receipt come from one query, so a commit between them cannot be half seen. */
-  const load = (stream: string, commandId: string) =>
-    Effect.map(
+  /**
+   * Domain asks for a state and a version. The row is the only copy of the record, and the log
+   * counts the versions, also of a record that is gone. One query reads it all, so a commit
+   * in between cannot be half seen. D1 allows as many columns in a result as in a table, so
+   * the version and the receipt share the place of the ID.
+   */
+  const load = (id: string, commandId: string) => {
+    const stream = streamOf(id)
+    const { table } = mapping
+    const { id: _, ...columns } = getTableColumns(table)
+    // No model can have an underscore in its name, so none is called this.
+    const last = drizzle
+      .select({ seq: sql`coalesce(max(${events.seq}), 0)`.as('seq') })
+      .from(events)
+      .where(eq(events.stream, stream))
+      .as('ta_last')
+    return Effect.map(
       drizzle
-        .select({ version: states.version, state: states.state, receipt: receipts.result })
-        .from(states)
-        .leftJoin(
-          receipts,
-          and(eq(receipts.stream, states.stream), eq(receipts.commandId, commandId)),
-        )
-        .where(eq(states.stream, stream)),
-      ([row]) => ({
-        version: row?.version ?? 0,
-        state: row ? (JSON.parse(row.state) as Json) : null,
-        receipt: row?.receipt ?? undefined,
-      }),
+        .select({
+          known: sql<string>`json_array(${last.seq}, json(${receipts.result}))`,
+          row: columns,
+        })
+        .from(last)
+        .leftJoin(receipts, and(eq(receipts.stream, stream), eq(receipts.commandId, commandId)))
+        .leftJoin(table, eq(table['id'], id)),
+      ([found]) => {
+        const { known, row } = found!
+        const [version, receipt] = JSON.parse(known) as [number, StoredResult | null]
+        return { version, state: row ? mapping.stateOf({ ...row, id }) : null, receipt: receipt ?? undefined }
+      },
     )
+  }
 
   const eventsOf = (stream: string) =>
     Effect.map(
@@ -148,7 +160,7 @@ const storeAggregate = Effect.fn(function* (
     const stream = streamOf(id)
     const attempt = (left: number): Effect.Effect<SendResult, unknown> =>
       Effect.gen(function* () {
-        const { receipt: seen, ...current } = yield* load(stream, meta.commandId)
+        const { receipt: seen, ...current } = yield* load(id, meta.commandId)
         if (seen) {
           if (reusedBy(seen, meta)) return { _tag: 'Reused', commandId: meta.commandId }
           return sendResultOf(stream, seen, yield* eventsOf(stream))
@@ -158,17 +170,11 @@ const storeAggregate = Effect.fn(function* (
 
         const { version, reply } = decided
         const receipt = storedResult(version, decided.events.length, reply, meta.fingerprint)
-        const state = { version, state: JSON.stringify(decided.state) }
-        const saveState = drizzle.insert(states).values({ stream, ...state })
         const written = yield* write([
           // The primary key refuses a second writer that decided on the same version.
           ...decided.events.map(({ event, envelope }) =>
             drizzle.insert(events).values({ stream, seq: envelope.seq, event, envelope }).toSQL(),
           ),
-          // Without events nothing guards the version, so newer state must stay as it is.
-          decided.events.length > 0
-            ? saveState.onConflictDoUpdate({ target: states.stream, set: state }).toSQL()
-            : saveState.onConflictDoNothing().toSQL(),
           drizzle
             .insert(receipts)
             .values({ stream, commandId: meta.commandId, result: receipt })
@@ -206,7 +212,7 @@ const storeAggregate = Effect.fn(function* (
   const unwatchable = Stream.die(new Error('@ta-sdk/db does not support live reads yet'))
   return {
     send,
-    state: (id) => Effect.orDie(load(streamOf(id), '')),
+    state: (id) => Effect.map(Effect.orDie(load(id, '')), ({ state, version }) => ({ state, version })),
     events: (id) => Effect.orDie(eventsOf(streamOf(id))),
     schedule: () => unsupported,
     unschedule: () => unsupported,

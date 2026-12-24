@@ -20,6 +20,7 @@ import { define, type Definition, maxList, type systemFields, Version } from './
 import {
   type Conflict,
   InvalidInput,
+  type InvalidRecord,
   invalidInput,
   type MissingReference,
   type NotUnique,
@@ -58,7 +59,7 @@ import {
   sourceOf,
 } from './related.ts'
 
-type WriteError = AccessDenied | InvalidInput | NotFound | Conflict
+type WriteError = AccessDenied | InvalidInput | NotFound | Conflict | InvalidRecord
 
 /**
  * What a caller reads, with the model's actions as methods. `Own` is what the model itself
@@ -91,6 +92,7 @@ type DeleteResult<E = StillReferenced> = Effect.Effect<void, WriteError | E, Ope
 
 /**
  * Reads many records in the caller's scope. All of it needs the grant `List<Model>`.
+ * Whatever gives records fails with `InvalidRecord` when one of them does not fit its model.
  * Only `within` on a link to another model also needs the `List` grant of that model.
  * `where` and `orderBy` return a new query, so a query can be
  * kept and reused. Nothing runs until one of the others is yielded, or its stream is run.
@@ -116,7 +118,7 @@ interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole,
   /** At most 1000 records, oldest first unless `orderBy` says otherwise. */
   readonly list: () => Effect.Effect<
     ReadonlyArray<ModelRecord<Name, F, A, Own> & L>,
-    AccessDenied | Invalid,
+    AccessDenied | InvalidRecord | Invalid,
     Operations
   >
   /**
@@ -125,13 +127,21 @@ interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole,
    */
   readonly paginate: (
     request?: PageRequest,
-  ) => Effect.Effect<Page<ModelRecord<Name, F, A, Own> & L>, AccessDenied | InvalidInput, Operations>
+  ) => Effect.Effect<
+    Page<ModelRecord<Name, F, A, Own> & L>,
+    AccessDenied | InvalidRecord | InvalidInput,
+    Operations
+  >
   /** Every record that matches, read in batches of 250 as you take them. Access is checked on each. */
-  readonly stream: () => Stream.Stream<ModelRecord<Name, F, A, Own> & L, AccessDenied | Invalid, Operations>
+  readonly stream: () => Stream.Stream<
+    ModelRecord<Name, F, A, Own> & L,
+    AccessDenied | InvalidRecord | Invalid,
+    Operations
+  >
   /** The record `list` would give first. Fails with `NotFound` when there is none. */
   readonly first: () => Effect.Effect<
     ModelRecord<Name, F, A, Own> & L,
-    AccessDenied | NotFound | Invalid,
+    AccessDenied | NotFound | InvalidRecord | Invalid,
     Operations
   >
   /** How many records match, also past what `list` returns. */
@@ -161,7 +171,11 @@ export interface Query<
   /** Finds one record that the query holds. Needs the same grant as the rest of the query. */
   readonly find: (
     id: IdOf<Name>,
-  ) => Effect.Effect<ModelRecord<Name, F, A, Own> & L, AccessDenied | NotFound | InvalidInput, Operations>
+  ) => Effect.Effect<
+    ModelRecord<Name, F, A, Own> & L,
+    AccessDenied | NotFound | InvalidRecord | InvalidInput,
+    Operations
+  >
 }
 
 type SystemField = (typeof systemFields)[number]
@@ -272,7 +286,7 @@ interface ModelMembers<Name extends string, F extends Fields, A, R extends boole
   /** Finds one record in the caller's scope. Needs the grant `Find<Model>`. */
   readonly find: (
     id: IdOf<Name>,
-  ) => Effect.Effect<ModelRecord<Name, F, A, OwnOf<R>>, AccessDenied | NotFound, Operations>
+  ) => Effect.Effect<ModelRecord<Name, F, A, OwnOf<R>>, AccessDenied | NotFound | InvalidRecord, Operations>
   /**
    * Tells whether text, such as part of a URL, is one of this model's IDs. It
    * does not look the record up.
@@ -429,7 +443,7 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
     { loads = [], whole = false, by }: Partial<Pick<Source, 'loads' | 'whole' | 'by'>> = {},
   ): Query<Name, F, A, any, any, any> & { readonly [source]: Source } => {
     const run = (
-      read: 'all' | 'first' | 'count' | 'page' | 'aggregate',
+      read: 'all' | 'first' | 'count' | 'exists' | 'page' | 'aggregate',
       page: PageRequest = {},
       also: { readonly each?: object; readonly aggregates?: ReadonlyArray<CheckedAggregate> } = {},
     ) => Effect.flatMap(chosen, (query) => call(from.operation, { read, ...query, page, ...also }))
@@ -531,7 +545,7 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
           ),
         ) as never,
       count: () => run('count'),
-      exists: () => Effect.map(run('first'), (records: ReadonlyArray<object>) => records.length > 0),
+      exists: () => Effect.map(run('exists'), (found: number) => found > 0),
       aggregate: (asked) => {
         // Checked and copied here, as `where` does.
         const valid = Exit.map(from.aggregates.decode(asked), (named) =>

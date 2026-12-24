@@ -31,6 +31,8 @@ interface QueryKind extends QueryEffectHKTBase {
 export class Database extends Context.Service<
   Database,
   {
+    /** The most columns a table can have, when that is few enough for a model to reach. */
+    readonly maxColumns?: number
     readonly drizzle: Pick<
       SQLiteEffectDatabase<QueryKind, unknown>,
       'select' | 'insert' | 'update' | 'delete'
