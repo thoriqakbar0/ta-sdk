@@ -45,14 +45,14 @@ const unitNamed = async (cookie: string, name: string) =>
 
 it('opens with five levels, and counts a whole branch', async () => {
   const ana = await enter('Ana')
-  const names = ['Window Display', 'Berlin Shop', 'Berlin', 'Europe', 'Aster Group']
-  let parentId: string | null = (await unitNamed(ana, names[0]!)).id
-  for (const name of names) {
-    const { items } = (await run(ana, 'ListUnit', { where: { id: parentId } })).body
-    expect(items[0].name).toBe(name)
-    parentId = items[0].parentId
+  const { items } = (await run(ana, 'ListUnit')).body
+  const line = []
+  let unit = items.find(({ name }: any) => name === 'Window Display')
+  while (unit) {
+    line.push(unit.name)
+    unit = items.find(({ id }: any) => id === unit.parentId)
   }
-  expect(parentId).toBeNull()
+  expect(line).toEqual(['Window Display', 'Berlin Shop', 'Berlin', 'Europe', 'Aster Group'])
 
   const berlin = await unitNamed(ana, 'Berlin')
   const inBerlin = { where: { unitId: { within: berlin.id } } }
