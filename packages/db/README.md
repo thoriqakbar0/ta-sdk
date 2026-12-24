@@ -139,6 +139,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   per record. For the next page of a company's deals, use
   `top.where({ companyId: company.id })` with its `nextCursor`. A read that could give
   more than 40,000 records in all fails with `InvalidInput` before it starts.
+  On D1, a model with 95 fields, the most it can hold, can be listed but not loaded.
 - **Streams.** `open.stream()` is an Effect `Stream` of every match, however many.
   It reads 250 at a time as you take them, and checks access each time, so a revoked
   grant ends it with `AccessDenied`. It is not a snapshot: it reads on from its place,
