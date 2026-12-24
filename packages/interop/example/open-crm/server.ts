@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { stripTypeScriptTypes } from 'node:module'
 import type { AddressInfo } from 'node:net'
-import { Readable } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
 import { client } from '@ta-sdk/interop/client'
 import { Api, App, Auth } from './crm.ts'
 
@@ -68,7 +68,8 @@ const toRequest = (request: IncomingMessage) => {
   return new Request(new URL(url, `http://${host}`), {
     method,
     headers,
-    ...(hasBody ? { body: Readable.toWeb(request) as ReadableStream, duplex: 'half' } : {}),
+    // Through a pipe, so that a body refused halfway does not close the connection before the refusal is sent.
+    ...(hasBody ? { body: Readable.toWeb(request.pipe(new PassThrough())) as ReadableStream, duplex: 'half' } : {}),
   })
 }
 
@@ -77,6 +78,8 @@ const answer = async (request: IncomingMessage, response: ServerResponse) => {
   if (path.startsWith('/api/')) {
     const isAuth = path.startsWith('/api/auth/')
     const reply = await (isAuth ? Auth.fetch : fetch)(toRequest(request))
+    // Lets the rest of a refused body pass, unread.
+    request.unpipe().resume()
     // As a map, so that several cookies stay several headers.
     response.setHeaders(reply.headers)
     response.writeHead(reply.status)
