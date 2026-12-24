@@ -225,8 +225,11 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
     const inspected = operations[key]
     const inputs = inspected?.input
     const takesNothing = input === nothing
-    const optional = inputs && Object.values(inputs).every(({ required }) => !required)
-    const given = optional ? Schema.optionalKey(input) : input
+    const whole: Partial<Json> = inspected?.inputAsJson ?? {}
+    const needed = inputs
+      ? Object.values(inputs).some(({ required }) => required)
+      : whole.type !== 'object' || 'required' in whole
+    const given = needed ? input : Schema.optionalKey(input)
     prepared[key] = {
       kind: 'change',
       description: [

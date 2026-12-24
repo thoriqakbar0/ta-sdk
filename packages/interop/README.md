@@ -82,13 +82,15 @@ import type { Api } from './crm.ts'
 
 const crm = client<typeof Api>('/api', { headers: () => ({ authorization: `Bearer ${token}` }) })
 
-const deal = await crm.FirstDeal({ where: { stage: 'open' }, orderBy: { amount: 'desc' } })
+const { items } = await crm.ListDeal({ where: { stage: 'open' }, orderBy: { amount: 'desc' } })
 
-try {
-  await crm.WinDeal({ id: deal.id, revision: deal.revision })
-} catch (error) {
-  if (crm.WinDeal.refused(error) && error.code === 'Conflict') reload()
-  else throw error
+const win = async ({ id, revision }: (typeof items)[number]) => {
+  try {
+    await crm.WinDeal({ id, revision })
+  } catch (error) {
+    if (crm.WinDeal.refused(error) && error.code === 'Conflict') location.reload()
+    else throw error
+  }
 }
 ```
 
@@ -98,7 +100,12 @@ every call to it stops compiling.
 
 - **What it takes.** The same input as the [HTTP](#http) route, and nothing more.
   Passing a whole record, as in `crm.WinDeal(deal)`, does not compile: pass its
-  `id` and `revision`.
+  `id` and `revision`. An id from elsewhere, such as the page's address, is plain text
+  to TypeScript, so cast it. The app checks it.
+- **What JSON would lose.** `NaN` and an invalid `Date` would arrive as `null` and empty
+  the field. An `undefined` condition would vanish and match everything. The client
+  refuses all three with `InvalidInput` and sends nothing. Only at the top level does
+  `undefined` count as left out, as in `ListDeal({ after: undefined })`.
 - **What it gives.** Plain data, without action methods. A moment such as
   `createdAt` is ISO text, because that is what JSON holds. You may send a `Date`.
   Replies are not checked against the types, so deploy the page and the app together.
@@ -108,12 +115,14 @@ every call to it stops compiling.
   `code` after it does not compile. `code` is `undefined` when the app itself is at
   fault. The type also lists an action's error that has no public message, but such an
   error arrives without its code.
-- **When nobody answers.** The promise rejects with `NoAnswer`. A change may still
+- **When nobody answers.** The promise rejects with `NoAnswer`, also when a proxy answers
+  in the app's place. A change may still
   have gone through, so read the record again before you repeat it. The client never
   repeats a call by itself.
 - **Who is calling.** `headers` can be a function. It is asked before each call.
-- **Stopping.** `crm.ListDeal(input, { signal })` takes an `AbortSignal`. The app may
-  still finish what it started.
+- **Stopping.** `crm.ListDeal(input, { signal })` takes an `AbortSignal`. The
+  promise rejects with the signal's own reason. If nothing was sent yet, nothing is.
+  Otherwise the app may still finish what it started.
 - **In one process.** `client<typeof Api>('http://localhost/api', { fetch })` with the
   `fetch` of `Api.serve(App)` runs the same checks with no network, which suits tests.
 

@@ -15,6 +15,7 @@ import { SQLite } from '@ta-sdk/db/sqlite'
 import { api } from '@ta-sdk/interop/http'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
 import { afterEach, describe, expect, expectTypeOf, it } from 'vitest'
 
 const DealNotOpen = error('DealNotOpen', {
@@ -39,6 +40,10 @@ const Deal = model('Deal', {
       return { stage: 'won' }
     },
   },
+  note: {
+    input: Schema.Struct({ why: Schema.optionalKey(Schema.String) }),
+    set: (_, { why = 'none' }) => ({ title: why }),
+  },
   crash: { run: () => Effect.die(new Error('secret')) },
 })
 
@@ -56,7 +61,7 @@ const Api = api(
   [
     expose(Company, ['create', 'list']),
     expose(Deal, [
-      'create', 'update', 'delete', 'find', 'list', 'first', 'count', 'exists', 'rename', 'win', 'crash',
+      'create', 'update', 'delete', 'find', 'list', 'first', 'count', 'exists', 'rename', 'win', 'note', 'crash',
     ]),
   ],
   { path: '/api' },
@@ -77,7 +82,7 @@ const start = (person = 'ana') => {
           id === 'eve'
             ? ['ListDeal']
             : ['CreateCompany', 'ListCompany'].concat(
-                ['Create', 'Update', 'Delete', 'Find', 'List', 'Rename', 'Win', 'Crash'].map(
+                ['Create', 'Update', 'Delete', 'Find', 'List', 'Rename', 'Win', 'Note', 'Crash'].map(
                   (verb) => `${verb}Deal`,
                 ),
               ),
@@ -131,6 +136,34 @@ describe('a call', () => {
     expect(await crm.CountDeal({ where: { createdAt: { min: made.createdAt } } })).toEqual({ count: 1 })
     expect(await crm.ExistsDeal({ where: { amount: { min: 8 } } })).toEqual({ exists: false })
     expect(await crm.DeleteDeal({ id, revision: 4 })).toEqual({ deleted: id })
+  })
+
+  it('can leave out an action input that needs nothing', async () => {
+    const { crm } = start()
+    const { id } = await crm.CreateDeal({ title: 'Site', amount: 5 })
+    expect((await crm.NoteDeal({ id, revision: 1 })).title).toBe('none')
+    expect((await crm.NoteDeal({ id, revision: 2, input: { why: 'late' } })).title).toBe('late')
+  })
+
+  it('refuses what JSON would turn into something else', async () => {
+    const { crm } = start()
+    const closesAt = new Date('2027-01-31T09:00:00Z')
+    const made = await crm.CreateDeal({ title: 'Site', amount: 5, closesAt })
+    const { id } = made
+    const changes = { amount: Number('12,5'), closesAt: new Date('nope'), title: undefined }
+    const refusal = await failure(crm.UpdateDeal({ id, revision: 1, changes }))
+    expect(crm.UpdateDeal.refused(refusal)).toBe(true)
+    expect(refusal).toMatchObject({
+      code: 'InvalidInput',
+      detail:
+        'changes.amount: Expected a finite number\nchanges.closesAt: Expected a real date\n' +
+        'changes.title: Expected a value, or leave it out',
+    })
+    expect(await crm.FindDeal({ id })).toEqual(made)
+    // It would count every deal.
+    const all = await failure(crm.CountDeal({ where: { title: undefined } }))
+    expect(all).toMatchObject({ code: 'InvalidInput' })
+    expect((await crm.ListDeal({ after: undefined })).items).toEqual([made])
   })
 
   it('knows only what the API offers and what each operation takes', () => {
@@ -233,6 +266,8 @@ describe('no answer', () => {
     for (const reply of [
       new Response('<h1>Bad gateway</h1>', { status: 502 }),
       Response.json({ error: 'busy' }, { status: 503 }),
+      Response.json({ message: 'Endpoint request timed out' }, { status: 504 }),
+      Response.json(null, { status: 500 }),
       new Response('{"items":[', { status: 200 }),
     ]) {
       const error = await failure(answering(async () => reply).ListDeal())
@@ -242,18 +277,35 @@ describe('no answer', () => {
   })
 
   it('stops waiting when asked, with your own reason', async () => {
-    const { signal, abort } = (() => {
-      const controller = new AbortController()
-      return { signal: controller.signal, abort: () => controller.abort('left the page') }
-    })()
-    const waiting = answering(
-      (request) =>
-        new Promise((_, reject) => {
-          request.signal.addEventListener('abort', () => reject(request.signal.reason))
-        }),
-    ).ListDeal({}, { signal })
-    abort()
+    const controller = new AbortController()
+    // This fetch never answers, and does not know about the signal.
+    const waiting = answering(() => new Promise(() => {})).ListDeal({}, { signal: controller.signal })
+    controller.abort('left the page')
     expect(await failure(waiting)).toBe('left the page')
+  })
+
+  it('sends nothing when stopped before it could', async () => {
+    const { crm } = start()
+    const stopped = { signal: AbortSignal.abort('stop') }
+    expect(await failure(crm.CreateDeal({ title: 'ghost', amount: 1 }, stopped))).toBe('stop')
+    expect(await crm.CountDeal()).toEqual({ count: 0 })
+
+    let sent = 0
+    const controller = new AbortController()
+    let give = (_: HeadersInit) => {}
+    const slow = client<typeof Api>('https://crm.example/api', {
+      headers: () => new Promise((resolve) => (give = resolve)),
+      fetch: async () => {
+        sent += 1
+        return Response.json({ count: 0 })
+      },
+    })
+    const waiting = slow.CountDeal({}, { signal: controller.signal })
+    controller.abort('stop')
+    expect(await failure(waiting)).toBe('stop')
+    give({})
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(sent).toBe(0)
   })
 })
 
@@ -277,8 +329,17 @@ describe('client', () => {
     ])
   })
 
-  it('can be awaited and passed around like any value', async () => {
-    const crm = client<typeof Api>('https://crm.example/api')
+  it('can be awaited, printed and passed around without calling anything', async () => {
+    const urls: Array<string> = []
+    const crm = client<typeof Api>('https://crm.example/api/', {
+      fetch: async ({ url }) => {
+        urls.push(url)
+        return Response.json({ count: 0 })
+      },
+    })
+    expect([JSON.stringify(crm), String(crm)]).toEqual(['{}', '[object Object]'])
+    await crm.CountDeal()
+    expect(urls).toEqual(['https://crm.example/api/CountDeal'])
     expect(await Promise.resolve(crm)).toBe(crm)
     expect(crm.WinDeal).toBe(crm.WinDeal)
   })

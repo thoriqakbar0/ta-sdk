@@ -219,7 +219,7 @@ form.addEventListener('submit', (event) => {
     const amount = amountInput.value.replaceAll(/[\s,$]/g, '')
     try {
       // The app checks the values, so its rules live in one place.
-      // NaN is not a number the app takes, so it says what is wrong with the amount.
+      // NaN is refused as the amount, which marks the field.
       const deal = await crm.CreateDeal({ title, amount: amount === '' ? NaN : Number(amount) })
       form.reset()
       markFields('')
