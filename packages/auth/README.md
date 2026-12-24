@@ -125,7 +125,8 @@ outside. Its own object is `Auth.native`, for your server's code.
   `X-Forwarded-For` header. When it finds none, everybody shares one count, so a few
   wrong passwords can make others wait. Set a limit in front of the app as well.
 - **Tables.** `Auth.createTables()` creates the ones that are missing, for local use
-  until migrations exist. A database made before roles in one branch gets the table `branchRole`, and keeps its people.
+  until migrations exist. A database made before roles in one branch needs it once more: it gets the table
+  `branchRole` and keeps its people. Until then every log in and every call fails, because all of them read that table.
 
 ## Not built yet
 
