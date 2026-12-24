@@ -15,7 +15,9 @@ interface Props {
 export function Money({ amount, unknown = '' }: Props) {
   const { items, problem } = useList(crm.ListMoney, { limit: 1 })
   // Without an answer the currency is not known, so the amount stands without one.
-  if (!items) return problem ? amount.toLocaleString('en-US') + unknown : '…'
+  // An older answer is still in `items` then, and the currency may have changed since.
+  if (problem) return amount.toLocaleString('en-US') + unknown
+  if (!items) return '…'
   const currency = items[0]?.currency ?? usual
   return amount.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: 0 })
 }

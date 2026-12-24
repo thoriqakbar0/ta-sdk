@@ -20,8 +20,13 @@ export const useCounts = ({ count }: Model, wheres: ReadonlyArray<Where>) => {
 export const statesOf = ({ choices = [], nullable }: Field): ReadonlyArray<string | null> =>
   nullable ? [...choices, null] : choices
 
+/** The states that records matching `filters` can stand in: all of them, or the one it asks for. */
+export const statesWithin = (state: Field, filters: Where): ReadonlyArray<string | null> =>
+  statesOf(state).filter((value) => !(state.name in filters) || filters[state.name] === value)
+
 export interface StateCounts {
   readonly all: number | undefined
+  /** `undefined` too for a state the filters leave out. */
   readonly in: (state: string | null) => number | undefined
   readonly problem: Problem | undefined
 }
@@ -29,8 +34,10 @@ export interface StateCounts {
 /** How many records there are in all, and in each state. */
 export const useStateCounts = (model: Model, filters: Where = {}): StateCounts => {
   const { state } = model
-  const states = state ? statesOf(state) : []
+  const states = state ? statesWithin(state, filters) : []
   const inState = states.map((value) => ({ ...filters, [state!.name]: value }))
   const { counts, problem } = useCounts(model, [filters, ...inState])
-  return { all: counts?.[0], in: (value) => counts?.[1 + states.indexOf(value)], problem }
+  const inOne = (value: string | null) =>
+    states.includes(value) ? counts?.[1 + states.indexOf(value)] : undefined
+  return { all: counts?.[0], in: inOne, problem }
 }

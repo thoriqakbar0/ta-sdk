@@ -114,11 +114,13 @@ function Records({ model, parts, views, top }: RecordsProps) {
   const page = pageOf(model)
   const place = { page, query }
   const asked = readQuery(model, query, treesIn(useMyModels()))
-  const counts = useStateCounts(model, asked.filters)
   const [shown, setShown] = useState<ReadonlyArray<Saved>>()
   const hasRoomBeside = useMedia('(min-width: 75rem)')
   const allViews = viewsOf(model, views)
   const view = readView(allViews, query)
+  // The board counts its columns itself.
+  const counted = view === 'board' ? { ...model, count: undefined } : model
+  const counts = useStateCounts(counted, asked.filters)
   const View = view && (views[view] || usualViews[view])
 
   const one = oneOf(model)

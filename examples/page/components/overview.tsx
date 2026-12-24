@@ -4,11 +4,11 @@ import { linkTo } from '../lib/address.ts'
 import { stateBars, weeksAround } from '../lib/chart.ts'
 import { useCounts, useStateCounts } from '../lib/counts.ts'
 import { addDays, isDated, rangeOf, sayDate, today } from '../lib/days.ts'
-import { readQuery } from '../lib/list-query.ts'
+import { filtersIn } from '../lib/list-query.ts'
 import { treesIn, useModelOf, useMyModels } from '../lib/models.ts'
 import { pageName, pageOf, useHasPage, usePageModels } from '../lib/pages.ts'
 import { useTold } from '../lib/problems.ts'
-import { drawSum, type Sum, type SumOf, summedField, useStateSums, useSums } from '../lib/sums.ts'
+import { drawSum, sayEmpty, type Sum, type SumOf, summedField, useStateSums, useSums } from '../lib/sums.ts'
 import { labelOf, manyOf } from '../lib/words.ts'
 import { BarChart, LineChart, NumberChart } from './chart.tsx'
 import { Page } from './page.tsx'
@@ -20,7 +20,8 @@ interface OverviewProps {
   children?: ReactNode
   /**
    * What to add up, by the name of its model, such as `{ Deal: { field: 'amount' } }`. It gets a
-   * number, and a chart by state among the usual ones.
+   * chart by state. A model without a state gets one number: won and lost deals together would
+   * mean nothing.
    */
   sums?: Readonly<Record<string, Sum>>
 }
@@ -41,7 +42,7 @@ export function Overview({ children, sums = noSums }: OverviewProps) {
               return (
                 <Fragment key={model.name}>
                   {model.count && <Total model={model} />}
-                  {sum && <Total model={model} sum={sum} />}
+                  {sum && !model.state && <Total model={model} sum={sum} />}
                 </Fragment>
               )
             })}
@@ -75,7 +76,7 @@ const newDays = 30
 
 /** Some of the records, such as those of one branch. */
 export interface Part {
-  /** What narrows them, as in the address of their list. */
+  /** What narrows them, as in the address of their list: a state, a link, a choice, or yes or no. */
   readonly query: Readonly<Record<string, string>>
   /** How a chart says it, such as `in Nordics`. */
   readonly name: string
@@ -84,7 +85,7 @@ const everything: Part = { query: {}, name: '' }
 
 const useFilters = (model: Model, { query }: Part) => {
   const trees = treesIn(useMyModels())
-  return readQuery(model, query, trees).filters
+  return filtersIn(model, query, trees)
 }
 
 interface TotalProps {
@@ -102,19 +103,16 @@ export function Total({ model, only = everything, sum }: TotalProps) {
 }
 
 function SumTotal({ model, only, field, sum }: Summed & { only: Part }) {
-  const { count, sums, problem } = useSums(model, sum, useFilters(model, only), [{}])
+  const { sums, problem } = useSums(model, sum, useFilters(model, only), [{}])
   useTold(problem)
-  const [value] = sums
   const name = sumName(model, field)
-  if (count === undefined || value === undefined) {
-    return problem ? <NotSummed name={name} /> : <div className="overview-waiting" />
-  }
+  if (!sums) return problem ? <NotSummed name={name} /> : <div className="overview-waiting" />
   return (
     <NumberChart
       title={name}
-      value={value}
+      value={sums.parts[0]!.sum}
       draw={(value) => drawSum(sum, value)}
-      note={saySummed(count, model, only)}
+      note={saySummed(sums, model, field, only)}
       link={linkTo({ page: pageOf(model), query: only.query })}
     />
   )
@@ -198,17 +196,17 @@ function StateChart({ model, state, only }: StateChartProps) {
 }
 
 function SumChart({ model, state, only, field, sum }: StateChartProps & Summed) {
-  const sums = useStateSums(model, sum, useFilters(model, only))
+  const { sums, in: inState, problem } = useStateSums(model, sum, useFilters(model, only))
   const hasPage = useHasPage(model)
-  useTold(sums.problem)
+  useTold(problem)
   const name = `${sumName(model, field)} by ${labelOf(state).toLowerCase()}`
-  if (sums.count === undefined) return sums.problem ? <NotSummed name={name} /> : <Waiting />
+  if (!sums) return problem ? <NotSummed name={name} /> : <Waiting />
   return (
     <BarChart
       title={name}
-      covers={saySummed(sums.count, model, only)}
+      covers={saySummed(sums, model, field, only)}
       draw={(value) => drawSum(sum, value)}
-      bars={stateBars(model, state, sums.in, hasPage, only.query)}
+      bars={stateBars(model, state, (value) => inState(value)?.sum, hasPage, only.query)}
     />
   )
 }
@@ -219,8 +217,18 @@ const sayAll = (all: number, model: Model, { name }: Part) => {
   return [all === 0 ? `There are no ${manyOf(model)} yet` : word, name].join(' ').trim()
 }
 
-const saySummed = (count: number, model: Model, only: Part) =>
-  sayAll(count, model, only) + (count > 1 ? ', added up' : '')
+/** Records without a number are in no sum, so it may not say that it covers them. */
+export const saySummed = (
+  { all, empty }: { readonly all: number; readonly empty: number },
+  model: Model,
+  field: Field,
+  only: Part = everything,
+) => {
+  if (empty === 0) return sayAll(all, model, only) + (all > 1 ? ', added up' : '')
+  const summed = (all - empty).toLocaleString('en-US')
+  const some = `${summed} of ${all.toLocaleString('en-US')} ${manyOf(model)} ${only.name}`.trim()
+  return `${some}, added up. ${sayEmpty(empty, field)}`
+}
 
 const weeksBefore = 4
 const weeksAfter = 7
