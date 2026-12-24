@@ -146,3 +146,47 @@ it('outlines each operation as facts a page can draw from, and nothing private',
   expect(win?.outline).toEqual({ ...deal, key: 'win', sets: { stage: 'won' } })
   expect(rename?.outline).toEqual({ ...deal, key: 'rename', input: { title: { ...title, required: true } } })
 })
+
+it('outlines the simple fields of an Effect Schema, and says when there is more to it', () => {
+  const outlineOf = (input: Schema.Codec<any, any>) => {
+    const actions = { plan: { input, set: () => ({ note: 'x' }) } }
+    const Visit = model('Visit', { note: text.editable() }).actions(actions)
+    const [plan] = expose(Visit, ['plan'])
+    // As a page gets it: through JSON.
+    const { input: outlined, undescribed } = JSON.parse(JSON.stringify(plan!.outline))
+    return { input: outlined, undescribed }
+  }
+  const plain = { nullable: false, required: true }
+  const simple = Schema.Struct({
+    reason: Schema.String.check(Schema.isMinLength(3), Schema.isMaxLength(200)),
+    code: Schema.String.check(Schema.isPattern(/^[A-Z]+$/)),
+    guests: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
+    price: Schema.NullOr(Schema.Number.check(Schema.isGreaterThan(0))),
+    at: Schema.Date,
+    isUrgent: Schema.optionalKey(Schema.Boolean),
+    room: Schema.optional(Schema.NullOr(Schema.Literals(['red', 'blue']))),
+    // A caller sends this one as text.
+    size: Schema.NumberFromString,
+  })
+  expect(outlineOf(simple)).toEqual({
+    input: {
+      reason: { ...plain, type: 'text', min: 3, max: 200 },
+      code: { ...plain, type: 'text' },
+      guests: { ...plain, type: 'integer', min: 1, max: 8 },
+      price: { ...plain, type: 'number', nullable: true },
+      at: { ...plain, type: 'datetime' },
+      isUrgent: { ...plain, type: 'boolean', required: false },
+      room: { type: 'oneOf', nullable: true, required: false, choices: ['red', 'blue'] },
+      size: { ...plain, type: 'text' },
+    },
+  })
+  const name = { name: { ...plain, type: 'text' } }
+  const parts = [Schema.Array(Schema.String), Schema.Struct({ x: Schema.String }), Schema.Literals([1, 2])]
+  for (const part of parts) {
+    const both = Schema.Struct({ name: Schema.String, part })
+    expect(outlineOf(both)).toEqual({ input: name, undescribed: true })
+  }
+  const either = Schema.Union([Schema.Struct({ a: Schema.String }), Schema.Struct({ b: Schema.String })])
+  expect(outlineOf(either)).toEqual({ undescribed: true })
+  expect(outlineOf(Schema.Record(Schema.String, Schema.String))).toEqual({ input: {}, undescribed: true })
+})

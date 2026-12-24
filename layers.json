@@ -43,6 +43,7 @@
       "packages": [
         "packages/db/src/app.ts",
         "packages/db/src/inspect.ts",
+        "packages/db/src/outline-schema.ts",
         "packages/db/src/exposed-types.ts",
         "packages/db/src/expose.ts",
         "packages/db/src/index.ts"

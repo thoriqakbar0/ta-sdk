@@ -28,8 +28,16 @@ export interface OperationOutline {
   readonly key: string
   /** What a caller reads of each record, beside its `id`, `revision` and times. */
   readonly fields: Readonly<Record<string, OutlinedField>>
-  /** What a caller fills in. Missing when that is nothing, or when an Effect Schema describes it. */
+  /**
+   * What a caller fills in. Missing when that is nothing. A rule without a word here, such as a
+   * pattern, is left out: the operation still checks it, and refuses what breaks it.
+   */
   readonly input?: Readonly<Record<string, OutlinedField & { readonly required: boolean }>>
+  /**
+   * There is more to fill in than `input` says, such as a list or an object. A page cannot draw
+   * a form for that by itself. The JSON Schema of the operation describes it in full.
+   */
+  readonly undescribed?: true
   /** The values it always sets. A record that has them already needs no button for it. */
   readonly sets?: Readonly<Record<string, unknown>>
 }

@@ -1,16 +1,35 @@
+import { date, expose, model, oneOf, text } from '@ta-sdk/db'
 import { client } from '@ta-sdk/interop/client'
-import { type InputField, readModels, type Saved } from '@ta-sdk/react'
+import { api } from '@ta-sdk/interop/http'
+import { type InputField, type Model, OperationsProvider, readModels, type Saved } from '@ta-sdk/react'
+import { Effect } from 'effect'
+import { createElement, type ReactNode } from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Api } from '../crm.ts'
 import { linkTo, readAddress } from '../page/lib/address.ts'
+import { stateBars, ticksFor, weeksAround } from '../page/lib/chart.ts'
+import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from '../page/lib/days.ts'
 import { matching, pagesAndActions } from '../page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
 import { readQuery, withSort, withValue } from '../page/lib/list-query.ts'
+import { ModelsContext } from '../page/lib/models.ts'
+import { movesFor, movesOf } from '../page/lib/moves.ts'
+import { LeftOutContext, pageName, pageOf, usePageModels } from '../page/lib/pages.ts'
+import { LinkNames } from '../page/components/link-names.tsx'
+import { Overview } from '../page/components/overview.tsx'
+import { Value } from '../page/components/value.tsx'
 import { nameOf, sayAgo, textOf } from '../page/lib/values.ts'
+import { readView, viewsOf, withView } from '../page/lib/views.ts'
 import { labelOf, manyOf, verbOf } from '../page/lib/words.ts'
 
 const models = readModels(Api.outline, client('http://crm.example'))
 const deal = models.find(({ name }) => name === 'Deal')!
+/** What a page draws for somebody who may see these models, before any answer is in. */
+const drawn = (shown: ReadonlyArray<Model>, children: ReactNode) =>
+  renderToString(
+    createElement(OperationsProvider, null, createElement(ModelsContext, { value: shown }, children)),
+  )
 const booking: Saved = { id: 'deal_1', revision: 1, title: 'Booking system', stage: 'proposal' }
 
 afterEach(() => {
@@ -26,7 +45,7 @@ describe('words', () => {
   })
 
   it('names several of anything', () => {
-    expect(models.map(manyOf)).toEqual(['deals', 'companies', 'people', 'tasks'])
+    expect(models.map(manyOf)).toEqual(['deals', 'companies', 'people', 'tasks', 'moneys'])
     const names = ['OrderLine', 'Branch', 'Day', 'SalesPerson']
     expect(names.map((name) => manyOf({ name }))).toEqual(['order lines', 'branches', 'days', 'sales people'])
   })
@@ -233,7 +252,13 @@ describe('a form', () => {
 })
 
 describe('find', () => {
-  const all = pagesAndActions(models)
+  const pages = [{ name: 'Settings', address: 'settings', icon: 'settings' }] as const
+  const listed = models.map((model) => ({
+    name: pageName(model),
+    address: pageOf(model),
+    icon: 'list' as const,
+  }))
+  const all = pagesAndActions([...listed, ...pages], models)
 
   it('finds pages and what may be added, and puts names that start with the text first', () => {
     expect(matching(all, 'deal').map(({ name }) => name)).toEqual(['Deals', 'Add deal'])
@@ -242,7 +267,145 @@ describe('find', () => {
   })
 
   it('offers nothing to add to somebody who may not', () => {
-    const [reader] = pagesAndActions([{ ...deal, create: undefined }]).filter(({ kind }) => kind === 'action')
+    const all = pagesAndActions([], [{ ...deal, create: undefined }])
+    const [reader] = all.filter(({ kind }) => kind === 'action')
     expect(reader).toBeUndefined()
+  })
+})
+
+describe('views', () => {
+  const company = models.find(({ name }) => name === 'Company')!
+
+  it('are those the model has a state or a date for, without the ones the app left out', () => {
+    expect(viewsOf(deal, {})).toEqual(['list', 'board', 'calendar'])
+    expect(viewsOf(company, {})).toEqual(['list'])
+    expect(viewsOf(deal, { list: false, calendar: false })).toEqual(['board'])
+  })
+
+  it('stand in the address, and the first one needs no word there', () => {
+    const all = viewsOf(deal, {})
+    expect(withView({ stage: 'won' }, 'board', all)).toEqual({ stage: 'won', view: 'board' })
+    expect(withView({ stage: 'won', view: 'board' }, 'list', all)).toEqual({ stage: 'won' })
+    expect(readView(all, {})).toBe('list')
+    expect(readView(all, { view: 'board' })).toBe('board')
+    expect(readView(all, { view: 'map' })).toBe('list')
+  })
+})
+
+describe('moves on the board', () => {
+  it('come from the model, or from the app where the code of an action decides', () => {
+    const task = models.find(({ name }) => name === 'Task')!
+    const named = (moves: ReturnType<typeof movesOf>) => moves.map(({ action, to }) => [action.key, to])
+    expect(named(movesOf(task, {}))).toEqual([['finish', 'done'], ['reopen', 'to do']])
+    expect(movesOf(deal, {})).toEqual([])
+    const moves = movesOf(deal, { propose: 'proposal', win: 'won' })
+    expect(named(moves)).toEqual([['propose', 'proposal'], ['win', 'won']])
+    expect(named(movesFor(moves, booking, 'stage'))).toEqual([['win', 'won']])
+    expect(movesFor(moves, booking, 'stage', () => false)).toEqual([])
+  })
+
+  it('may lead to no state at all', () => {
+    const priority = oneOf('low', 'high').nullable().default(null).readonly()
+    const Ticket = model('Ticket', { title: text.editable(), priority }).actions({
+      raise: { set: { priority: 'high' } },
+      clear: { set: { priority: null } },
+      forget: { run: () => Effect.succeed({ priority: null }) },
+    })
+    const tickets = api('Desk', [expose(Ticket, ['list', 'raise', 'clear', 'forget'])])
+    const [ticket] = readModels(tickets.outline, client('http://desk.example'))
+    const urgent: Saved = { id: 'ticket_1', revision: 1, priority: 'high' }
+    const moves = movesFor(movesOf(ticket!, { forget: null }), urgent, 'priority')
+    expect(moves.map(({ action, to }) => [action.key, to])).toEqual([['clear', null], ['forget', null]])
+  })
+})
+
+describe('days', () => {
+  it('find every day of a month, and the month beside it', () => {
+    expect([daysOfMonth('2028-02').length, daysOfMonth('2027-12').at(-1)]).toEqual([29, '2027-12-31'])
+    expect([moveMonth('2027-01', -1), moveMonth('2027-12', 1)]).toEqual(['2026-12', '2028-01'])
+    vi.useFakeTimers({ now: new Date('2026-05-10T12:00:00Z') })
+    expect(['2027-03', '2027-13', 'x', undefined].map(readMonth)).toEqual([
+      '2027-03',
+      '2026-05',
+      '2026-05',
+      '2026-05',
+    ])
+  })
+
+  it('go by the clock of the person, also when it changes that day', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    const moment = { type: 'datetime' }
+    expect(dayOf('2026-05-10T03:00:00.000Z', moment)).toBe('2026-05-09')
+    expect(dayOf('2026-05-10', { type: 'date' })).toBe('2026-05-10')
+    expect(dayOf(null, moment)).toBeUndefined()
+    // That night the clock went forward, so the day has 23 hours.
+    expect(rangeOf(moment, '2026-03-08', '2026-03-08')).toEqual({
+      min: '2026-03-08T05:00:00.000Z',
+      max: '2026-03-09T03:59:59.999Z',
+    })
+  })
+})
+
+describe('a chart', () => {
+  it('has round numbers behind it that reach the highest value', () => {
+    expect([0, 3, 7, 271].map((highest) => ticksFor(highest))).toEqual([
+      [0, 1],
+      [0, 1, 2, 3],
+      [0, 2, 4, 6, 8],
+      [0, 100, 200, 300],
+    ])
+  })
+
+  it('counts weeks from Monday to Sunday', () => {
+    const weeks = weeksAround(1, 1, '2027-01-03')
+    expect(weeks.map(({ first, last }) => `${first} ${last}`)).toEqual([
+      '2026-12-21 2026-12-27',
+      '2026-12-28 2027-01-03',
+      '2027-01-04 2027-01-10',
+    ])
+  })
+})
+
+describe('the overview', () => {
+  it('has a chart for every date of a model', () => {
+    const dates = { startsOn: date.editable(), endsOn: date.editable() }
+    const Trip = model('Trip', { title: text.editable(), ...dates })
+    const { outline } = api('Trips', [expose(Trip, ['list', 'count'])])
+    const trips = readModels(outline, client('http://trips.example'))
+    const waiting = drawn(trips, createElement(Overview)).match(/class="chart overview-waiting"/g)
+    expect(waiting).toHaveLength(2)
+  })
+
+  it('leads from a bar to its records, and from the bar of those without a state to nowhere', () => {
+    const state = { ...deal.state!, nullable: true, choices: ['won'] }
+    const bars = stateBars({ ...deal, state }, state, (value) => (value === null ? 2 : 1), true)
+    expect(bars).toEqual([
+      { name: 'Won', value: 1, link: '#/deals?stage=won' },
+      { name: 'No stage', value: 2, link: undefined },
+    ])
+    expect(stateBars(deal, state, () => 1, false).map(({ link }) => link)).toEqual([undefined, undefined])
+  })
+})
+
+describe('a page the app left out', () => {
+  const without = (name: string, children: ReactNode) =>
+    drawn(models, createElement(LeftOutContext, { value: new Set([name]) }, children))
+
+  it('is not among the pages, so nothing to add leads there', () => {
+    const Names = () => {
+      const { pages, settings } = usePageModels()
+      return [...pagesAndActions([], pages), ...settings].map(({ name }) => name).join()
+    }
+    expect(without('Deal', createElement(Names))).toBe('Add company,Add person,Add task,Money')
+    expect(without('Money', createElement(Names))).not.toContain('Money')
+  })
+
+  it('gets no link from a record that points there, which still says its name', () => {
+    const company = deal.fields.find(({ of }) => of === 'Company')!
+    const record = { ...booking, companyId: 'company_1' }
+    const value = createElement(Value, { field: company, record })
+    const names = createElement(LinkNames, { fields: [company], records: [record], children: value })
+    expect(without('Task', names)).toContain('<a class="value-link"')
+    expect(without('Company', names)).not.toContain('<a')
   })
 })

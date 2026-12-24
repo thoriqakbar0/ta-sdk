@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { createTables, expose, model, models, text } from '@ta-sdk/db'
+import { SQLite } from '@ta-sdk/db/sqlite'
 import { client } from '@ta-sdk/interop/client'
+import { api } from '@ta-sdk/interop/http'
+import { AccessEvidence } from '@ta-sdk/core'
+import { Effect, Layer, Schema } from 'effect'
 import { type Problem, problemFrom } from '../src/index.ts'
 import { type Api, start } from './crm.ts'
 
@@ -63,6 +68,32 @@ describe('problemFrom, with what the real app answers', () => {
     expect((await problemOf(crm.UpdateDeal({ id, revision: 1, changes: { amount: NaN } }))).fields).toEqual({
       amount: 'Enter a number.',
     })
+  })
+
+  it('speaks of characters only where it knows that a text is meant', async () => {
+    const some = Schema.Array(Schema.String).check(Schema.isMinLength(2), Schema.isMaxLength(3))
+    const input = Schema.Struct({ names: some })
+    const actions = { invite: { input, set: () => ({ note: 'x' }) } }
+    const Visit = model('Visit', { note: text.min(2).editable() }).actions(actions)
+    const Visits = api('Visits', [expose(Visit, ['create', 'invite'])])
+    const grants = new Set(['CreateVisit', 'InviteVisit'])
+    const resolve = () => Effect.succeed({ actor: { id: 'ana' }, grants })
+    const { fetch, dispose } = Visits.serve(
+      models('Visits', [Visit]).pipe(
+        Layer.provide(Layer.succeed(AccessEvidence, { resolve })),
+        Layer.provideMerge(Layer.effectDiscard(createTables([Visit]))),
+        Layer.provide(SQLite.layer({ filename: ':memory:' })),
+      ),
+    )
+    running.push(dispose)
+    const visits = client<typeof Visits>('http://visits.example', { fetch })
+    const { id, revision } = await visits.CreateVisit({ note: 'Tea' })
+    const invite = async (names: ReadonlyArray<string>) =>
+      (await problemOf(visits.InviteVisit({ id, revision, input: { names } }))).fields
+    expect(await invite(['Ana'])).toEqual({ names: 'This is too short. The least is 2.' })
+    expect(await invite(['Ana', 'Ben', 'Cy', 'Di'])).toEqual({ names: 'This is too long. The most is 3.' })
+    const { fields } = await problemOf(visits.CreateVisit({ note: 'x' }))
+    expect(fields).toEqual({ note: 'Use at least 2 characters.' })
   })
 
   it('marks the field that is taken, or that points to nothing', async () => {

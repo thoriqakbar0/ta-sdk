@@ -1,33 +1,79 @@
-import type { Model } from '@ta-sdk/react'
-import { type ReactNode, useEffect, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { linkTo, useAddress } from '../lib/address.ts'
 import type { Me } from '../lib/me.ts'
-import { useMyModels } from '../lib/models.ts'
-import { pageName, pageOf } from '../lib/pages.ts'
+import { LeftOutContext, overviewPage, pageName, pageOf, settingsPage, usePageModels } from '../lib/pages.ts'
 import { useMedia } from '../lib/width.ts'
 import { AccountMenu } from './account-menu.tsx'
 import { Button } from './button.tsx'
 import { Find } from './find.tsx'
-import { Icon, iconOf } from './icon.tsx'
+import { Icon, type IconName, iconOf } from './icon.tsx'
 import { ListScreen } from './list-screen.tsx'
 import { Mark } from './mark.tsx'
-import { Profile } from './profile.tsx'
+import { Overview } from './overview.tsx'
+import { Settings } from './settings.tsx'
 import './shell.css'
 
 interface Props {
   me: Me
-  /** Your own page for a model, by its name. Every other model gets a list screen. */
+  /**
+   * Your own page, by the name of a model, or for `Overview` or `Settings`. `false` leaves that
+   * page out, and nothing leads there any more. Every other model gets a list screen.
+   */
   pages: Readonly<Record<string, ReactNode>>
+}
+
+/** One page of the app, and its place in the sidebar. */
+export interface AppPage {
+  readonly name: string
+  /** Where it is, such as `deals`. */
+  readonly address: string
+  readonly icon: IconName
+  readonly content: ReactNode
+}
+
+const useAppPages = ({ me, pages }: Props): ReadonlyArray<AppPage> => {
+  const { pages: models } = usePageModels()
+  const own = (name: string, usual: ReactNode) => (Object.hasOwn(pages, name) ? pages[name] : usual)
+  // Somebody who may see no records has nothing to look over.
+  const overview = own('Overview', models.length > 0 && <Overview />)
+  const all: ReadonlyArray<AppPage> = [
+    { name: 'Overview', address: overviewPage, icon: 'overview', content: overview },
+    ...models.map((model) => ({
+      name: pageName(model),
+      address: pageOf(model),
+      icon: iconOf(model.name),
+      content: own(model.name, <ListScreen of={model.list} />),
+    })),
+    {
+      name: 'Settings',
+      address: settingsPage,
+      icon: 'settings',
+      content: own('Settings', <Settings me={me} />),
+    },
+  ]
+  return all.filter(({ content }) => content !== false)
 }
 
 /** The frame of the app: a sidebar with every page this person may see, and the open page. */
 export function Shell({ me, pages }: Props) {
-  const models = useMyModels()
+  const leftOut = useMemo(
+    () => new Set(Object.keys(pages).filter((name) => pages[name] === false)),
+    [pages],
+  )
+  return (
+    <LeftOutContext value={leftOut}>
+      <Frame me={me} pages={pages} />
+    </LeftOutContext>
+  )
+}
+
+function Frame({ me, pages }: Props) {
+  const all = useAppPages({ me, pages })
+  const { pages: models } = usePageModels()
   const { page } = useAddress()
   const [isFinding, setFinding] = useState(false)
   const hasRoom = useMedia('(min-width: 64rem)')
-  const open = models.find((model) => pageOf(model) === page) ?? models[0]
-  const isProfile = page === 'profile' || !open
+  const open = all.find(({ address }) => address === page) ?? all[0]
 
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
@@ -50,32 +96,30 @@ export function Shell({ me, pages }: Props) {
         <span>Find</span>
         <kbd>{/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
-      <Pages models={models} open={isProfile ? undefined : open} />
-      <AccountMenu me={me} />
+      <Pages all={all} open={open} />
+      <AccountMenu me={me} hasSettings={pages['Settings'] !== false} />
     </>
   )
   return (
     <div className="shell">
       {hasRoom ? <aside className="sidebar">{menu}</aside> : <SlidingSidebar>{menu}</SlidingSidebar>}
-      <main key={isProfile ? 'profile' : open.name}>
-        {isProfile ? <Profile me={me} /> : (pages[open.name] ?? <ListScreen of={open.list} />)}
-      </main>
-      {isFinding && <Find models={models} onClose={() => setFinding(false)} />}
+      <main key={open?.address}>{open?.content}</main>
+      {isFinding && <Find pages={all} models={models} onClose={() => setFinding(false)} />}
     </div>
   )
 }
 
-function Pages({ models, open }: { models: ReadonlyArray<Model>; open: Model | undefined }) {
+function Pages({ all, open }: { all: ReadonlyArray<AppPage>; open: AppPage | undefined }) {
   return (
     <nav className="pages" aria-label="Pages">
-      {models.map((model) => (
+      {all.map(({ name, address, icon }) => (
         <a
-          key={model.name}
-          href={linkTo({ page: pageOf(model) })}
-          aria-current={model.name === open?.name ? 'page' : undefined}
+          key={address}
+          href={linkTo({ page: address })}
+          aria-current={address === open?.address ? 'page' : undefined}
         >
-          <Icon name={iconOf(model.name)} />
-          {pageName(model)}
+          <Icon name={icon} />
+          {name}
         </a>
       ))}
     </nav>

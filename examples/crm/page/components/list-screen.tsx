@@ -1,52 +1,83 @@
-import { type Field, type ItemOf, type ListOperation, type Model, type Saved, useList } from '@ta-sdk/react'
-import { type ComponentType, type ReactNode, useRef } from 'react'
-import { goInstead, goTo, linkTo, useAddress } from '../lib/address.ts'
-import { useCounts } from '../lib/counts.ts'
-import { readQuery } from '../lib/list-query.ts'
+import type { ItemOf, ListOperation, Model, Saved } from '@ta-sdk/react'
+import { type ComponentType, type ReactNode, useState } from 'react'
+import { goInstead, goTo, useAddress } from '../lib/address.ts'
+import { useStateCounts } from '../lib/counts.ts'
+import { type ListQuery, readQuery } from '../lib/list-query.ts'
 import { useModelOf } from '../lib/models.ts'
+import type { Applies, LeadsTo } from '../lib/moves.ts'
 import { pageName, pageOf } from '../lib/pages.ts'
-import { useMedia, useWidth } from '../lib/width.ts'
-import { manyOf, oneOf } from '../lib/words.ts'
+import { readView, type Views, viewsOf } from '../lib/views.ts'
+import { useMedia } from '../lib/width.ts'
+import { oneOf } from '../lib/words.ts'
+import { Board } from './board.tsx'
 import { Button } from './button.tsx'
+import { Calendar } from './calendar.tsx'
 import { Dialog } from './dialog.tsx'
 import { FilterMenu } from './filter-menu.tsx'
 import { Icon } from './icon.tsx'
-import { LinkNames } from './link-names.tsx'
 import { Page } from './page.tsx'
-import { RecordCards } from './record-cards.tsx'
 import { RecordForm, type RecordFormProps } from './record-form.tsx'
+import { RecordList } from './record-list.tsx'
 import { RecordPanel } from './record-panel.tsx'
-import { RecordTable } from './record-table.tsx'
-import { Refusal, TryAgain } from './refusal.tsx'
-import type { Applies } from './row-actions.tsx'
 import { SortMenu } from './sort-menu.tsx'
 import { StateTabs } from './state-tabs.tsx'
 import type { Values } from './value.tsx'
+import { ViewTabs } from './view-tabs.tsx'
 import './list-screen.css'
 
 /** What an app put in the place of the usual parts. */
 export interface ListParts {
   readonly values: Values
   readonly applies: Applies | undefined
+  readonly leadsTo: LeadsTo
   readonly Form: ComponentType<RecordFormProps>
+}
+
+/** Where a list is, and how it is filtered. An open record keeps both. */
+export interface ListPlace {
+  readonly page: string
+  readonly query: Readonly<Record<string, string>>
+}
+
+/** What a view of the records gets, such as the board. Your own one gets the same. */
+export interface ViewProps {
+  model: Model
+  parts: ListParts
+  place: ListPlace
+  /** What the address asks for: filters, state and order. */
+  query: ListQuery
+  /** The id of the record that is open beside it. */
+  opened: string | undefined
+  /** Takes the records on the screen, so that one of them opens at once. */
+  onShown: (records: ReadonlyArray<Saved> | undefined) => void
 }
 
 interface Props<Op extends ListOperation> {
   /** The list it shows, such as `crm.ListDeal`. */
   of: Op
-  /** Draws a value your own way, in its column and in the record. */
+  /** Draws a value your own way, wherever a record is shown. */
   values?: { readonly [Name in keyof ItemOf<Op>]?: (record: ItemOf<Op>) => ReactNode }
-  /** Hides a one-click action, such as `win`, on records where it makes no sense. */
+  /** Hides an action, such as `win`, on records where it makes no sense. */
   applies?: (action: string, record: ItemOf<Op>) => boolean
+  /**
+   * The state an action with a `run` function leads to, such as `{ win: 'won' }`. Only its code
+   * knows that, and the board needs it to move a card there. `null` is no state at all. An
+   * action with `set` says it by itself.
+   */
+  leadsTo?: LeadsTo
+  /** Your own component in the place of a view, or `false` to leave that view out. */
+  views?: Views
   /** Takes the place of the form to add and edit. */
   Form?: ComponentType<RecordFormProps>
 }
 
-/** The page of any model: its records, one of them beside the list, and all you may do with them. */
+/** The page of any model: its records, one of them beside the others, and all you may do with them. */
 export function ListScreen<Op extends ListOperation>({
   of,
   values = {},
   applies,
+  leadsTo = {},
+  views = {},
   Form = RecordForm,
 }: Props<Op>) {
   const model = useModelOf(of)
@@ -57,55 +88,35 @@ export function ListScreen<Op extends ListOperation>({
       </Page>
     )
   }
-  return <Records model={model} parts={{ values: values as Values, applies, Form }} />
+  return <Records model={model} views={views} parts={{ values: values as Values, applies, leadsTo, Form }} />
 }
 
-/** How much room a row needs, in pixels. With less, each record is a small card. */
-const leastForRows = 620
-const titleWidth = 230
-const columnWidth = 125
-const buttonWidth = 80
+const usualViews = { list: RecordList, board: Board, calendar: Calendar }
 
-/** The columns that fit beside the title. Where a record stands always does. */
-const fittingColumns = ({ columns, state }: Model, width: number, buttons: number): ReadonlyArray<Field> => {
-  const room = Math.max(1, Math.floor((width - titleWidth - buttons * buttonWidth) / columnWidth))
-  if (columns.length <= room) return columns
-  const others = columns.filter((field) => field !== state).slice(0, state ? room - 1 : room)
-  return columns.filter((field) => field === state || others.includes(field))
-}
-
-function Records({ model, parts }: { model: Model; parts: ListParts }) {
+function Records({ model, parts, views }: { model: Model; parts: ListParts; views: Views }) {
   const { opened, query } = useAddress()
   const page = pageOf(model)
   const place = { page, query }
-  const { filters, state, sort } = readQuery(model, query)
-  const { items, problem, hasMore, more } = useList(model.list, {
-    where: { ...filters, ...state },
-    orderBy: { [sort.by]: sort.direction },
-  })
-  const records = items as ReadonlyArray<Saved> | undefined
-  const counts = useCounts(model, filters, items)
-  const body = useRef<HTMLDivElement>(null)
-  const width = useWidth(body)
+  const asked = readQuery(model, query)
+  const counts = useStateCounts(model, asked.filters)
+  const [shown, setShown] = useState<ReadonlyArray<Saved>>()
   const hasRoomBeside = useMedia('(min-width: 75rem)')
-  const hasPointer = useMedia('(hover: hover)')
+  const allViews = viewsOf(model, views)
+  const view = readView(allViews, query)
+  const View = view && (views[view] || usualViews[view])
 
   const one = oneOf(model)
+  const openedId = opened === 'new' ? undefined : opened
   const close = () => {
     goTo(place)
     // The keyboard goes on where it was, once the record is gone from beside the list.
     if (opened) requestAnimationFrame(() => document.getElementById(opened)?.focus())
   }
-  const list = { model, records: records ?? [], parts, place, opened: opened === 'new' ? undefined : opened }
-  const { create } = model
-  // A finger opens the record for them, and beside an open record there is less room.
-  const rowButtons = hasPointer && !list.opened ? model.actions.length : 0
-  const filterCount = Object.keys(filters).length
-  const isNarrowed = filterCount + Object.keys(state).length > 0
+  const { create, state } = model
   return (
     <Page
       title={pageName(model)}
-      note={model.state ? undefined : counts.all?.toLocaleString('en-US')}
+      note={state ? undefined : counts.all?.toLocaleString('en-US')}
       actions={
         create && (
           <Button look="strong" onClick={() => goTo({ ...place, opened: 'new' })}>
@@ -115,12 +126,12 @@ function Records({ model, parts }: { model: Model; parts: ListParts }) {
         )
       }
       side={
-        list.opened && (
+        openedId && (
           <RecordPanel
-            key={list.opened}
+            key={openedId}
             model={model}
-            id={list.opened}
-            known={records?.find(({ id }) => id === opened)}
+            id={openedId}
+            known={shown?.find(({ id }) => id === openedId)}
             parts={parts}
             hasRoomBeside={hasRoomBeside}
             onClose={close}
@@ -129,40 +140,27 @@ function Records({ model, parts }: { model: Model; parts: ListParts }) {
       }
     >
       <div className="list-tools">
-        {model.state && <StateTabs state={model.state} counts={counts} place={place} />}
+        {/* A board has a column for each state. A calendar shows one month, and these count all of them. */}
+        {state && view !== 'board' && (
+          <StateTabs state={state} counts={view === 'calendar' ? undefined : counts} place={place} />
+        )}
         <div className="list-menus">
-          <FilterMenu model={model} place={place} count={filterCount} />
-          <SortMenu model={model} place={place} sort={sort} />
+          <FilterMenu model={model} place={place} count={Object.keys(asked.filters).length} />
+          {view !== 'calendar' && <SortMenu model={model} place={place} sort={asked.sort} />}
+          <ViewTabs views={allViews} now={view} place={place} />
         </div>
       </div>
-      <div ref={body}>
-        {problem && (
-          <Refusal problem={problem}>
-            <TryAgain />
-          </Refusal>
-        )}
-        {!records && !problem && <p className="list-note list-loading">Loading</p>}
-        {records?.length === 0 && <NoRecords model={model} isNarrowed={isNarrowed} />}
-        {width > 0 && list.records.length > 0 && (
-          <LinkNames fields={model.columns} records={list.records}>
-            {width < leastForRows ? (
-              <RecordCards {...list} />
-            ) : (
-              <RecordTable
-                {...list}
-                sort={sort}
-                columns={fittingColumns(model, width, rowButtons)}
-                buttons={rowButtons}
-              />
-            )}
-          </LinkNames>
-        )}
-        {hasMore && (
-          <div className="list-more">
-            <Button onClick={more}>Show more {manyOf(model)}</Button>
-          </div>
-        )}
-      </div>
+      {View && (
+        <View
+          key={view}
+          model={model}
+          parts={parts}
+          place={place}
+          query={asked}
+          opened={openedId}
+          onShown={setShown}
+        />
+      )}
       {opened === 'new' && create && (
         <Dialog title={`Add ${one}`} onClose={() => goInstead(place)}>
           <parts.Form
@@ -174,16 +172,5 @@ function Records({ model, parts }: { model: Model; parts: ListParts }) {
         </Dialog>
       )}
     </Page>
-  )
-}
-
-function NoRecords({ model, isNarrowed }: { model: Model; isNarrowed: boolean }) {
-  const many = manyOf(model)
-  return (
-    <div className="list-empty">
-      <h2>{isNarrowed ? `No ${many} match` : `No ${many} yet`}</h2>
-      {isNarrowed && <a href={linkTo({ page: pageOf(model) })}>Show all {many}</a>}
-      {!isNarrowed && model.create && <p>Add your first one, and it shows up here.</p>}
-    </div>
   )
 }

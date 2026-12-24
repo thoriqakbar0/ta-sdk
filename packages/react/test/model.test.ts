@@ -1,7 +1,7 @@
 import { belongsTo, boolean, expose, integer, model, oneOf, text } from '@ta-sdk/db'
 import { client } from '@ta-sdk/interop/client'
 import { api } from '@ta-sdk/interop/http'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { expect, it } from 'vitest'
@@ -69,7 +69,19 @@ it('builds the input each operation takes', () => {
   expect(deal!.remove!.inputFrom({}, saved)).toEqual(version)
 })
 
+it('draws a form for an Effect Schema, and offers nothing it could not run', () => {
+  const Visit = model('Visit', { note: text.editable() }).actions({
+    move: { input: Schema.Struct({ why: Schema.optionalKey(Schema.String) }), set: () => ({ note: 'x' }) },
+    invite: { input: Schema.Struct({ names: Schema.Array(Schema.String) }), set: () => ({ note: 'x' }) },
+  })
+  const [visit] = read(api('Crm', [expose(Visit, ['list', 'move', 'invite'])]))
+  expect([keys(visit!.forms), keys(visit!.actions)]).toEqual([['move'], []])
+  const saved: Saved = { id: 'visit_1', revision: 2 }
+  expect(visit!.forms[0]!.inputFrom({ why: 'Rain' }, saved)).toEqual({ ...saved, input: { why: 'Rain' } })
+})
+
 it('knows when an action would change nothing, but only when it always sets the same', () => {
+  expect(deal!.actions.map(({ sets }) => sets)).toEqual([{ stage: 'won' }, {}])
   const won: Saved = { id: 'deal_1', revision: 1, stage: 'won' }
   expect(deal!.actions.map(({ isDone }) => isDone(won))).toEqual([true, false])
   expect(deal!.actions.map(({ isDone }) => isDone({ ...won, stage: 'lost' }))).toEqual([false, false])

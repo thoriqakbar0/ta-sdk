@@ -1,21 +1,23 @@
 import type { Model } from '@ta-sdk/react'
-import { type KeyboardEvent, useMemo, useState } from 'react'
+import { type KeyboardEvent, useState } from 'react'
 import { type Findable, matching, newestOfEach, pagesAndActions, useFindable } from '../lib/find.ts'
 import { Dialog } from './dialog.tsx'
-import { Icon, type IconName, iconOf } from './icon.tsx'
+import { Icon } from './icon.tsx'
+import type { AppPage } from './shell.tsx'
 import './find.css'
 
-const iconFor = ({ kind, model }: Findable): IconName => {
-  if (kind === 'action') return 'plus'
-  return model === undefined ? 'person' : iconOf(model)
+interface Props {
+  pages: ReadonlyArray<AppPage>
+  models: ReadonlyArray<Model>
+  onClose: () => void
 }
 
 /** Finds a page, a record or something to add by its name. Ctrl K opens it from anywhere. */
-export function Find({ models, onClose }: { models: ReadonlyArray<Model>; onClose: () => void }) {
+export function Find({ pages, models, onClose }: Props) {
   const [text, setText] = useState('')
   const [chosen, setChosen] = useState(0)
   const { records, hasMore, isReading, problem } = useFindable(models)
-  const fixed = useMemo(() => pagesAndActions(models), [models])
+  const fixed = pagesAndActions(pages, models)
   const found = matching([...fixed, ...records], text)
 
   const open = (one: Findable | undefined) => {
@@ -62,7 +64,7 @@ export function Find({ models, onClose }: { models: ReadonlyArray<Model>; onClos
             onPointerMove={() => setChosen(at)}
             onClick={() => open(one)}
           >
-            <Icon name={iconFor(one)} />
+            <Icon name={one.icon} />
             <span>{one.name}</span>
             <small>{one.kind}</small>
           </li>

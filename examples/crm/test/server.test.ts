@@ -80,6 +80,16 @@ it('lets a member add a deal, and only the owner win and delete it', async () =>
   expect((await run(ana, 'DeleteDeal', { id, revision: 2 })).body).toEqual({ deleted: id })
 })
 
+it('has one currency for a workspace, which only the owner chooses', async () => {
+  const [ana, ben] = [await enter('Ana'), await enter('Ben')]
+  const { items } = (await run(ben, 'ListMoney')).body
+  expect(items).toMatchObject([{ currency: 'USD' }])
+  const change = { id: items[0].id, revision: 1, changes: { currency: 'EUR' } }
+  expect((await run(ben, 'UpdateMoney', change)).status).toBe(403)
+  expect((await run(ana, 'CreateMoney', { currency: 'GBP' })).body.code).toBe('NotUnique')
+  expect((await run(ana, 'UpdateMoney', change)).body).toMatchObject({ currency: 'EUR' })
+})
+
 it('sends a refusal also when it comes before the whole body was read', async () => {
   expect((await run(await enter('Ana'), 'ListDeal', ' '.repeat(3_000_000))).status).toBe(413)
 })

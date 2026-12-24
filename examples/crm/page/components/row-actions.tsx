@@ -1,9 +1,7 @@
 import type { Model, Saved } from '@ta-sdk/react'
+import type { Applies } from '../lib/moves.ts'
 import { verbOf } from '../lib/words.ts'
 import { ActionButton } from './action-button.tsx'
-
-/** Whether an action makes sense for a record now. The model does not say, so the app may. */
-export type Applies = (action: string, record: any) => boolean
 
 interface Props {
   model: Model

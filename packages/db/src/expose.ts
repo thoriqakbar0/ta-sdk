@@ -8,6 +8,7 @@ import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, type InspectedOperation, jsonForm } from './inspect.ts'
 import { type AnyModel, runAction } from './model.ts'
 import type { Operations } from './operations.ts'
+import { outlineSchema } from './outline-schema.ts'
 import { CursorRequest, defaultPage } from './page.ts'
 
 /** The operations of one model that can be exposed: the built-in ones and its actions. */
@@ -308,7 +309,8 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
   )
   /** The same facts as the description, with the same private fields left out. */
   const outlineOf = (key: string, { input = {}, changes }: InspectedOperation): OperationOutline => {
-    const isFilledIn = key === 'create' || key === 'update' || actions.some((one) => one.key === key)
+    const action = actions.find((one) => one.key === key)
+    const isFilledIn = key === 'create' || key === 'update' || action
     const sets = changes && 'to' in changes ? Object.entries(changes.to) : []
     const shown = sets.filter(([field]) => field in outlined)
     return {
@@ -318,6 +320,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       ...(isFilledIn && Object.keys(input).length > 0
         ? { input: outlineEach(input, (field) => ({ ...outlineField(field), required: field.required })) }
         : {}),
+      ...(action && Schema.isSchema(action.takes) ? outlineSchema(action.takes) : {}),
       ...(shown.length > 0 ? { sets: Object.fromEntries(shown) } : {}),
     }
   }

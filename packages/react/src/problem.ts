@@ -43,8 +43,17 @@ const listed = (choices: string) => choices.replaceAll('"', '').replaceAll(' | '
 const rules: ReadonlyArray<readonly [RegExp, (...found: ReadonlyArray<string>) => string]> = [
   [/^(Missing key|Expected string)$/, () => 'Fill this in.'],
   [/^Not accepted here$/, () => 'This cannot be set here.'],
-  [/^Expected a string with at least (\d+) code point/, (_, min) => `Use at least ${characters(min!)}.`],
-  [/^Expected a string with at most (\d+) code point/, (_, max) => `Use at most ${characters(max!)}.`],
+  [/^Expected a string with at least (\d+)/, (_, min) => `Use at least ${characters(min!)}.`],
+  [/^Expected a string with at most (\d+)/, (_, max) => `Use at most ${characters(max!)}.`],
+  // The app says this of a text and of a list alike.
+  [
+    /^Expected a value with a length of at least (\d+)/,
+    (_, min) => `This is too short. The least is ${min}.`,
+  ],
+  [
+    /^Expected a value with a length of at most (\d+)/,
+    (_, max) => `This is too long. The most is ${max}.`,
+  ],
   [/^Expected a value greater than or equal to (.+)$/, (_, min) => `Use ${min} or more.`],
   [/^Expected a value less than or equal to (.+)$/, (_, max) => `Use ${max} or less.`],
   [/^Expected an integer$/, () => 'Enter a whole number.'],

@@ -4,7 +4,7 @@ import { linkTo } from '../lib/address.ts'
 import { canSortBy, type Sort, withSort } from '../lib/list-query.ts'
 import { nameOf } from '../lib/values.ts'
 import { labelOf } from '../lib/words.ts'
-import type { ListParts } from './list-screen.tsx'
+import type { ListParts, ListPlace } from './list-screen.tsx'
 import { RowActions } from './row-actions.tsx'
 import { Value } from './value.tsx'
 import './record-table.css'
@@ -13,8 +13,7 @@ export interface RecordsProps {
   model: Model
   records: ReadonlyArray<Saved>
   parts: ListParts
-  /** Where this list is, and how it is filtered. An open record keeps both. */
-  place: { readonly page: string; readonly query: Readonly<Record<string, string>> }
+  place: ListPlace
   opened: string | undefined
 }
 

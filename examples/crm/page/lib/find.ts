@@ -1,7 +1,9 @@
 import { type Model, type Problem, problemFrom, type Saved } from '@ta-sdk/react'
 import { useEffect, useState } from 'react'
+import { type IconName, iconOf } from '../components/icon.tsx'
+import type { AppPage } from '../components/shell.tsx'
 import { linkTo } from './address.ts'
-import { pageName, pageOf } from './pages.ts'
+import { pageOf } from './pages.ts'
 import { nameOf } from './values.ts'
 import { oneOf } from './words.ts'
 
@@ -10,26 +12,22 @@ export interface Findable {
   readonly link: string
   /** What it is, such as `deal`. */
   readonly kind: string
-  /** The model it belongs to, for its icon. */
-  readonly model?: string
+  readonly icon: IconName
 }
 
 /** Every page, and everything this person may add. */
-export const pagesAndActions = (models: ReadonlyArray<Model>): ReadonlyArray<Findable> => [
-  ...models.map((model) => ({
-    name: pageName(model),
-    link: linkTo({ page: pageOf(model) }),
-    kind: 'page',
-    model: model.name,
-  })),
-  { name: 'Profile', link: linkTo({ page: 'profile' }), kind: 'page' },
+export const pagesAndActions = (
+  pages: ReadonlyArray<Pick<AppPage, 'name' | 'address' | 'icon'>>,
+  models: ReadonlyArray<Model>,
+): ReadonlyArray<Findable> => [
+  ...pages.map(({ name, address, icon }) => ({ name, link: linkTo({ page: address }), kind: 'page', icon })),
   ...models
     .filter(({ create }) => create)
     .map((model) => ({
       name: `Add ${oneOf(model)}`,
       link: linkTo({ page: pageOf(model), opened: 'new' }),
       kind: 'action',
-      model: model.name,
+      icon: 'plus' as const,
     })),
 ]
 
@@ -55,7 +53,7 @@ const readRecords = async (model: Model) => {
       name: nameOf(model, record),
       link: linkTo({ page: pageOf(model), opened: record.id }),
       kind: oneOf(model),
-      model: model.name,
+      icon: iconOf(model.name),
     }),
   )
   return { records, hasMore: nextCursor !== null }

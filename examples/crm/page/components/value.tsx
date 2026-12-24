@@ -4,7 +4,7 @@ import { linkTo } from '../lib/address.ts'
 import { useLinkName } from '../lib/link-names.ts'
 import { useModel } from '../lib/models.ts'
 import { textOf } from '../lib/values.ts'
-import { pageOf } from '../lib/pages.ts'
+import { pageOf, useHasPage } from '../lib/pages.ts'
 import { State } from './state.tsx'
 import './value.css'
 
@@ -35,8 +35,10 @@ export function Value({ field, record, isState = false, values = {} }: Props) {
 /** The name of the record a link points to, which opens it. */
 function LinkValue({ of, id }: { of: string | undefined; id: string }) {
   const model = useModel(of)
+  const hasPage = useHasPage(model)
   const name = useLinkName(id)
   if (!model) return <span className="quiet">Not visible to you</span>
+  if (!hasPage) return name ?? '…'
   return (
     <a className="value-link" href={linkTo({ page: pageOf(model), opened: id })}>
       {name ?? '…'}
