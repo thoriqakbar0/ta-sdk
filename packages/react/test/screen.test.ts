@@ -444,6 +444,22 @@ describe('who is logged in', () => {
     expect(whoAmI).not.toHaveBeenCalled()
   })
 
+  it('takes the records off the screen when a role in a branch is taken back', async () => {
+    const [berlin, london] = [{ within: 'berlin', grants: ['ListDeal'] }, { within: 'london', grants: ['ListDeal'] }]
+    const whoAmI = vi.fn(async () => ({ grants: [], branches: [berlin, london] }))
+    const { screen, named, show } = open({ whoAmI })
+    screen.session.start()
+    const list = show()
+    await settle()
+    await named('ListDeal')[0]!.give(page(['in London']))
+    whoAmI.mockResolvedValue({ grants: [], branches: [berlin] })
+    void screen.refresh()
+    await settle()
+    expect(list.titles()).toBeUndefined()
+    await named('ListDeal').at(-1)!.give(page(['in Berlin']))
+    expect(list.titles()).toEqual(['in Berlin'])
+  })
+
   it('never shows one person what was read for another', async () => {
     let me: typeof ana | typeof ben = ana
     let answer = () => {}

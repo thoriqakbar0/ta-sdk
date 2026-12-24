@@ -109,8 +109,8 @@ it('shows a new field in the columns, the record and the form', () => {
   }
 })
 
-const seenBy = async (grants: ReadonlyArray<string>) => {
-  const screen = new Screen({ whoAmI: async () => ({ grants }) })
+const seenBy = async (grants: ReadonlyArray<string>, ...branches: ReadonlyArray<ReadonlyArray<string>>) => {
+  const screen = new Screen({ whoAmI: async () => ({ grants, branches: branches.map((grants) => ({ grants })) }) })
   await screen.session.read()
   return offered(deal!, (operation) => screen.isAllowed(operation))
 }
@@ -123,6 +123,13 @@ it('offers only what this person may do, and a count to whoever may list', async
   // What a record shows does not depend on what this person may change.
   expect(member!.state).toEqual(deal!.state)
   expect(await seenBy(['CountDeal', 'WinDeal'])).toBeUndefined()
+})
+
+it('offers what a role in one branch may do, beside the role for the whole workspace', async () => {
+  const manager = await seenBy([], ['ListDeal', 'WinDeal'])
+  expect([manager!.create, keys(manager!.actions), manager!.remove]).toEqual([undefined, ['win'], undefined])
+  expect((await seenBy(['ListDeal'], ['WinDeal'], ['CreateDeal']))!.create?.key).toBe('create')
+  expect(await seenBy([], [])).toBeUndefined()
 })
 
 it('offers everything in an app without log in, and nothing before anybody is known', () => {

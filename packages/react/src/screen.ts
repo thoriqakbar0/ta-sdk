@@ -67,11 +67,16 @@ export class Screen {
     else await this.refresh()
   }
 
-  /** What the page may offer. The server decides again on every call. */
+  /**
+   * What the page may offer. The server decides again on every call. A grant in one branch counts
+   * too, because it opens the page, so a record outside that branch can still be refused.
+   */
   isAllowed({ operation }: Pick<Operation, 'operation'>): boolean {
     const { session } = this.session.state.get()
     if (session.status === 'noLogin' || this.#alwaysAllowed.has(operation)) return true
-    return session.status === 'loggedIn' && session.me.grants.includes(operation)
+    if (session.status !== 'loggedIn') return false
+    const { grants, branches = [] } = session.me
+    return [grants, ...branches.map((branch) => branch.grants)].some((held) => held.includes(operation))
   }
 
   /** Asks nothing yet. The first component that watches does, and the others share its answer. */
