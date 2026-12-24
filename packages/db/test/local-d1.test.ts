@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { D1 } from '@ta-sdk/db/d1'
 import { Database } from '@ta-sdk/db'
+import { D1 } from '@ta-sdk/db/d1'
 import { expect, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -13,7 +13,7 @@ const fresh = Layer.unwrap(Effect.map(localD1, D1.layer))
 const execute = (statement: string) => Effect.flatMap(Database, (database) => database.execute(statement))
 // Fails when the table is there already, or anything else of that name.
 const claim = execute('CREATE TABLE claimed (by text)')
-/** The processes this one started and that still run. */
+/** The servers this process started and that still run. */
 const childrenOf = (pid: number) => {
   const listed = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,args='], { encoding: 'utf8' })
   return listed.split('\n').flatMap((line) => {
@@ -56,15 +56,17 @@ it.live('gives an empty database after a test that ended the server', () =>
 
 it('ends the server when the tests that started it are killed', async () => {
   const script = `
-    const { names, start } = await import('./d1-server.fixture.test.ts')
-    await (await start().getD1Database(names[0])).prepare('SELECT 1').all()
-    console.log('started')
-    setInterval(() => {}, 1000)`
-  const tests = spawn(process.execPath, ['--input-type=module', '-e', script], {
+    import('./d1-server.fixture.test.ts').then(async ({ names, start }) => {
+      await (await start().getD1Database(names[0])).prepare('SELECT 1').all()
+      console.log('started')
+      setInterval(() => {}, 1000)
+    })`
+  const tests = spawn(process.execPath, ['-e', script], {
     cwd: import.meta.dirname,
     stdio: ['ignore', 'pipe', 'inherit'],
   })
-  await once(tests.stdout, 'data')
+  const ended = once(tests, 'exit').then(([code]) => Promise.reject(new Error(`It ended with ${code}`)))
+  await Promise.race([once(tests.stdout, 'data'), ended])
   const [server] = childrenOf(tests.pid!)
   expect(isRunning(server!)).toBe(true)
   tests.kill('SIGKILL')
