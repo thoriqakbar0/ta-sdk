@@ -332,6 +332,25 @@ for (const [name, database] of databases) {
               const found: any = yield* narrowed(0, Project).aggregate(asked).pipe(as(person), Effect.result)
               expect(found._tag).toBe('Success')
             }
+
+            // The most one call takes: 40 numbers, 100 conditions and 90 values. Each value starts a walk of its own.
+            const starts = (kind: string) => (at: number) => (at === 0 ? undefined : `${kind}_${at}`)
+            const [unit, project] = [starts('unit'), starts('project')]
+            const widest = (values: number) => {
+              const numbers = Array.from({ length: 40 }, (_, at) => {
+                const own = { unitId: { within: unit(at) ?? berlin.id }, afterId: { within: project(at) ?? 'project_none' } }
+                return [`n${at}`, sum('cost', { where: at === 0 ? { unitId: own.unitId } : own })]
+              })
+              const helped = (at: number, query: any): any =>
+                at === 0 ? query : helped(at - 1, query.where({ helperId: { within: `unit_h${at}` } }))
+              const empty = (at: number, query: any): any => (at === 0 ? query : empty(at - 1, query.where({ tagId: null })))
+              return empty(10, helped(values - 79, Project)).aggregate(Object.fromEntries(numbers))
+            }
+            for (const person of ['greta', 'ana']) {
+              const most: any = yield* widest(90).pipe(as(person))
+              expect(Object.keys(most)).toHaveLength(40)
+              expect(yield* tagOf(widest(91).pipe(as(person)) as Effect.Effect<any, any>)).toBe('InvalidInput')
+            }
           }),
         ),
       slow,

@@ -13,8 +13,7 @@ import {
   wholeText,
 } from './fields.ts'
 import { sortKeys } from './page.ts'
-import type { Sight } from './reach.ts'
-import { andBelow } from './tree.ts'
+import type { Sight, Walk } from './reach.ts'
 
 /** Tests beside plain equality. All that are given must hold. */
 type Tests<Value, Ordered, Tree, Searched> = {
@@ -214,7 +213,7 @@ export const prepareQuery = (
       'min' in given ? gte(column, given.min) : undefined,
       'max' in given ? lte(column, given.max) : undefined,
       tree && 'within' in given
-        ? sql`${column} in ${andBelow(tree.table, tree.field, given.within, sight.passes(tree.access))}`
+        ? sql`${column} in ${sight.below({ tree, id: given.within })}`
         : undefined,
       'contains' in given ? contains(column, given.contains) : undefined,
     ]
@@ -238,13 +237,18 @@ export const prepareQuery = (
     return `${what} ${values} values, more than the ${maxValues} allowed.${sorting}`
   }
 
+  /** Every `within` in these conditions. */
+  const walksIn = (filters: Pairs): ReadonlyArray<Walk & { readonly tree: { readonly of: string | undefined } }> =>
+    filters.flatMap(([key, given]) => {
+      const tree = trees.get(key)
+      if (!tree || typeof given !== 'object' || given === null || !('within' in given)) return []
+      return [{ tree, id: given.within as string }]
+    })
+
   return {
+    walksIn,
     /** The other models whose tree these conditions follow. */
-    treesIn: (filters: ReadonlyArray<readonly [string, unknown]>) =>
-      filters.flatMap(([key, given]) => {
-        const of = trees.get(key)?.of
-        return of && typeof given === 'object' && given !== null && 'within' in given ? [of] : []
-      }),
+    treesIn: (filters: Pairs) => walksIn(filters).flatMap(({ tree: { of } }) => of ?? []),
     /** What decides who sees the records of this model, and those of every tree its conditions follow. */
     rules: [own.access, ...Array.from(trees.values(), ({ access }) => access)],
     keys: Object.keys(conditions),

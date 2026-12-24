@@ -570,7 +570,7 @@ export const define = (
           const sight = sightOf(yield* CurrentActor)
           const { scope, within } = sight
           const seen = and(sight.rows(table, access), shown)
-          const reader = sight.from(drizzle, query.rules)
+          const reader = sight.from(drizzle, query.rules, query.walksIn(where))
           const refuse = (issue: string) => new InvalidInput({ model: name, issue })
           const keys = sortKeys(orderBy)
           /** The first `limit` of the rows found, with a cursor when there are more. */

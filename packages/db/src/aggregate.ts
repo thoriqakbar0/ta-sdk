@@ -228,7 +228,7 @@ export const prepareAggregates = (
       const [filter, ...own] = filters
       // Chosen per record first, so that each condition is in the statement once.
       const chosen = sight
-        .from(drizzle, query.rules)
+        .from(drizzle, query.rules, query.walksIn([where, ...aggregates.map((one) => one.where)].flat()))
         .select(
           Object.fromEntries(
             aggregates.map(({ field }, index) => {

@@ -22,32 +22,41 @@ export const andAbove = (table: Table, field: string, id: string | SQL): SQL => 
   ) select id from ta_line)`
 }
 
-/**
- * The IDs of a record and of every record below it. They all share its scope, as links never cross one.
- * With `passes` it goes only through records that meet it, the first one included.
- */
-export const andBelow = (table: Table, field: string, id: string, passes?: (level: Level) => SQL): SQL => {
+/** The IDs of a record and of every record below it. They all share its scope, as links never cross one. */
+export const andBelow = (table: Table, field: string, id: string): SQL => {
   const [own, link, scope] = [named(table['id']), named(table[field]), named(table['scope'])]
-  const met = passes?.((column) => sql`level.${named(table[column])}`)
   return sql`(with recursive ta_line(scope, id) as (
-    select level.${scope}, level.${own} from ${table} as level where level.${own} = ${id}${met && sql` and ${met}`}
+    select level.${scope}, level.${own} from ${table} as level where level.${own} = ${id}
     union
     select level.${scope}, level.${own} from ${table} as level
-    join ta_line on level.${scope} = ta_line.scope and level.${link} = ta_line.id${met && sql` and ${met}`}
+    join ta_line on level.${scope} = ta_line.scope and level.${link} = ta_line.id
   ) select id from ta_line)`
 }
 
 /**
- * Selects the `scope` and `id` of the records that `from` names, and of every record below them. `from` is a
- * table with those two columns, and `name` is what the statement calls this selection.
+ * Selects the records that `firsts` names and every record below them, for a selection that the statement calls `name`.
+ * `firsts` selects `start`, `scope`, `first` and `id`: what its rows carry along, their scope, the ID to begin at, and
+ * `null`. Skip those rows, which have no `id`. With `passes` it goes only through records that meet it, the first ones
+ * included.
+ *
+ * Each table named here counts, every time a statement uses `name`, towards a limit of SQLite on nested selections.
+ * So the first record and those below it are found in one place, and not in one each.
  */
-export const belowEach = (table: Table, field: string, name: string, from: string): SQL => {
+export const belowEach = (
+  table: Table,
+  field: string,
+  name: string,
+  firsts: SQL,
+  passes?: (level: Level) => SQL,
+): SQL => {
   const [own, link, scope] = [named(table['id']), named(table[field]), named(table['scope'])]
-  const level = sql`select level.${scope} as scope, level.${own} as id`
-  // `cross join` makes SQLite start from the few it knows. Without the scope no index finds what is below.
-  return sql`${level} from ${sql.identifier(from)} as start
-    cross join ${table} as level on level.${scope} = start.scope and level.${own} = start.id
+  const met = passes?.((column) => sql`level.${named(table[column])}`)
+  // `cross join` makes SQLite start from the few it knows. The `+` keeps it from reading the whole scope for `first`.
+  return sql`${firsts}
     union
-    ${level} from ${sql.identifier(name)} as above
-    cross join ${table} as level on level.${scope} = above.scope and level.${link} = above.id`
+    select above.start, level.${scope}, null, level.${own} from ${sql.identifier(name)} as above
+    cross join ${table} as level
+      on +level.${scope} = above.scope and (
+        level.${own} = above.first or (level.${scope} = above.scope and level.${link} = above.id)
+      )${met && sql` where ${met}`}`
 }
