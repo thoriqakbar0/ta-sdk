@@ -60,7 +60,11 @@ describe('the types', () => {
 
   it('let whoAmI be any function that gives grants, and useSession name the rest', () => {
     const Page = () => {
-      OperationsProvider({ whoAmI: account.WhoAmI, alwaysAllowed: [account.LogIn, account.LogOut] })
+      OperationsProvider({
+        whoAmI: account.WhoAmI,
+        logOut: account.LogOut,
+        alwaysAllowed: [account.LogIn],
+      })
       OperationsProvider({ whoAmI: async () => ({ grants: ['WinDeal'] }) })
       // @ts-expect-error Without grants nobody could tell what to offer.
       OperationsProvider({ whoAmI: async () => ({ name: 'Ana' }) })

@@ -25,7 +25,7 @@ export class Runner {
     try {
       const result = await this.#operation(input)
       // Busy until the screen shows the change. A click before that would use an old revision.
-      await this.#screen.refresh()
+      await this.#screen.showResultOf(this.#operation)
       return result
     } catch (error) {
       const problem = problemFrom(error)

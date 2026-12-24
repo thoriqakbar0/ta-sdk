@@ -42,7 +42,7 @@ const OpenDeals = () => {
 }
 
 export const Page = () => (
-  <OperationsProvider whoAmI={account.WhoAmI} alwaysAllowed={[account.LogIn, account.LogOut]}>
+  <OperationsProvider whoAmI={account.WhoAmI} logOut={account.LogOut} alwaysAllowed={[account.LogIn]}>
     <OpenDeals />
   </OperationsProvider>
 )
@@ -61,7 +61,7 @@ at `isAllowed` either: run something you may not, and the server refuses it with
 `AccessDenied`, which you get as `problem`.
 
 `isAllowed` is true when `grants` holds the operation's own name, when the operation is in
-`alwaysAllowed`, or when the app has no log in. It is false until the page knows who is
+`alwaysAllowed` or is your `logOut`, or when the app has no log in. It is false until the page knows who is
 logged in. Some reads share the grant of another operation: `CountDeal` needs `ListDeal`.
 For those it always says false, so ask about the other one: `useOperation(crm.ListDeal).isAllowed`.
 [`useModels`](#pages-drawn-from-the-model) does that for a count by itself.
@@ -93,7 +93,8 @@ It takes everything from the outline, by these rules:
 - **Title:** the first `text` field.
 - **State:** the first `oneOf` that an action always sets, or that neither `create` nor
   `update` takes. A list has no state when nothing says so.
-- **Columns:** every other field, except a text that may pass 200 characters.
+- **Columns:** every other field, except a text whose `max` passes 200 characters. A `text`
+  without `max` counts as short, because most fields are written that way. Give notes a `max`.
 - **One click or a form:** an action with nothing to fill in is under `actions`. `update` and
   the other actions are under `forms`.
 - **Running it:** `change.inputFrom(values, record)` builds the input for `change.operation`.
@@ -112,6 +113,9 @@ currencies and no starting values. Restoring deleted records is not read yet.
   `checking`, `loggedIn` with `me`, `loggedOut`, `unknown` when the first question got no
   answer, or `noLogin`. It is asked again after every change, and when an operation or a
   list is refused with `AccessDenied` or `NotLoggedIn`. A lost connection logs nobody out.
+- **Log out.** Name the operation as `logOut`. Once it worked, `useSession()` says `loggedOut`
+  and the lists are dropped, also when the connection is lost right after it. Without `logOut`,
+  the page waits for `whoAmI` to say so.
 - **Without log in.** Leave `whoAmI` out, and everything is offered.
 - **Somebody else.** When anything in what `whoAmI` gives changes, the lists drop what they
   hold and read again. So leave out values that differ each time, such as the hour.

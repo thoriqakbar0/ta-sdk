@@ -31,19 +31,29 @@ const useWatched = <T>({ watch, get }: Pick<State<T>, 'watch' | 'get'>) =>
 export interface OperationsProviderProps {
   /** Who is logged in, such as `account.WhoAmI`. Leave it out in an app without log in. */
   readonly whoAmI?: WhoAmI
-  /** What needs no grant, such as `[account.LogIn, account.LogOut]`. */
+  /**
+   * The operation that ends the session, such as `account.LogOut`. Once it worked, nobody is
+   * logged in and every list is dropped, also when the connection is lost. It needs no grant.
+   */
+  readonly logOut?: Pick<Operation, 'operation'>
+  /** What needs no grant, such as `[account.SignUp, account.LogIn]`. */
   readonly alwaysAllowed?: ReadonlyArray<Pick<Operation, 'operation'>>
   readonly children?: ReactNode
 }
 
 /**
  * Goes around your pages, once. It knows who is logged in and what is on the screen.
- * `whoAmI` and `alwaysAllowed` are read when it first appears, and not again.
+ * `whoAmI`, `logOut` and `alwaysAllowed` are read when it first appears, and not again.
  *
  * @experimental
  */
-export const OperationsProvider = ({ whoAmI, alwaysAllowed, children }: OperationsProviderProps) => {
-  const [screen] = useState(() => new Screen({ whoAmI, alwaysAllowed }))
+export const OperationsProvider = ({
+  whoAmI,
+  logOut,
+  alwaysAllowed,
+  children,
+}: OperationsProviderProps) => {
+  const [screen] = useState(() => new Screen({ whoAmI, logOut, alwaysAllowed }))
   const { thrown } = useWatched(screen.session.state)
   useEffect(screen.session.start, [screen])
   if (thrown) throw thrown.error

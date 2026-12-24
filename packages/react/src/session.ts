@@ -61,6 +61,14 @@ export class SessionReader {
     return this.settled
   }
 
+  /** The session ended for sure, so nobody has to answer first. A question still out no longer counts. */
+  end(): void {
+    this.#newest += 1
+    this.settled = Promise.resolve()
+    this.state.set({ session: { status: 'loggedOut' } })
+    this.#onOther()
+  }
+
   /** How often it asked. A list remembers this when it sends its own request. */
   get asked(): number {
     return this.#newest
