@@ -72,6 +72,7 @@ const codes: Readonly<Record<string, keyof typeof refusals>> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'EmailTaken',
   INVALID_ORIGIN: 'AccessDenied',
   MISSING_OR_NULL_ORIGIN: 'AccessDenied',
+  CROSS_SITE_NAVIGATION_LOGIN_BLOCKED: 'AccessDenied',
 }
 
 const rules: Readonly<Record<string, readonly [fits: (text: string) => boolean, expected: string]>> = {
@@ -112,6 +113,8 @@ export const auth = ({ database, secret, address, roles, path = '/api/auth' }: A
     basePath: path,
     telemetry: { enabled: false },
     emailAndPassword: { enabled: true },
+    // Said out loud, because Better Auth turns this check off by itself while tests run.
+    advanced: { disableOriginCheck: false },
     // The deadline is fixed at log in. `current` below ends an idle session sooner.
     session: { expiresIn: 24 * hour, disableSessionRefresh: true, cookieCache: { enabled: false } },
     plugins: [organization()],
