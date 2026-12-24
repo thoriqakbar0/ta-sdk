@@ -1,9 +1,10 @@
-import { type Model, type Saved, useList } from '@ta-sdk/react'
+import { type Model, type Saved, useList, useRefresh } from '@ta-sdk/react'
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import type { Me } from '../lib/me.ts'
 import { SettingsContext, usePageModels } from '../lib/pages.ts'
 import { textOf } from '../lib/values.ts'
 import { capital, labelOf, oneOf, sayRoles } from '../lib/words.ts'
+import { Button } from './button.tsx'
 import { LogOut } from './log-out.tsx'
 import { Mark } from './mark.tsx'
 import { Page } from './page.tsx'
@@ -18,6 +19,7 @@ export function Settings({ me }: { me: Me }) {
   return (
     <Page title="Settings">
       <div className="settings">
+        {me.role === undefined && me.branches.length === 0 && <NoRole workspace={workspace.name} />}
         <Group name="You">
           <section>
             <h3>Profile</h3>
@@ -42,6 +44,20 @@ export function Settings({ me }: { me: Me }) {
         </Group>
       </div>
     </Page>
+  )
+}
+
+/** Somebody without a role gets no other page, so this one says why and what helps. */
+function NoRole({ workspace }: { workspace: string }) {
+  const refresh = useRefresh()
+  return (
+    <section className="settings-no-role">
+      <h2>You have no role in {workspace}</h2>
+      <p>So there is nothing to show you now. Ask the owner to give you a role, then check again.</p>
+      <Button look="strong" onClick={refresh}>
+        Check again
+      </Button>
+    </section>
   )
 }
 

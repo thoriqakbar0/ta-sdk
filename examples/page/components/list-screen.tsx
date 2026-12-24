@@ -1,4 +1,4 @@
-import type { ItemOf, ListOperation, Model, Saved } from '@ta-sdk/react'
+import { type ItemOf, type ListOperation, type Model, type Saved, useOffered } from '@ta-sdk/react'
 import { type ComponentType, type ReactNode, useState } from 'react'
 import { goInstead, goTo, useAddress } from '../lib/address.ts'
 import { useStateCounts } from '../lib/counts.ts'
@@ -131,7 +131,10 @@ function Records({ model, parts, views, top }: RecordsProps) {
     // The keyboard goes on where it was, once the record is gone from beside the list.
     if (opened) requestAnimationFrame(() => document.getElementById(opened)?.focus())
   }
-  const { create, state } = model
+  // A list of one branch is where somebody adds a record of it, if they may.
+  const inPlace = useOffered(model, query)
+  const { create } = model.within && query[model.within.link] ? inPlace : model
+  const { state } = model
   return (
     <Page
       title={pageName(model)}

@@ -1,4 +1,4 @@
-import type { InputField } from '@ta-sdk/react'
+import type { Change, InputField } from '@ta-sdk/react'
 import { hintOf, needsLines, typedFrom } from '../lib/form.ts'
 import { capital, labelOf } from '../lib/words.ts'
 import { Choice } from './choice.tsx'
@@ -16,6 +16,8 @@ const mostSideBySide = 4
 
 interface Props {
   field: InputField
+  /** What it is filled in for. */
+  change: Change
   /** What it holds now. */
   value: unknown
   /** Whether what they leave blank is left to the app, as in anything but an edit. */
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** The right input for one field of a model. */
-export function FieldInput({ field, value, isNew, mistake }: Props) {
+export function FieldInput({ field, change, value, isNew, mistake }: Props) {
   const { name, type, nullable, required } = field
   const start = typedFrom(field, value)
   const about = { name, label: labelOf(field), hint: hintOf(field, isNew), mistake }
@@ -37,7 +39,9 @@ export function FieldInput({ field, value, isNew, mistake }: Props) {
     return <Choice {...about} start={isLeftToApp ? undefined : start} options={all} />
   }
   const draw = (input: InputProps) => {
-    if (type === 'id') return <LinkSelect field={field} none="Choose" input={input} start={start} />
+    if (type === 'id') {
+      return <LinkSelect field={field} change={change} none="Choose" input={input} start={start} />
+    }
     if (options) {
       return (
         <select {...input} defaultValue={start}>

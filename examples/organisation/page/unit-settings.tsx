@@ -7,7 +7,7 @@ import { linkTo } from 'example-page/lib/address.ts'
 import { textOf } from 'example-page/lib/values.ts'
 import { labelOf } from 'example-page/lib/words.ts'
 import { useState } from 'react'
-import { inForce } from './in-force.ts'
+import { goesOnAbove, inForce } from './in-force.ts'
 import type { Unit, Units } from './units.ts'
 
 /** The settings of a unit, and what to say about each. */
@@ -57,6 +57,7 @@ function Setting({ field, name, unit, units, configure }: SettingProps) {
   const now = inForce(line, name)
   const above = inForce(line.slice(1), name)
   const isOwn = unit[name] !== null
+  const isAbove = !now && goesOnAbove(line)
   const say = (value: unknown) => textOf(value, field)
   return (
     <section className="unit-setting">
@@ -65,12 +66,13 @@ function Setting({ field, name, unit, units, configure }: SettingProps) {
         <p className="quiet">{notes[name]}</p>
       </div>
       <div>
-        <strong>{now ? say(now.value) : 'Not set'}</strong>
+        <strong>{now ? say(now.value) : isAbove ? 'Set above your branch' : 'Not set'}</strong>
         <p className="quiet">
           {isOwn && 'Set here'}
           {isOwn && above && <>. {above.from.name} has {say(above.value)}</>}
           {!isOwn && now && <>Follows <UnitLink unit={now.from} /></>}
-          {!now && line.length > 1 && 'No unit above has set it either'}
+          {isAbove && 'You cannot see its value here'}
+          {!now && !isAbove && line.length > 1 && 'No unit above has set it either'}
         </p>
         <SetBelow name={name} unit={unit} units={units} />
       </div>
@@ -81,7 +83,7 @@ function Setting({ field, name, unit, units, configure }: SettingProps) {
           label={labelOf(field)}
           unit={unit}
           value={now?.value}
-          hasAbove={line.length > 1}
+          hasAbove={unit.parentId !== null}
         />
       )}
     </section>

@@ -90,6 +90,7 @@ export function RecordForm({ change, record, start, submit, onDone }: RecordForm
         <div key={field.name} data-type={field.type}>
           <FieldInput
             field={field}
+            change={change}
             value={{ ...opened, ...started }[field.name]}
             isNew={!isEdit}
             mistake={mistakeIn(field)}
