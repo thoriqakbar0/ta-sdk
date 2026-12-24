@@ -31,6 +31,8 @@ it `needs` in the whole workspace, as the [Roles page](../organisation/README.md
 <Entrance pages={pages} morePages={[{ name: 'Roles', address: 'roles', icon: 'key', needs: account.ListMembers, content: <RolesPage /> }]} />
 ```
 
+Somebody whose role doesn't open such a page, or no longer does, lands on their first page, and that says why.
+
 The pages draw what the API exposes. A model needs `list` to have a page at all, and `aggregate` for
 every number: the overview, the counts on the tabs and the board, and the sums. With only `count`,
 the pages work and show no numbers, but asking there for a number of your own or a `sum` is an error that

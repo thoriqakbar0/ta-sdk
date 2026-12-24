@@ -158,9 +158,23 @@ interface OneRoleProps extends DialogProps {
   held: Held
 }
 
+const changedMeanwhile: Problem = {
+  code: 'ChangedMeanwhile',
+  message: 'Somebody else changed this role meanwhile, so nothing was saved.',
+  next: 'Look at the list as it is now, then change it there.',
+  fields: {},
+}
+
+const hasStill = (members: ReadonlyArray<Member>, { person }: Member, held: Held) => {
+  const now = members.find((one) => one.person.id === person.id)
+  return now !== undefined && rolesOf(now).some((one) => isSamePlace(one, held) && one.role === held.role)
+}
+
 /** Another role for the same person in the same place. */
 export function ChangeRole({ member, held, units, onClose, onDone }: OneRoleProps) {
   const { run, isBusy, problem } = useOperation(account.AddMember)
+  const latest = useOperation(account.ListMembers)
+  const [isOutdated, setOutdated] = useState(false)
   const { person } = member
   const { within } = held
   const roles = allRoles.filter((one) => within === undefined || mayHoldInUnit(one))
@@ -170,6 +184,11 @@ export function ChangeRole({ member, held, units, onClose, onDone }: OneRoleProp
   const change = async (event: FormEvent) => {
     event.preventDefault()
     if (!next || role === '') return
+    setOutdated(false)
+    // Saving would give the role anew if somebody else took it back while this was open.
+    const now = await latest.run()
+    if (!now) return
+    if (!hasStill(now.members, member, held)) return setOutdated(true)
     if (role === held.role) return onClose()
     const place = within === undefined ? {} : { within }
     if (await run({ personId: person.id, role, ...place })) onDone(`${person.name} is now ${sayHeld(next, units)}.`, member)
@@ -183,8 +202,8 @@ export function ChangeRole({ member, held, units, onClose, onDone }: OneRoleProp
         </dl>
         <RoleField roles={roles} role={role} within={within} onChoose={setRole} />
         {next && role !== held.role && <Effect held={next} member={member} units={units} />}
-        <NotDone problem={problem} onClose={onClose} />
-        <Button type="submit" look="strong" isBusy={isBusy}>
+        <NotDone problem={latest.problem ?? problem ?? (isOutdated ? changedMeanwhile : undefined)} onClose={onClose} />
+        <Button type="submit" look="strong" isBusy={isBusy || latest.isBusy}>
           Save
         </Button>
       </form>
@@ -285,7 +304,7 @@ function Effect({ held, member, units }: EffectProps) {
       {before && before.role !== held.role && <p>This replaces {nameOfRole(before)}.</p>}
       {others.length > 0 && <p>{name} also keeps this: {rest}.</p>}
       {unit && others.length === 0 && <p>{name} sees nothing else of the company.</p>}
-      {unit && held.role === 'manager' && <p>A branch manager can't move or delete {unit.name} itself.</p>}
+      {unit && held.role === 'manager' && <p>This role alone doesn't allow moving or deleting {unit.name} itself.</p>}
     </section>
   )
 }

@@ -40,3 +40,10 @@
     padding-inline: 1.15rem;
   }
 }
+.page-notice {
+  padding: 0.7rem 0.9rem;
+  margin-block: 0.9rem;
+  font-weight: 550;
+  background: var(--side);
+  border-radius: var(--round);
+}

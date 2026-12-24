@@ -24,6 +24,9 @@ export const SettingsContext = createContext<SettingNotes>({})
 /** The names of the pages the app left out, with `false` in `pages` of the shell. */
 export const LeftOutContext = createContext<ReadonlySet<string>>(new Set())
 
+/** What the next open page has to say first, such as that the page before it was closed. */
+export const NoticeContext = createContext<string | undefined>(undefined)
+
 /** The models this person has a page for, and the settings they may see, without what the app left out. */
 export const usePageModels = () => {
   const models = useMyModels()

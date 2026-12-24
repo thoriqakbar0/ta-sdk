@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
+import { NoticeContext } from '../lib/pages.ts'
 import './page.css'
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 /** The frame every page shares: a strip with its name, and the page under it. */
 export function Page({ title, note, actions, side, children }: Props) {
+  const notice = useContext(NoticeContext)
   return (
     <div className="page">
       <title>{title}</title>
@@ -23,7 +25,14 @@ export function Page({ title, note, actions, side, children }: Props) {
           <span className="quiet">{note}</span>
           <div className="page-actions">{actions}</div>
         </header>
-        <div className="page-body">{children}</div>
+        <div className="page-body">
+          {notice && (
+            <p className="page-notice" role="status">
+              {notice}
+            </p>
+          )}
+          {children}
+        </div>
       </div>
       {side}
     </div>

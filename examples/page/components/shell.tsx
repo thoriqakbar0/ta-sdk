@@ -4,6 +4,7 @@ import { linkTo, useAddress } from '../lib/address.ts'
 import type { Me } from '../lib/me.ts'
 import {
   LeftOutContext,
+  NoticeContext,
   overviewPage,
   pageName,
   pageOf,
@@ -101,6 +102,8 @@ function Frame({ me, pages, morePages }: Props) {
   const [isFinding, setFinding] = useState(false)
   const hasRoom = useMedia('(min-width: 64rem)')
   const open = all.find(({ address }) => address === page) ?? all[0]
+  const closed = open?.address === page ? undefined : morePages?.find(({ address }) => address === page)
+  const notice = closed && `Your role doesn't open ${closed.name}. Anything you had not saved there is gone.`
 
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
@@ -130,7 +133,9 @@ function Frame({ me, pages, morePages }: Props) {
   return (
     <div className="shell">
       {hasRoom ? <aside className="sidebar">{menu}</aside> : <SlidingSidebar>{menu}</SlidingSidebar>}
-      <main key={open?.address}>{open?.content}</main>
+      <NoticeContext value={notice}>
+        <main key={open?.address}>{open?.content}</main>
+      </NoticeContext>
       {isFinding && <Find pages={all} models={models} onClose={() => setFinding(false)} />}
     </div>
   )
