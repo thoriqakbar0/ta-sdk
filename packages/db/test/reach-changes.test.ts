@@ -419,6 +419,12 @@ it.live(
         // Eleven levels further down, and each is found by its ID.
         expect(far.rows - near.rows).toBeLessThanOrEqual(2 * 11)
         expect(near.rows - whole.rows).toBeLessThanOrEqual(12)
+
+        // Each branch is read once, and not once for each level.
+        const alone = yield* cost(Project.find(deep.id))
+        manages(...Array.from({ length: 100 }, (_, n) => `unit_other${n}`), berlin.id)
+        const among = yield* cost(Project.find(deep.id))
+        expect(among.rows - alone.rows).toBeLessThanOrEqual(100)
       }).pipe(as('greta'), Effect.provide(appOn(Layer.orDie(D1.layer({ prepare, batch, exec: d1.exec.bind(d1) } as never)))))
     }) as Effect.Effect<void>,
   slow,

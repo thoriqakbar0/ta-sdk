@@ -446,7 +446,7 @@ A branch costs no extra query, but it is found again in each read. On local D1 w
 projects, a branch of 259 units and 25,900 projects counts in about 27,000 rows read, where the whole workspace
 takes 200,000. A list sorted by `id` is the exception. Its first 50 read 1,115 rows there, and 51 for the whole
 workspace. A change reads the way up from its record, about two rows for each level. It reads it again for each new link and for a
-delete for good, and a new link also reads the way up from its target. For
+delete for good, and a new link also reads the way up from its target. A caller with many branches adds about a row for each. For
 somebody with a role for the whole workspace it reads what it did without `.access`. How long an answer takes was not
 studied, so it might tell something.
 
