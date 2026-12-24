@@ -1,5 +1,5 @@
 import { client, NoAnswer, Refused } from '@ta-sdk/interop/client'
-import type { Api, people } from '../crm.ts'
+import type { Api, Auth } from '../crm.ts'
 
 /** Finds one element of the page. A missing one is a mistake in the page itself. */
 const find = <T extends HTMLElement = HTMLElement>(selector: string, within: ParentNode = document) => {
@@ -16,11 +16,10 @@ const dollars = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 })
 
-// Each tab remembers its own person, so two tabs can be two people.
-let person = sessionStorage.getItem('person') ?? 'ana'
-
-// Every call is checked against the app: its name, its input and its result.
-const crm = client<typeof Api>('/api', { headers: () => ({ 'demo-person': person }) })
+// Every call is checked against the app: its name, its input and its result. The browser
+// sends the session cookie along, and no script can read it.
+const crm = client<typeof Api>('/api')
+const account = client<typeof Auth>('/api/auth')
 
 /** Reads every page, because the headline adds up all deals. */
 const readDeals = async () => {
@@ -51,7 +50,7 @@ const reasonFor = (error: unknown): Reason => {
   }
   if (error instanceof NoAnswer) {
     const next =
-      error.operation === 'ListDeal'
+      ['ListDeal', 'WhoAmI'].includes(error.operation)
         ? 'Check that it is still running, then try again.'
         : 'It may have gone through. Reload the page before you try again.'
     return { message: error.message, next, source: error.operation }
@@ -78,26 +77,20 @@ const makeButton = (label: string, onClick: () => void) => {
 }
 
 let lastWork: Promise<void> = Promise.resolve()
-let waiting = 0
-const peopleChoice = find<HTMLFieldSetElement>('#people')
 
 /**
  * Runs one piece of work at a time, in the order asked, so a late reply never
- * meets a page that has moved on. The person cannot change meanwhile. A button
- * cannot ask twice, but it stays focusable, so the keyboard keeps its place.
+ * meets a page that has moved on. Logging out waits its turn too. A button cannot
+ * ask twice, but it stays focusable, so the keyboard keeps its place.
  */
 const inTurn = async (button: HTMLElement | undefined, work: () => Promise<void>) => {
   if (button?.ariaDisabled === 'true') return
   if (button) button.ariaDisabled = 'true'
-  waiting += 1
-  peopleChoice.disabled = true
   const done = lastWork.then(work)
   lastWork = done.catch(() => {})
   try {
     await done
   } finally {
-    waiting -= 1
-    peopleChoice.disabled = waiting > 0
     if (button) button.ariaDisabled = 'false'
   }
 }
@@ -145,22 +138,77 @@ const drawDeals = () => {
   find('#win-twice').hidden = won.length === 0
 }
 
-/** Reads the list again. */
-const load = async () => {
+const entry = find('#entry')
+const app = find('#crm')
+const header = find('#account')
+
+/** Shows the page to log in on. Nothing of the last person stays behind it. */
+const showEntry = (news = '') => {
+  deals = []
+  find('#deals').replaceChildren()
+  for (const answer of document.querySelectorAll('.answer')) answer.replaceChildren()
+  app.hidden = true
+  header.hidden = true
+  entry.hidden = false
+  find('#entry-news').textContent = news
+}
+
+let shownPerson = ''
+
+/** Shows who is logged in, as the app has it now. Another tab may have changed that. */
+const showMe = ({ person, workspace, role, grants }: Me) => {
+  if (person.id !== shownPerson) form.reset()
+  shownPerson = person.id
+  find('#workspace').textContent = workspace.name
+  find('#person').textContent = `${person.name}, ${role}`
+  find('#grants').textContent = `Grants: ${grants.join(', ')}`
+  entry.hidden = true
+  header.hidden = false
+  app.hidden = false
+}
+type Me = Awaited<ReturnType<typeof account.WhoAmI>>
+
+/** Reads who is logged in and their deals again, or shows the page to log in on. */
+const load = async (whenLoggedOut = 'You were logged out. Log in to go on.') => {
   const area = find('#deals')
   area.ariaBusy = 'true'
   try {
+    showMe(await account.WhoAmI())
     deals = await readDeals()
     drawDeals()
   } catch (error) {
+    if (account.WhoAmI.refused(error) && error.code === 'NotLoggedIn') return showEntry(whenLoggedOut)
     const reason = reasonFor(error)
+    entry.hidden = true
+    app.hidden = false
     find('#summary').textContent = 'Deals'
-    const retry = makeButton('Try again', () => inTurn(retry, load))
+    const retry = makeButton('Try again', () => inTurn(retry, () => load()))
     showReason(area, reason, retry)
   } finally {
     area.ariaBusy = 'false'
   }
 }
+
+/** Whether the app said no because nobody is logged in any more. Then it shows the page to log in on. */
+const endedSession = async (error: unknown) => {
+  if (!(error instanceof Refused) || error.code !== 'AccessDenied') return false
+  await load()
+  return app.hidden
+}
+
+// Another tab may have logged in somebody else, and this tab shares their session.
+window.addEventListener('focus', () =>
+  inTurn(undefined, async () => {
+    if (app.hidden) return
+    try {
+      const { person } = await account.WhoAmI()
+      if (person.id !== shownPerson) await load()
+    } catch (error) {
+      if (error instanceof Refused) await load()
+      // Without an answer nothing is known to have changed, and the next click will tell.
+    }
+  }),
+)
 
 const rowOf = ({ id }: Pick<Deal, 'id'>) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)
 
@@ -178,6 +226,7 @@ const win = async ({ id, revision }: Deal) => {
     await settle(won, `Won: ${won.title}`)
     rowOf(won)?.focus({ preventScroll: true })
   } catch (error) {
+    if (await endedSession(error)) return
     const reason = reasonFor(error)
     // The list may have been read again since the click, so the row is found now.
     const row = rowOf({ id })
@@ -204,10 +253,9 @@ const form = find<HTMLFormElement>('#add')
 const titleInput = find<HTMLInputElement>('#title')
 const amountInput = find<HTMLInputElement>('#amount')
 
-/** Marks the fields the app named, such as `title: Expected …`. */
-const markFields = (detail: string) => {
+/** Marks the fields the app named, such as `title: Expected …`, and goes to the first. */
+const markFields = (inputs: ReadonlyArray<HTMLInputElement>, detail = '') => {
   const named = detail.split('\n').map((line) => line.split(':')[0])
-  const inputs = [titleInput, amountInput]
   for (const input of inputs) input.ariaInvalid = String(named.includes(input.name))
   inputs.find(({ ariaInvalid }) => ariaInvalid === 'true')?.focus()
 }
@@ -222,18 +270,19 @@ form.addEventListener('submit', (event) => {
       // NaN is refused as the amount, which marks the field.
       const deal = await crm.CreateDeal({ title, amount: amount === '' ? NaN : Number(amount) })
       form.reset()
-      markFields('')
+      markFields([titleInput, amountInput])
       find('.answer', form).replaceChildren()
       await settle(deal, `Added: ${deal.title}`)
       titleInput.focus()
     } catch (error) {
+      if (await endedSession(error)) return
       const reason = reasonFor(error)
       const isInvalid = crm.CreateDeal.refused(error) && error.code === 'InvalidInput'
       const shown = isInvalid
         ? { message: 'This deal was not added.', next: 'Fix what is marked, then add it again.' }
         : {}
       showReason(find('.answer', form), { ...reason, ...shown })
-      markFields(error instanceof Refused ? (error.detail ?? '') : '')
+      markFields([titleInput, amountInput], error instanceof Refused ? error.detail : '')
     }
   })
 })
@@ -246,34 +295,91 @@ winTwice.addEventListener('click', () =>
     try {
       await crm.WinDeal({ id: won.id, revision: won.revision })
     } catch (error) {
+      if (await endedSession(error)) return
       showReason(winTwice.nextElementSibling!, reasonFor(error))
     }
   }),
 )
 
-const showPeople = async () => {
-  const known: typeof people = await (await fetch('/people')).json()
-  const showGrants = () => {
-    find('#grants').textContent = `Grants: ${known.find(({ id }) => id === person)?.grants.join(', ')}`
+const enterForm = find<HTMLFormElement>('#enter')
+const enterButton = find('#enter-button')
+const nameInput = find<HTMLInputElement>('#name')
+const emailInput = find<HTMLInputElement>('#email')
+const passwordInput = find<HTMLInputElement>('#password')
+const otherWay = find('#other-way')
+let isNew = false
+
+const showWay = () => {
+  const title = isNew ? 'Sign up' : 'Log in'
+  find('#entry-title').textContent = title
+  enterButton.textContent = title
+  otherWay.textContent = isNew ? 'Signed up before? Log in' : 'New here? Sign up'
+  find('#name-field').hidden = !isNew
+  passwordInput.autocomplete = isNew ? 'new-password' : 'current-password'
+  find('.answer', enterForm).replaceChildren()
+  markFields([nameInput, emailInput, passwordInput])
+}
+otherWay.addEventListener('click', () => {
+  isNew = !isNew
+  showWay()
+  ;(isNew ? nameInput : emailInput).focus()
+})
+
+/** Logs in or signs up, then opens the CRM. */
+const enter = async (ask: () => Promise<unknown>) => {
+  try {
+    await ask()
+  } catch (error) {
+    showReason(find('.answer', enterForm), reasonFor(error))
+    markFields([nameInput, emailInput, passwordInput], error instanceof Refused ? error.detail : '')
+    return
   }
-  for (const { id, name } of known) {
-    const label = document.createElement('label')
-    const input = Object.assign(document.createElement('input'), {
-      type: 'radio',
-      name: 'person',
-      value: id,
-      checked: id === person,
-    })
-    input.addEventListener('change', () => {
-      person = id
-      sessionStorage.setItem('person', id)
-      for (const answer of document.querySelectorAll('.answer')) answer.replaceChildren()
-      showGrants()
-    })
-    label.append(input, name)
-    peopleChoice.append(label)
-  }
-  showGrants()
+  enterForm.reset()
+  isNew = false
+  showWay()
+  await load()
+  find('#summary').focus()
 }
 
-await Promise.all([showPeople(), inTurn(undefined, load)])
+enterForm.addEventListener('submit', (event) => {
+  event.preventDefault()
+  const credentials = { email: emailInput.value.trim(), password: passwordInput.value }
+  const name = nameInput.value.trim()
+  void inTurn(enterButton, () =>
+    enter(() => (isNew ? account.SignUp({ name, ...credentials }) : account.LogIn(credentials))),
+  )
+})
+
+const logOut = find('#log-out')
+logOut.addEventListener('click', () =>
+  inTurn(logOut, async () => {
+    try {
+      await account.LogOut()
+    } catch (error) {
+      // The session may still be open, so the page must not look logged out.
+      find('#news').textContent = ''
+      showReason(find('#log-out-answer'), {
+        ...reasonFor(error),
+        next: 'You may still be logged in. Try again before you leave this computer.',
+      })
+      return
+    }
+    showEntry('You are logged out.')
+    find('#entry-title').focus()
+  }),
+)
+
+const showDemoPeople = async () => {
+  const people: ReadonlyArray<{ name: string; email: string; password: string }> = await (
+    await fetch('/demo-people')
+  ).json()
+  const buttons = people.map(({ name, email, password }) => {
+    const button = makeButton(`Log in as ${name}`, () =>
+      inTurn(button, () => enter(() => account.LogIn({ email, password }))),
+    )
+    return button
+  })
+  find('#demo-people').replaceChildren(...buttons)
+}
+
+await Promise.all([showDemoPeople(), inTurn(undefined, () => load(''))])

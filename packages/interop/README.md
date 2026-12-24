@@ -15,7 +15,7 @@ Not published, and still experimental: names and signatures may change.
 To see it in a browser, run `pnpm crm` from the root of this repository. The whole app
 is [example/open-crm/crm.ts](example/open-crm/crm.ts). Its
 [server.ts](example/open-crm/server.ts) shows how to put `api` behind Node's own
-HTTP server.
+HTTP server, next to the log in of [@ta-sdk/auth](../auth/README.md).
 
 ```ts
 const Api = api('Crm', [expose(Deal, ['create', 'list', 'win'])])
@@ -46,7 +46,8 @@ Content-Type: application/json
 ```
 
 - **Who is calling.** `AccessEvidence` reads the headers of each request, with
-  their names in lower case. Nothing in the body can change who that is.
+  their names in lower case. Nothing in the body can change who that is. For people who
+  log in, `Auth.evidence` from [@ta-sdk/auth](../auth/README.md) does it.
 - **Status.** 200 with the result, or a refusal whose `code` decides the status:
 
   | Status | Code |

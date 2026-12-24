@@ -203,12 +203,17 @@ work. The implementation plan at the end tracks delivery separately.
   - [x] Better Auth foundation
   - [ ] User model
   - [ ] Authentication providers
-  - [ ] Email and password
+  - [x] Email and password: sign-up, log in, log out
   - [ ] OAuth
   - [ ] Magic links
   - [ ] Passkeys
   - [~] Multi-factor authentication (SEC-06.7 policy locked, recovery open)
-  - [~] Session management (SEC-06.2)
+  - [~] Session management (SEC-06.2). Built: 1 hour idle, 24 hours in all, log out.
+    - [ ] Tell background calls from activity
+  - [ ] Switch workspaces, and invite people
+  - [ ] Limit tries across several processes
+  - [ ] One first workspace when a sign-up fails halfway and two log ins then overlap.
+    Do not reuse an old workspace: its owner may have been removed from it.
   - [ ] Email verification
   - [ ] Password recovery
   - [ ] Account linking
@@ -824,7 +829,7 @@ Server work and optional HTTP and OpenAPI support can proceed independently.
   - [ ] AI coding agent instructions
 - [ ] Reference applications
   - [ ] Personal task manager
-  - [ ] Multitenant CRM
+  - [~] Multitenant CRM (`pnpm crm`: log in, workspaces, deals)
   - [ ] Subscription-based SaaS
   - [ ] Multi-branch inventory system
 

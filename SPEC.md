@@ -1908,6 +1908,15 @@ Verify with a controlled clock that a busy watch expires while idle, an
 active user reaches the absolute deadline and a renewed session cannot
 authorize a sensitive action with stale authentication.
 
+**Built so far** in [`@ta-sdk/auth`](packages/auth/README.md): sign-up, log in and log
+out by email and password, with the ordinary `balanced` limits of 1 hour idle and 24
+hours in all. A workspace is a Better Auth organization, and its member's role decides
+the grants. Three things differ from the design until they are built:
+
+- Any call counts as activity, because a background call cannot be told apart yet.
+- Log in opens the workspace joined last. A tab cannot select its own yet.
+- An email is not verified, and there is no freshness check for sensitive actions.
+
 #### SEC-06.2.1 — Human session timeouts (locked)
 
 Use `balanced` by default. Offer `strict` and explicit opt-in `extended`.

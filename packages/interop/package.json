@@ -3,14 +3,22 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { "./client": "./src/client.ts", "./http": "./src/http.ts", "./mcp": "./src/mcp.ts" },
-  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "exports": {
+    "./client": "./src/client.ts",
+    "./http": "./src/http.ts",
+    "./mcp": "./src/mcp.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
   "dependencies": {
     "@ta-sdk/core": "workspace:*",
     "effect": "4.2.1"
   },
   "devDependencies": {
     "@effect/vitest": "4.2.1",
+    "@ta-sdk/auth": "workspace:*",
     "@ta-sdk/db": "workspace:*",
     "@types/node": "26.6.12",
     "typescript": "7.1.2",
