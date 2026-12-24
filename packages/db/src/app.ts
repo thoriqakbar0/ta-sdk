@@ -4,7 +4,9 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
 import { SQLiteDialect } from 'drizzle-orm/sqlite-core/dialect'
 import * as Effect from 'effect/Effect'
+import * as Headers from 'effect/http/Headers'
 import * as Layer from 'effect/Layer'
+import * as RpcClient from 'effect/rpc/RpcClient'
 import { Database } from './database.ts'
 import type { Definition } from './definition.ts'
 import { databaseHost, hostTables } from './host.ts'
@@ -78,7 +80,9 @@ export const models = (
   return Layer.effect(
     Operations,
     Effect.gen(function* () {
-      const context = yield* Effect.context<never>()
+      // Only what `live` gives. The context around it can belong to a request, and would then
+      // replace the caller of every later one.
+      const hosted = yield* Layer.build(live)
       return {
         // A client per call: a Worker may not share one between requests.
         call: (operation, input) =>
@@ -86,10 +90,15 @@ export const models = (
             const headers = yield* RequestHeaders
             const client = yield* Api.clientInProcess as Effect.Effect<any>
             return yield* client[operation](input, { headers }) as Effect.Effect<any, any>
-          }).pipe(Effect.scoped, Effect.provide(context)),
+          }).pipe(
+            Effect.scoped,
+            // Effect would add these to the ones above, and so let a token of the program stand in for a caller.
+            Effect.provideService(RpcClient.CurrentHeaders, Headers.empty),
+            Effect.provide(hosted),
+          ),
       }
     }),
-  ).pipe(Layer.provide(live))
+  )
 }
 
 const dialect = new SQLiteDialect()

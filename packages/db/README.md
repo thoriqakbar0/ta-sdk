@@ -70,6 +70,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `DeleteContact`, `FindContact` or `ListContact`, which covers every other read of many records too.
   A [recoverable](#delete-and-bring-back) model adds `RestoreContact` and `ForceDeleteContact`. Pass the request's headers with `RequestHeaders`
   from `@ta-sdk/core`.
+  They are the only thing that says who is calling, and each call is checked with its own. So it does not
+  matter where the app is built, not even inside the request of somebody else.
 - **Scope.** Records belong to the caller's workspace, or to the caller when
   there is none. Unique values are unique within that scope.
 - **Reading many.** `where` narrows, `orderBy` sorts, and nothing runs until you
