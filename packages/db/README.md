@@ -106,7 +106,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   matches. Links, choices, dates, numbers and `url` fields do not take it.
 
   No index helps, so the database reads every record in the caller's scope that the other conditions leave.
-  With 100,000 records of one scope, a count took about MEASURED.
+  With 100,000 records in one scope, a count or a page took about 0.1 seconds on SQLite and 0.2 on local
+  D1 for a short title, and 0.2 and 0.3 for a field of 500 characters.
   Matches come in the order of the query, not best first.
 - **Adding up.** `aggregate` calculates in the database, from every record that matches:
 
