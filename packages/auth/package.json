@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts" },
-  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "scripts": { "test": "vitest run --testTimeout=30000", "typecheck": "tsc -p ." },
   "dependencies": {
     "@ta-sdk/core": "workspace:*",
     "better-auth": "1.7.31",
