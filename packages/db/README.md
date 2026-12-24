@@ -183,8 +183,8 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   per record. For the next page of a company's deals, use
   `top.where({ companyId: company.id })` with its `nextCursor`. A read that could give
   more than 40,000 records in all fails with `InvalidInput` before it starts.
-  On D1, a model with 95 fields, the most it can hold, can be listed but not loaded. On a
-  recoverable model the most is 94.
+  On D1 a model can hold 95 fields, and a recoverable one 94. An app with a wider one stops when it starts.
+  A model that holds the most can be listed but not loaded.
 - **Streams.** `open.stream()` is an Effect `Stream` of every match, however many.
   It reads 250 at a time as you take them, and checks access each time, so a revoked
   grant ends it with `AccessDenied`. It is not a snapshot: it reads on from its place,
@@ -296,8 +296,9 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 - **Rows that no longer fit.** A record's row is its only copy. When a model changed and its rows did not,
   such as after removing a choice, anything that reads such a record fails with `InvalidRecord`: `find`, a
   list, page or stream, a record loaded with `with`, and every command on it. One such record fails the whole
-  read, so that none goes missing unnoticed, and a command changes nothing. The error names the model and the
-  readable fields, never a value. Only the server log names the records, up to 50 for each read. Fix the rows or
+  read, so that none goes missing unnoticed, and a command changes nothing. Only the fields that callers read
+  are checked. An old private value outside the rules stops nothing. The error names the model and those
+  fields, never a value. Only the server log names the records, up to 50 for each read. Fix the rows or
   loosen the model. `count`, `exists` and `aggregate` read no records, so they still answer. Callers over HTTP
   and MCP only see `Something went wrong.`
 - **Storage.** A command's events, receipt and row commit in one write.

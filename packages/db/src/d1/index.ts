@@ -12,6 +12,7 @@ export const D1 = {
       Effect.gen(function* () {
         const d1 = yield* D1Client.D1Client
         return {
+          maxColumns: 100,
           drizzle: yield* D1Drizzle.makeWithDefaults({}),
           execute: (statement) =>
             d1.unsafe(statement).pipe(Effect.asVoid, Effect.mapError(writeFailed)),

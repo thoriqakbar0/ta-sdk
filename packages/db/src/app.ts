@@ -1,5 +1,6 @@
 import * as Domain from '@alchemy.run/domain'
 import { type AccessEvidence, AccessLive, RequestHeaders } from '@ta-sdk/core'
+import { getTableColumns } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
 import { SQLiteDialect } from 'drizzle-orm/sqlite-core/dialect'
@@ -26,6 +27,23 @@ const definitionsOf = (list: ReadonlyArray<AnyModel>): ReadonlyArray<Definition>
     }
     return definition
   })
+
+/** Stops for a model that is too wide for this database, before anybody saves a record in it. */
+const checkWidths = Effect.fnUntraced(function* (definitions: ReadonlyArray<Definition>) {
+  const { maxColumns = Infinity } = yield* Database
+  for (const { name, fields, table, recoverable } of definitions) {
+    const count = Object.keys(fields).length
+    const most = maxColumns - (Object.keys(getTableColumns(table)).length - count)
+    if (count <= most) continue
+    const kind = recoverable ? 'recoverable model' : 'model'
+    return yield* Effect.die(
+      new TypeError(
+        `${name} has ${count} fields, and this database holds at most ${most} in a ${kind}. ` +
+          'Move some of them to a model of their own, and link the two.',
+      ),
+    )
+  }
+})
 
 /**
  * Runs the given models on the database and access evidence the app provides.
@@ -80,6 +98,7 @@ export const models = (
   return Layer.effect(
     Operations,
     Effect.gen(function* () {
+      yield* checkWidths(definitions)
       // Only what `live` gives. The context around it can belong to a request, and would then
       // replace the caller of every later one.
       const hosted = yield* Layer.build(live)
@@ -141,6 +160,8 @@ const createStatements = (table: SQLiteTable): ReadonlyArray<string> => {
 /** Creates every table in an empty database. For tests and local use until migrations exist. */
 export const createTables = Effect.fn(function* (list: ReadonlyArray<AnyModel>) {
   const { execute } = yield* Database
-  const tables = [...hostTables, ...definitionsOf(list).map(({ table }) => table)]
+  const definitions = definitionsOf(list)
+  yield* checkWidths(definitions)
+  const tables = [...hostTables, ...definitions.map(({ table }) => table)]
   yield* Effect.forEach(tables.flatMap(createStatements), execute, { discard: true })
 })

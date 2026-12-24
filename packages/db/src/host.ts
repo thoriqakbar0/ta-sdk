@@ -2,7 +2,7 @@ import * as Domain from '@alchemy.run/domain'
 import type { AggregateKit, AggregateStore, Json, SendResult } from '@alchemy.run/domain/Platform'
 import { reusedBy, sendResultOf, storedResult } from '@alchemy.run/domain/Platform'
 import type { StoredResult } from '@alchemy.run/domain/Platform'
-import { and, asc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { integer, primaryKey, type SQLiteTable, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -120,28 +120,33 @@ const storeAggregate = Effect.fn(function* (
   /**
    * Domain asks for a state and a version. The row is the only copy of the record, and the log
    * counts the versions, also of a record that is gone. One query reads it all, so a commit
-   * in between cannot be half seen.
+   * in between cannot be half seen. D1 allows as many columns in a result as in a table, so
+   * the version and the receipt share the place of the ID.
    */
   const load = (id: string, commandId: string) => {
     const stream = streamOf(id)
     const { table } = mapping
+    const { id: _, ...columns } = getTableColumns(table)
     // No model can have an underscore in its name, so none is called this.
     const last = drizzle
-      .select({ seq: sql`coalesce(max(${events.seq}), 0)`.mapWith(Number).as('seq') })
+      .select({ seq: sql`coalesce(max(${events.seq}), 0)`.as('seq') })
       .from(events)
       .where(eq(events.stream, stream))
       .as('ta_last')
     return Effect.map(
       drizzle
-        .select({ version: last.seq, receipt: receipts.result, row: table })
+        .select({
+          known: sql<string>`json_array(${last.seq}, json(${receipts.result}))`,
+          row: columns,
+        })
         .from(last)
         .leftJoin(receipts, and(eq(receipts.stream, stream), eq(receipts.commandId, commandId)))
         .leftJoin(table, eq(table['id'], id)),
-      ([found]) => ({
-        version: found!.version,
-        state: found!.row ? mapping.stateOf(found!.row) : null,
-        receipt: found!.receipt ?? undefined,
-      }),
+      ([found]) => {
+        const { known, row } = found!
+        const [version, receipt] = JSON.parse(known) as [number, StoredResult | null]
+        return { version, state: row ? mapping.stateOf({ ...row, id }) : null, receipt: receipt ?? undefined }
+      },
     )
   }
 

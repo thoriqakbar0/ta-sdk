@@ -77,7 +77,8 @@ disclose(Conflict, {
 })
 
 /**
- * A stored record breaks its model's rules, because the model changed and its rows did not.
+ * A field that callers read breaks its model's rules in a stored record, because the model changed
+ * and its rows did not. An old private value outside the rules stops nothing.
  * Every read that meets it fails as a whole, and every command on it, and nothing was written.
  * `fields` names what does not fit, and never a value. The log names the records. Fix the rows,
  * or let the model allow them. It has no public form, so callers outside the app only learn
