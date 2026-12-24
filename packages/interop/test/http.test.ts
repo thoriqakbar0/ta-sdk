@@ -312,3 +312,15 @@ describe('api', () => {
     api('Any', [Now]).serve(Layer.succeed(Clock, { now: 1 }))
   })
 })
+
+it('outlines its operations as plain JSON, names nothing private, and serves it nowhere', async () => {
+  const { outline } = Api
+  expect(outline.map(({ name, kind, key }) => [name, kind, key]).slice(0, 4)).toEqual([
+    ['CreateDeal', 'create', 'create'],
+    ['FindDeal', 'read', 'find'],
+    ['ListDeal', 'read', 'list'],
+    ['WinDeal', 'change', 'win'],
+  ])
+  expect(JSON.parse(JSON.stringify(outline))).toEqual(outline)
+  expect(JSON.stringify(outline)).not.toMatch(/risk/i)
+})

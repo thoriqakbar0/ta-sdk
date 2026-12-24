@@ -10,5 +10,5 @@ export {
 } from './access.ts'
 export { disclose, error, publicError, publicMessageOf } from './error.ts'
 export type { DeclaredError, PublicError } from './error.ts'
-export type { CallTypes, ExposedOperation } from './operation.ts'
+export type { CallTypes, ExposedOperation, OperationOutline, OutlinedField } from './operation.ts'
 export { NotFound, optional } from './optional.ts'
