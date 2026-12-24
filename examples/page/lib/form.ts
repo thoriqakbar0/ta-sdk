@@ -122,10 +122,12 @@ export const readForm = (
     if (isTouched) read = readTouched(input, typed)
     if (unfinished.has(name)) read = readValue(type, '')
     if (!read) continue
-    if ('mistake' in read) mistakes[name] = read.mistake
-    else if (input.required || name in start || !record || read.value !== record[name]) {
-      values[name] = read.value
+    if ('mistake' in read) {
+      mistakes[name] = read.mistake
+      continue
     }
+    const isAlwaysSent = input.required || name in start || !record
+    if (isAlwaysSent || read.value !== record[name]) values[name] = read.value
   }
   return { values, mistakes }
 }

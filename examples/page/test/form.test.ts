@@ -12,7 +12,11 @@ const currency: InputField = {
 }
 const unitId: InputField = { name: 'unitId', type: 'id', of: 'Unit', nullable: false, required: true }
 const london = (currency: string | null): Saved => ({ id: 'unit_1', revision: 2, currency })
-const shows = (now: Record<string, string>, atFirst = now) => ({ atFirst, now, unfinished: new Set<string>() })
+const shows = (now: Record<string, string>, atFirst = now) => ({
+  atFirst,
+  now,
+  unfinished: new Set<string>(),
+})
 
 it('saves what it started with, whatever the record says by now', () => {
   const start = { currency: 'EUR' }
@@ -20,7 +24,7 @@ it('saves what it started with, whatever the record says by now', () => {
     const { values } = readForm([currency], shows({ currency: 'EUR' }), london(now), start)
     expect(values).toEqual({ currency: 'EUR' })
   }
-  // Also when somebody chose just what the record has.
+  // A choice counts also when the record has the same by now.
   const chosen = readForm([currency], shows({ currency: 'GBP' }, { currency: 'EUR' }), london('GBP'), start)
   expect(chosen.values).toEqual({ currency: 'GBP' })
 })
@@ -33,8 +37,9 @@ it('does not save a start it cannot show', () => {
 
 it('says of a value it started with that saving replaces the one of somebody else', () => {
   const said = (isStart: boolean) => sayMeanwhile(currency, london('GBP'), london(null), isStart)
-  expect(said(true)).toBe('Somebody changed this to “nothing” meanwhile. Saving puts what is shown here in its place.')
-  expect(said(false)).toBe('Somebody changed this to “nothing” meanwhile. It stays that way unless you change it here.')
+  const what = 'Somebody changed this to “nothing” meanwhile.'
+  expect(said(true)).toBe(`${what} Saving puts what is shown here in its place.`)
+  expect(said(false)).toBe(`${what} It stays that way unless you change it here.`)
   expect(sayMeanwhile(currency, london('GBP'), london('GBP'), true)).toBeUndefined()
 })
 
