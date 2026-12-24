@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { "./mcp": "./src/mcp.ts" },
+  "exports": { "./http": "./src/http.ts", "./mcp": "./src/mcp.ts" },
   "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
   "dependencies": {
     "@ta-sdk/core": "workspace:*",

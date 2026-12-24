@@ -1,4 +1,4 @@
-import { type ExposedOperation, publicError, RequestHeaders } from '@ta-sdk/core'
+import type { ExposedOperation } from '@ta-sdk/core'
 import * as McpProtocol from 'effect/ai/McpProtocol'
 import * as McpSchema from 'effect/ai/McpSchema'
 import * as McpServer from 'effect/ai/McpServer'
@@ -9,7 +9,7 @@ import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as Logger from 'effect/Logger'
-import * as Predicate from 'effect/Predicate'
+import { type ExposedReply, namedOperations, runExposed } from './run-exposed.ts'
 import { nodeStdio } from './stdio.ts'
 
 export interface Caller {
@@ -47,24 +47,12 @@ const describe = ({ description, failures }: ExposedOperation<any>) =>
   ].join('\n')
 
 /** Sends the same data twice, because some clients read only the text. */
-const reply = (value: object, isError: boolean) => {
-  const text = JSON.stringify(value)
-  return new McpSchema.CallToolResult({
-    isError,
-    structuredContent: JSON.parse(text),
-    content: [{ type: 'text', text }],
+const toolResult = ({ json, refusal }: ExposedReply) =>
+  new McpSchema.CallToolResult({
+    isError: refusal !== undefined,
+    structuredContent: JSON.parse(json),
+    content: [{ type: 'text', text: json }],
   })
-}
-
-const refuse = Effect.fnUntraced(function* (name: string, failure: unknown) {
-  const shown = publicError(failure)
-  if (shown.code === undefined) {
-    // The client learns nothing from this failure, so the log says which one it was.
-    const code = Predicate.hasProperty(failure, '_tag') ? String(failure._tag) : 'an unknown failure'
-    yield* Effect.logWarning(`${name} failed with ${code}, which has no public message`)
-  }
-  return reply(shown, true)
-})
 
 /**
  * An MCP server that lets AI agents run the operations you list, and no others.
@@ -76,17 +64,7 @@ export const mcp = <Exposed extends ExposedOperation<any>>(
   name: string,
   operations: ReadonlyArray<Exposed | ReadonlyArray<Exposed>>,
 ): McpTools<Exposed extends ExposedOperation<infer R> ? R : never> => {
-  const tools = operations.flat() as ReadonlyArray<ExposedOperation<any>>
-  const seen = new Set<string>()
-  for (const tool of tools) {
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(tool.name)) {
-      throw new TypeError(
-        `${tool.name} cannot name a tool. Use up to 64 letters, digits, underscores and hyphens.`,
-      )
-    }
-    if (seen.has(tool.name)) throw new TypeError(`Two tools are named ${tool.name}. Rename one.`)
-    seen.add(tool.name)
-  }
+  const tools = namedOperations('tool', operations)
 
   const layer = ({ headers }: Caller) => {
     const caller = { ...headers }
@@ -104,19 +82,7 @@ export const mcp = <Exposed extends ExposedOperation<any>>(
             }),
             annotations: Context.empty(),
             services,
-            handle: (input) =>
-              Effect.suspend(() => tool.run(input ?? {})).pipe(
-                Effect.map((result) => reply(result, false)),
-                Effect.catch((failure) => refuse(tool.name, failure)),
-                // A defect may hold anything, so the client never sees even its class.
-                Effect.catchDefect((defect) =>
-                  Effect.as(
-                    Effect.logError(`${tool.name} stopped on an unexpected error`, defect),
-                    reply(publicError(undefined), true),
-                  ),
-                ),
-                Effect.provideService(RequestHeaders, caller),
-              ),
+            handle: (input) => Effect.map(runExposed(tool, input ?? {}, caller), toolResult),
           })
         }
       }),

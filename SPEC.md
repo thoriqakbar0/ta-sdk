@@ -168,7 +168,7 @@ second name or registry. Invoke a record action on an authorized instance.
 ```ts
 const { publish: publishArticle } = Article
 const Editor = role(Article.read, Article.publish)
-const articles = api({ publish: publishArticle })
+const Articles = api('Articles', [expose(Article, ['publish'])])
 
 yield* article.publish()
 ```
@@ -1843,18 +1843,15 @@ export const editor = role(Document.read, Document.create)
 
 ```ts
 // models/document.ts
-import { api } from '@ta-sdk/core'
-import { model, text } from '@ta-sdk/db'
+import { expose, model, text } from '@ta-sdk/db'
+import { api } from '@ta-sdk/interop/http'
 import { workspace } from '@ta-sdk/tenancy'
 
 export const Document = model('Document', {
   title: text.editable(),
 }).scope(workspace)
 
-export const documents = api({
-  list: Document.list,
-  create: Document.create,
-})
+export const Documents = api('Documents', [expose(Document, ['list', 'create'])])
 ```
 
 The starter binds the app's permission map to the membership lookup once. Scope selects
