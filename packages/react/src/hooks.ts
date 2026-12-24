@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { type Model, offered } from './model.ts'
 import type { InputOf, ItemOf, ListOperation, Only, Operation, OutputOf, QueryOf } from './operation.ts'
 import type { Problem } from './problem.ts'
 import { Runner } from './run.ts'
@@ -130,4 +131,19 @@ export const useList = <Op extends ListOperation, const Sent extends QueryOf<Op>
   const { items, problem, hasMore, thrown } = useWatched(question)
   if (thrown) throw thrown.error
   return { items, problem, hasMore, more: question.more }
+}
+
+/**
+ * The models of `readModels` that this person may see, each with only what they may do.
+ * It is for hiding, like `isAllowed`: the server decides on every call.
+ *
+ * @experimental
+ */
+export const useModels = (models: ReadonlyArray<Model>): ReadonlyArray<Model> => {
+  const screen = useScreen()
+  const { session } = useWatched(screen.session.state)
+  return useMemo(
+    () => models.flatMap((model) => offered(model, (operation) => screen.isAllowed(operation)) ?? []),
+    [models, screen, session],
+  )
 }
