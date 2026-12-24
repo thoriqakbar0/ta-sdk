@@ -11,6 +11,7 @@ const icons = {
   ),
   deal: <path d="M2.5 13.5v-3M6.2 13.5v-6M9.8 13.5V9M13.5 13.5v-11" />,
   task: <path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM5.5 8.2l1.8 1.8 3.3-3.8" />,
+  tree: <path d="M6 2.5h4v3h-4zM1.8 10.5h4v3h-4zM10.2 10.5h4v3h-4zM8 5.5V8M3.8 10.5V8h8.400v2.5" />,
   records: (
     <path d="M3.5 2.5h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1ZM2.5 6.2h11M2.5 9.8h11" />
   ),
@@ -60,5 +61,7 @@ const ofModel: Readonly<Record<string, IconName>> = {
   Person: 'people',
   Deal: 'deal',
   Task: 'task',
+  Unit: 'tree',
+  Project: 'deal',
 }
 export const iconOf = (model: string): IconName => ofModel[model] ?? 'records'

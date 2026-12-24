@@ -1,7 +1,16 @@
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { linkTo, useAddress } from '../lib/address.ts'
 import type { Me } from '../lib/me.ts'
-import { LeftOutContext, overviewPage, pageName, pageOf, type SettingNotes, SettingsContext, settingsPage, usePageModels } from '../lib/pages.ts'
+import {
+  LeftOutContext,
+  overviewPage,
+  pageName,
+  pageOf,
+  type SettingNotes,
+  SettingsContext,
+  settingsPage,
+  usePageModels,
+} from '../lib/pages.ts'
 import { useMedia } from '../lib/width.ts'
 import { AccountMenu } from './account-menu.tsx'
 import { Button } from './button.tsx'

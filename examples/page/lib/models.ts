@@ -11,6 +11,15 @@ export const useMyModels = () => useModels(useContext(ModelsContext))
 export const useModel = (name: string | undefined): Model | undefined =>
   useMyModels().find((model) => model.name === name)
 
+/**
+ * The names of the models whose records stand in a tree, such as units in units: those with one
+ * link to themselves. With two there is no telling which tree is meant.
+ */
+export const treesIn = (models: ReadonlyArray<Model>): ReadonlySet<string> => {
+  const isTree = ({ name, fields }: Model) => fields.filter(({ of }) => of === name).length === 1
+  return new Set(models.filter(isTree).map(({ name }) => name))
+}
+
 /** The model a list belongs to, such as `crm.ListDeal`. */
 export const useModelOf = ({ operation }: Pick<ListOperation, 'operation'>): Model | undefined =>
   useMyModels().find(({ list }) => list.operation === operation)

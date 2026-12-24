@@ -102,7 +102,7 @@ export interface Filled {
 export const readForm = (
   inputs: ReadonlyArray<InputField>,
   { atFirst, now, unfinished }: FormContent,
-  record?: Saved,
+  record?: Partial<Saved>,
 ): Filled => {
   const values: Record<string, unknown> = {}
   const mistakes: Record<string, string> = {}

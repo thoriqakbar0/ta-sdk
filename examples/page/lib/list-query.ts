@@ -28,13 +28,19 @@ const askedValue = ({ type, choices = [] }: Field, text: string | undefined) => 
 
 export type ListQuery = ReturnType<typeof readQuery>
 
-/** Somebody may have typed the address, so whatever does not fit the model is left out. */
-export const readQuery = (model: Model, query: Query) => {
+const noTrees: ReadonlySet<string> = new Set()
+
+/**
+ * Somebody may have typed the address, so whatever does not fit the model is left out. A record
+ * of a model in `trees` stands for itself and everything below it, as a region does for its branches.
+ */
+export const readQuery = (model: Model, query: Query, trees = noTrees) => {
   const chosen = (fields: ReadonlyArray<Field>) =>
     Object.fromEntries(
       fields.flatMap((field) => {
         const value = askedValue(field, query[field.name])
-        return value === undefined ? [] : [[field.name, value]]
+        if (value === undefined) return []
+        return [[field.name, field.of && trees.has(field.of) ? { within: value } : value]]
       }),
     )
   const [, minus, by = ''] = /^(-?)(.+)$/.exec(query[sortName] ?? '') ?? []

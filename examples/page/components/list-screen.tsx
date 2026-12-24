@@ -3,7 +3,7 @@ import { type ComponentType, type ReactNode, useState } from 'react'
 import { goInstead, goTo, useAddress } from '../lib/address.ts'
 import { useStateCounts } from '../lib/counts.ts'
 import { type ListQuery, readQuery } from '../lib/list-query.ts'
-import { useModelOf } from '../lib/models.ts'
+import { treesIn, useModelOf, useMyModels } from '../lib/models.ts'
 import type { Applies, LeadsTo } from '../lib/moves.ts'
 import { pageName, pageOf } from '../lib/pages.ts'
 import { readView, type Views, viewsOf } from '../lib/views.ts'
@@ -67,6 +67,8 @@ interface Props<Op extends ListOperation> {
   leadsTo?: LeadsTo
   /** Your own component in the place of a view, or `false` to leave that view out. */
   views?: Views
+  /** Stands above the records, such as the way down to the branch they belong to. */
+  top?: ReactNode
   /** Takes the place of the form to add and edit. */
   Form?: ComponentType<RecordFormProps>
 }
@@ -78,6 +80,7 @@ export function ListScreen<Op extends ListOperation>({
   applies,
   leadsTo = {},
   views = {},
+  top,
   Form = RecordForm,
 }: Props<Op>) {
   const model = useModelOf(of)
@@ -88,16 +91,24 @@ export function ListScreen<Op extends ListOperation>({
       </Page>
     )
   }
-  return <Records model={model} views={views} parts={{ values: values as Values, applies, leadsTo, Form }} />
+  const parts = { values: values as Values, applies, leadsTo, Form }
+  return <Records model={model} views={views} parts={parts} top={top} />
 }
 
 const usualViews = { list: RecordList, board: Board, calendar: Calendar }
 
-function Records({ model, parts, views }: { model: Model; parts: ListParts; views: Views }) {
+interface RecordsProps {
+  model: Model
+  parts: ListParts
+  views: Views
+  top: ReactNode
+}
+
+function Records({ model, parts, views, top }: RecordsProps) {
   const { opened, query } = useAddress()
   const page = pageOf(model)
   const place = { page, query }
-  const asked = readQuery(model, query)
+  const asked = readQuery(model, query, treesIn(useMyModels()))
   const counts = useStateCounts(model, asked.filters)
   const [shown, setShown] = useState<ReadonlyArray<Saved>>()
   const hasRoomBeside = useMedia('(min-width: 75rem)')
@@ -139,6 +150,7 @@ function Records({ model, parts, views }: { model: Model; parts: ListParts; view
         )
       }
     >
+      {top}
       <div className="list-tools">
         {/* A board has a column for each state. A calendar shows one month, and these count all of them. */}
         {state && view !== 'board' && (
@@ -165,6 +177,7 @@ function Records({ model, parts, views }: { model: Model; parts: ListParts; view
         <Dialog title={`Add ${one}`} onClose={() => goInstead(place)}>
           <parts.Form
             change={create}
+            start={linksIn(model, query)}
             submit={`Add ${one}`}
             // It opens beside the list, so nobody has to look for what they just added.
             onDone={({ id }) => goInstead({ ...place, opened: id })}
@@ -174,3 +187,9 @@ function Records({ model, parts, views }: { model: Model; parts: ListParts; view
     </Page>
   )
 }
+
+/** A list of one company is where somebody adds a deal of that company. */
+const linksIn = ({ fields }: Model, query: ListPlace['query']) =>
+  Object.fromEntries(
+    fields.flatMap(({ name, type }) => (type === 'id' && query[name] ? [[name, query[name]]] : [])),
+  )

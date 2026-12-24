@@ -30,6 +30,6 @@
 .tabs [aria-current] {
   font-weight: 550;
   color: var(--ink);
-  background: light-dark(var(--paper), #34375a);
+  background: light-dark(var(--paper), color-mix(in srgb, var(--accent) 25%, var(--paper)));
   box-shadow: 0 1px 2px #0b122726;
 }

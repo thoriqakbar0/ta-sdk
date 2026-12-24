@@ -18,6 +18,8 @@ export const stateBars = (
   state: Field,
   countIn: (value: string | null) => number | undefined,
   hasPage: boolean,
+  /** What else narrows the records, as in the address. */
+  query: Readonly<Record<string, string>> = {},
 ): ReadonlyArray<Bar> =>
   statesOf(state).map((value) => ({
     name: value === null ? `No ${labelOf(state).toLowerCase()}` : capital(value),
@@ -25,7 +27,7 @@ export const stateBars = (
     link:
       value === null || !hasPage
         ? undefined
-        : linkTo({ page: pageOf(model), query: { [state.name]: value } }),
+        : linkTo({ page: pageOf(model), query: { ...query, [state.name]: value } }),
   }))
 
 const steps = [1, 2, 5]

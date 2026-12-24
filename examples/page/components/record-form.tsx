@@ -12,6 +12,8 @@ export interface RecordFormProps {
   change: Change
   /** The record it changes. Leave it out for a new one. */
   record?: Saved | undefined
+  /** What it holds at first, where that is not what the record has. It is saved unless they change it. */
+  start?: Readonly<Record<string, unknown>>
   submit: string
   /** Gets the record as it is now. */
   onDone: (saved: Saved) => void
@@ -26,7 +28,7 @@ const contentOf = (form: HTMLFormElement, atFirst: Typed): FormContent => {
 }
 
 /** A form for anything that needs something filled in, drawn from what the operation takes. */
-export function RecordForm({ change, record, submit, onDone }: RecordFormProps) {
+export function RecordForm({ change, record, start, submit, onDone }: RecordFormProps) {
   const { run, isBusy, problem, clearProblem } = useOperation(change.operation)
   const refresh = useRefresh()
   const isEdit = change.key === 'update'
@@ -51,14 +53,15 @@ export function RecordForm({ change, record, submit, onDone }: RecordFormProps) 
     event.preventDefault()
     if (isBusy) return
     const base = sawLatest ? record : opened
-    const filled = readForm(change.inputs, contentOf(event.currentTarget, atFirst.current), base)
+    const content = contentOf(event.currentTarget, atFirst.current)
+    const filled = readForm(change.inputs, content, { ...base, ...start })
     setTouched(new Set())
     setMistakes(filled.mistakes)
     clearProblem()
     if (Object.keys(filled.mistakes).length > 0) return
     // An edit of nothing is done. An action still runs when all it asks for is optional.
     if (base && isEdit && Object.keys(filled.values).length === 0) return onDone(base)
-    const saved = await run(change.inputFrom(filled.values, base))
+    const saved = await run(change.inputFrom({ ...start, ...filled.values }, base))
     if (saved) onDone(saved)
   }
   const showLatest = async () => {
@@ -85,7 +88,7 @@ export function RecordForm({ change, record, submit, onDone }: RecordFormProps) 
         <div key={field.name} data-type={field.type}>
           <FieldInput
             field={field}
-            value={opened?.[field.name]}
+            value={{ ...opened, ...start }[field.name]}
             isNew={!isEdit}
             mistake={mistakeIn(field)}
           />

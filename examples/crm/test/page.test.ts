@@ -13,7 +13,7 @@ import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from 'example-page/
 import { matching, pagesAndActions } from 'example-page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from 'example-page/lib/form.ts'
 import { readQuery, withSort, withValue } from 'example-page/lib/list-query.ts'
-import { ModelsContext } from 'example-page/lib/models.ts'
+import { ModelsContext, treesIn } from 'example-page/lib/models.ts'
 import { movesFor, movesOf } from 'example-page/lib/moves.ts'
 import { LeftOutContext, pageName, pageOf, SettingsContext, usePageModels } from 'example-page/lib/pages.ts'
 import { LinkNames } from 'example-page/components/link-names.tsx'
@@ -107,6 +107,17 @@ describe('the address', () => {
     const newest = { by: 'createdAt', direction: 'desc' }
     expect(readQuery(deal, { stage: 'sold', sort: 'risk' })).toEqual({ filters: {}, state: {}, sort: newest })
     expect(readQuery(deal, { sort: '-companyId' }).sort).toEqual(newest)
+  })
+
+  it('asks for a whole branch where the record it belongs to stands in a tree', () => {
+    const company = models.find(({ name }) => name === 'Company')!
+    const parent = { name: 'parentId', type: 'id', of: 'Company', nullable: true }
+    const tree = { ...company, fields: [...company.fields, parent] }
+    expect([...treesIn([deal, tree])]).toEqual(['Company'])
+    const twoTrees = { ...tree, fields: [parent, { ...parent, name: 'ownerId' }] }
+    expect(treesIn([deal, company, twoTrees]).size).toBe(0)
+    const { filters } = readQuery(deal, { companyId: 'company_1' }, treesIn([deal, tree]))
+    expect(filters).toEqual({ companyId: { within: 'company_1' } })
   })
 
   it('changes one thing and keeps the rest', () => {
@@ -383,6 +394,8 @@ describe('the overview', () => {
       { name: 'Won', value: 1, link: '#/deals?stage=won' },
       { name: 'No stage', value: 2, link: undefined },
     ])
+    const ofOne = stateBars(deal, state, () => 1, true, { companyId: 'company_1' })
+    expect(ofOne[0]!.link).toContain('companyId=company_1&')
     expect(stateBars(deal, state, () => 1, false).map(({ link }) => link)).toEqual([undefined, undefined])
   })
 })

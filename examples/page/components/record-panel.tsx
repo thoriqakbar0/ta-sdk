@@ -164,7 +164,7 @@ interface ChangesProps extends Omit<RecordProps, 'parts' | 'filling'> {
 }
 
 /** Edit, anything else with a form, and delete. Delete asks once more. */
-function Changes({ model, record, applies = () => true, onFill, onDeleted }: ChangesProps) {
+export function Changes({ model, record, applies = () => true, onFill, onDeleted }: ChangesProps) {
   const { remove } = model
   const forms = model.forms.filter(({ key }) => key === 'update' || applies(key, record))
   const [isSure, setSure] = useState(false)
