@@ -7,13 +7,19 @@ not published, and names marked `@experimental` may change.
   in an operation's `middleware` and provide `AccessLive`.
 - `AccessEvidence` is the service your app supplies: who is calling, and which
   operations they may run. It is asked on every call, so a revoked grant stops
-  the next one.
+  the next one. `grants` hold in the whole scope. `branches` can add
+  `{ within, grants }`, which hold only at the record `within` names and below it.
 - `SharedGrant` annotates an operation that needs another operation's grant, such as a
   list of deleted records that needs the grant to restore them.
 - `InputGrants` annotates an operation whose input can ask for more than its own grant covers, such
   as a filter that reads another model. The caller then needs those grants too.
+- `FollowsBranches` annotates an operation that can keep to a branch. Every other operation, also one
+  you write yourself, refuses a caller who holds its grant only in a branch.
 - `RequestHeaders` holds the headers `AccessEvidence` checks for this request.
-- `CurrentActor` is the verified actor inside a handler.
+- `CurrentActor` is the verified actor inside a handler. Its `within` holds the branches this call must
+  keep to. Without `within`, the call covers the whole scope. `Access` works it out for each call: a
+  branch counts when its grants, together with those for the whole scope, cover all that the call
+  needs. Two branches never add up. A `within` that the evidence puts on the actor is dropped.
 - `optional` turns `NotFound` into `null` and keeps every other failure.
 - `error` declares a business failure. `publicError` gives the view of any
   failure that is safe to send to a caller.

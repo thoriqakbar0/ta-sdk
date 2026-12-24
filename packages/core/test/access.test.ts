@@ -4,7 +4,15 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import type * as Rpc from 'effect/rpc/Rpc'
 import * as Schema from 'effect/Schema'
-import { Access, AccessEvidence, AccessLive, CurrentActor, InputGrants, SharedGrant } from '@ta-sdk/core'
+import {
+  Access,
+  AccessEvidence,
+  AccessLive,
+  CurrentActor,
+  FollowsBranches,
+  InputGrants,
+  SharedGrant,
+} from '@ta-sdk/core'
 
 // A server-only app: one action, no auth, tenancy or db package.
 class ReportSent extends Domain.Event('ReportSent', {
@@ -186,6 +194,92 @@ it.live('also checks the grants that the input asks for, before the handler runs
     ),
   )
 })
+
+/** Three operations that say who runs them. Only the first two can keep to a branch. */
+const inBranches = (found: Effect.Success<ReturnType<(typeof AccessEvidence.Service)['resolve']>>) => {
+  const input = { also: Schema.optionalKey(Schema.String) }
+  const options = { middleware: [Access], input, success: Schema.Unknown } as const
+  class ListUnit extends Domain.Query('ListUnit', options) {
+    static override readonly rpc = (super.rpc as Rpc.Rpc<string>)
+      .annotate(FollowsBranches, true)
+      .annotate(InputGrants, ({ also }) => (also === undefined ? [] : [also]))
+  }
+  class ListProject extends Domain.Query('ListProject', options) {
+    static override readonly rpc = (super.rpc as Rpc.Rpc<string>).annotate(FollowsBranches, true)
+  }
+  class ListProduct extends Domain.Query('ListProduct', options) {}
+  const queries = [ListUnit, ListProject, ListProduct] as const
+  class Company extends Domain.Model('Company', { aggregates: [], queries }) {}
+  class CompanyApi extends Domain.Api('CompanyApi', { model: Company }) {}
+  const handlers = queries.map((query) => query.toLayer(Effect.succeed(() => CurrentActor as unknown as Effect.Effect<any>)))
+  const [first, ...others] = handlers
+  const layer = AccessLive.pipe(
+    Layer.provide(Layer.succeed(AccessEvidence, { resolve: () => Effect.succeed(found) })),
+    Layer.provideMerge(Company.layer(Layer.mergeAll(first!, ...others))),
+    Layer.provide(Domain.InMemory),
+  )
+  return (operation: 'ListUnit' | 'ListProject' | 'ListProduct', input: { also?: string } = {}) =>
+    Effect.gen(function* () {
+      const company = yield* CompanyApi.clientInProcess
+      return yield* company[operation](input)
+    }).pipe(Effect.scoped, Effect.provide(layer)) as Effect.Effect<any, any>
+}
+const actor = { id: 'greta', scope: 'aster' }
+const none = new Set<string>()
+
+it.live('runs an operation in the branches that grant it, and in all of the scope without one', () =>
+  Effect.gen(function* () {
+    const branches = [
+      { within: 'berlin', grants: new Set(['ListUnit', 'ListProject']) },
+      { within: 'paris', grants: new Set(['ListUnit']) },
+      { within: 'berlin', grants: new Set(['ListUnit']) },
+    ]
+    const run = inBranches({ actor, grants: none, branches })
+    expect(yield* run('ListProject')).toEqual({ ...actor, within: ['berlin'] })
+    expect(yield* run('ListUnit')).toEqual({ ...actor, within: ['berlin', 'paris'] })
+    // Who holds the grant for everything is not held back by a role in one branch.
+    const both = inBranches({ actor, grants: new Set(['ListUnit']), branches })
+    expect(yield* both('ListUnit')).toEqual(actor)
+    expect(yield* both('ListProject')).toEqual({ ...actor, within: ['berlin'] })
+  }),
+)
+
+it.live('never adds up what two branches grant', () =>
+  Effect.gen(function* () {
+    const branches = [
+      { within: 'berlin', grants: new Set(['ListUnit']) },
+      { within: 'paris', grants: new Set(['ListPerson']) },
+    ]
+    const needsBoth = { also: 'ListPerson' }
+    const refused = yield* Effect.flip(inBranches({ actor, grants: none, branches })('ListUnit', needsBoth))
+    expect(refused._tag).toBe('AccessDenied')
+    // A grant for everything does count in each branch.
+    const run = inBranches({ actor, grants: new Set(['ListPerson']), branches })
+    expect(yield* run('ListUnit', needsBoth)).toEqual({ ...actor, within: ['berlin'] })
+  }),
+)
+
+it.live('refuses a role in one branch where the operation does not say it follows branches', () =>
+  Effect.gen(function* () {
+    const branches = [{ within: 'berlin', grants: new Set(['ListProduct']) }]
+    const refused = yield* Effect.flip(inBranches({ actor, grants: none, branches })('ListProduct'))
+    expect(refused).toMatchObject({ _tag: 'AccessDenied', operation: 'ListProduct' })
+    for (const branches of [[], undefined]) {
+      const found = { actor, grants: none, ...(branches ? { branches } : {}) }
+      expect((yield* Effect.flip(inBranches(found)('ListUnit')))._tag).toBe('AccessDenied')
+    }
+  }),
+)
+
+it.live('takes no branch from the actor the evidence gives', () =>
+  Effect.gen(function* () {
+    const claimed = { ...actor, within: ['paris'] }
+    expect(yield* inBranches({ actor: claimed, grants: new Set(['ListUnit']) })('ListUnit')).toEqual(actor)
+    const branches = [{ within: 'berlin', grants: new Set(['ListUnit']) }]
+    const run = inBranches({ actor: claimed, grants: none, branches })
+    expect(yield* run('ListUnit')).toEqual({ ...actor, within: ['berlin'] })
+  }),
+)
 
 it('does not compile into an app until evidence is supplied', () => {
   expectTypeOf(AccessLive).toEqualTypeOf<Layer.Layer<Access, never, AccessEvidence>>()
