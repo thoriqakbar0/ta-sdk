@@ -17,7 +17,7 @@ disclose(NotUnique, {
   message: 'Another record already has a value that must be unique.',
   detail: ({ fields }) => fields.join(', '),
   instead: ({ fields }) => (fields.length === 0 ? privateRefusal : undefined),
-  next: 'Use a different value, or work with the record that has it.',
+  next: 'Use a different value, or first change or remove the record that has it.',
 })
 
 /**
@@ -58,7 +58,7 @@ export class Conflict extends Schema.TaggedError<Conflict>()('Conflict', {
 }) {}
 disclose(Conflict, {
   message: 'The record changed since you read it.',
-  next: 'Find it again, then retry with its new revision.',
+  next: 'Read it again, among the deleted ones if it was deleted, then retry with its new revision.',
 })
 
 /** The caller's input does not match the model. `issue` names the field and the rule. */

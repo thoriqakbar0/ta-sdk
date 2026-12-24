@@ -40,6 +40,11 @@ export const models = (
     if (seen.has(operation)) throw new TypeError(`Two operations are named ${operation}. Rename one.`)
     seen.add(operation)
   }
+  const logged = new Set<string>()
+  for (const event of definitions.flatMap(({ events }) => events)) {
+    if (logged.has(event)) throw new TypeError(`Two models log ${event}. Rename one.`)
+    logged.add(event)
+  }
   for (const { name: from, links } of definitions) {
     for (const { field, target } of links) {
       const listed = definitions.find((definition) => definition.name === target.name)

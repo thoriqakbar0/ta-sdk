@@ -411,6 +411,13 @@ it('explains itself through inspect', () => {
 it('says what recoverable() changes in the types, and which names it needs', () => {
   type Found = Effect.Success<ReturnType<typeof Deal.find>>
   expectTypeOf<Found['deletedAt']>().toEqualTypeOf<null>()
+  // However it is read, it is the same record.
+  const chosen = Deal.where({})
+  expectTypeOf<Effect.Success<ReturnType<typeof Deal.first>>>().toEqualTypeOf<Found>()
+  expectTypeOf<Effect.Success<ReturnType<typeof Deal.list>>[number]>().toEqualTypeOf<Found>()
+  expectTypeOf<Effect.Success<ReturnType<typeof Deal.paginate>>['items'][number]>().toEqualTypeOf<Found>()
+  expectTypeOf<Stream.Success<ReturnType<typeof Deal.stream>>>().toEqualTypeOf<Found>()
+  expectTypeOf<Effect.Success<ReturnType<typeof chosen.find>>>().toEqualTypeOf<Found>()
   type Gone = Effect.Success<ReturnType<typeof Deal.deleted.list>>[number]
   expectTypeOf<Gone['deletedAt']>().toEqualTypeOf<Date>()
   expectTypeOf<Gone>().not.toHaveProperty('raise')
@@ -435,6 +442,10 @@ it('says what recoverable() changes in the types, and which names it needs', () 
   expect(() => Company.actions({ restore: { set: { name: 'x' } } })).toThrow('Company.restore already means')
   // @ts-expect-error the server sets it, so an action cannot
   expect(() => Company.actions({ hide: { set: { deletedAt: null } } })).toThrow('Company.hide sets values')
+  const Listing = model('Listing', { name: text.editable() }).recoverable().actions({ listDeleted: { set: { name: 'x' } } })
+  expect(() => models('Crm', [Listing])).toThrow('Two operations are named ListDeletedListing')
+  const DealSoft = model('DealSoft', { name: text.editable() })
+  expect(() => models('Crm', [Company, Deal, DealSoft])).toThrow('Two models log DealSoftDeleted')
   const Trip = model('Trip', { name: text.editable() }).actions({ restore: { set: { name: 'x' } } })
   // @ts-expect-error the action has a name recoverable() needs
   expect(() => Trip.recoverable()).toThrow('Trip.restore is taken')
