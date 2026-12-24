@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { client } from '@ta-sdk/interop/client'
+import { type Problem, problemFrom } from '../src/index.ts'
+import { type Api, start } from './crm.ts'
+
+const running: Array<() => Promise<void>> = []
+afterEach(async () => {
+  await Promise.all(running.splice(0).map((stop) => stop()))
+})
+const open = () => {
+  const { crm, stop } = start()
+  running.push(stop)
+  return crm
+}
+
+const problemOf = (call: Promise<unknown>): Promise<Problem> =>
+  call.then(() => {
+    throw new Error('It should have failed.')
+  }, problemFrom)
+
+describe('problemFrom, with what the real app answers', () => {
+  it('says once at each field what is wrong, in words for a person', async () => {
+    const crm: any = open()
+    const wrong = { title: 'S', amount: 'x', companyId: 'nope', closesOn: '2026-02-30', source: 'tv', stage: 'won' }
+    expect(await problemOf(crm.CreateDeal(wrong))).toEqual({
+      code: 'InvalidInput',
+      message: 'Some of this does not fit.',
+      next: 'Fix what is marked, then try again.',
+      fields: {
+        title: 'Use at least 2 characters.',
+        amount: 'Enter a number.',
+        companyId: 'This does not have the right form.',
+        closesOn: 'Enter a real date.',
+        source: 'Choose one of: web, friend.',
+        stage: 'This cannot be set here.',
+      },
+    })
+    expect((await problemOf(crm.CreateDeal({ title: 'x'.repeat(21), amount: 1.5 }))).fields).toEqual({
+      title: 'Use at most 20 characters.',
+      amount: 'Enter a whole number.',
+    })
+    expect((await problemOf(crm.CreateDeal({ title: 'Site', amount: -1 }))).fields).toEqual({ amount: 'Use 0 or more.' })
+    expect((await problemOf(crm.CreateDeal({}))).fields).toEqual({ title: 'Fill this in.', amount: 'Fill this in.' })
+  })
+
+  it('names a field the same way for a create, an update and an action', async () => {
+    const crm = open()
+    const { id } = await crm.CreateDeal({ title: 'Site', amount: 5 })
+    const title = 'Use at least 2 characters.'
+    expect((await problemOf(crm.UpdateDeal({ id, revision: 1, changes: { title: 'S' } }))).fields).toEqual({ title })
+    expect((await problemOf(crm.RenameDeal({ id, revision: 1, input: { title: 'S' } }))).fields).toEqual({ title })
+    // The client refuses this one itself, before anything is sent.
+    expect((await problemOf(crm.UpdateDeal({ id, revision: 1, changes: { amount: NaN } }))).fields).toEqual({
+      amount: 'Enter a number.',
+    })
+  })
+
+  it('marks the field that is taken, or that points to nothing', async () => {
+    const crm = open()
+    await crm.CreateCompany({ name: 'Acme' })
+    expect(await problemOf(crm.CreateCompany({ name: 'Acme' }))).toMatchObject({
+      code: 'NotUnique',
+      fields: { name: 'This is already taken.' },
+    })
+    const lost = crm.CreateDeal({ title: 'Site', amount: 5, companyId: 'company_1' })
+    expect((await problemOf(lost)).fields).toEqual({ companyId: 'Choose another one.' })
+  })
+
+  it("keeps the app's own words for its own errors, and explains a conflict", async () => {
+    const crm = open()
+    const { id } = await crm.CreateDeal({ title: 'Site', amount: 5 })
+    await crm.WinDeal({ id, revision: 1 })
+    expect(await problemOf(crm.WinDeal({ id, revision: 2 }))).toEqual({
+      code: 'DealNotOpen',
+      message: 'This deal is already closed.',
+      next: 'Leave it as it is.',
+      fields: {},
+    })
+    expect(await problemOf(crm.WinDeal({ id, revision: 1 }))).toMatchObject({
+      code: 'Conflict',
+      message: 'This changed since you opened it.',
+    })
+  })
+
+  it('keeps the first message when a field broke two rules', async () => {
+    const detail = 'title: Missing key\ntitle: Expected an integer'
+    const reply = { code: 'InvalidInput', message: 'No.', detail }
+    const crm = client<typeof Api>('http://crm.example', { fetch: async () => Response.json(reply, { status: 400 }) })
+    expect((await problemOf(crm.ListDeal())).fields).toEqual({ title: 'Fill this in.' })
+  })
+
+  it('gives the reason itself when no field is to blame', async () => {
+    const reply = { code: 'InvalidInput', message: 'No.', detail: 'Give after or page, not both' }
+    const crm = client<typeof Api>('http://crm.example', { fetch: async () => Response.json(reply, { status: 400 }) })
+    expect(await problemOf(crm.ListDeal())).toMatchObject({ next: 'Give after or page, not both', fields: {} })
+  })
+
+  it('does not promise that nothing changed when nobody knows', async () => {
+    const crm = open()
+    const { id } = await crm.CreateDeal({ title: 'Site', amount: 5 })
+    const crash = await problemOf(crm.CrashDeal({ id, revision: 1 }))
+    expect(crash).toMatchObject({ code: undefined, message: 'Something went wrong.' })
+    expect(crash.next).toMatch(/may have gone through/)
+    const offline = client<typeof Api>('http://crm.example', { fetch: () => Promise.reject(new TypeError('offline')) })
+    expect(await problemOf(offline.ListDeal())).toMatchObject({ code: 'NoAnswer' })
+  })
+
+  it('throws an error it does not know', () => {
+    const mistake = new TypeError('x is not a function')
+    expect(() => problemFrom(mistake)).toThrow(mistake)
+  })
+})

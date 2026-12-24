@@ -108,7 +108,7 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, and React hooks for it. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
 | **Not yet** | Migrations, the `ta` command line, password reset, invitations, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
@@ -134,11 +134,12 @@ the whole app behind the page. For one that an AI agent can run, read
 | [packages/db](packages/db/README.md) | Models: fields, actions, links, filters, deleting and restoring, and `inspect`. Start here. |
 | [packages/interop](packages/interop/README.md) | Running your app's operations over HTTP, from a typed client and from AI agents. |
 | [packages/auth](packages/auth/README.md) | Sign-up, log in, log out, workspaces and roles. |
+| [packages/react](packages/react/README.md) | Calling operations and showing lists in your own React components. |
 | [packages/core](packages/core/README.md) | Access and errors, which every package shares. |
 | [SPEC.md](SPEC.md) | Where this is going. Much of it is not built yet. |
 | [TODO.md](TODO.md) | Which decisions are made and which are open. |
 
 **Changing the code?** `core` imports no other ta-sdk package. `db`, `interop`
-and `auth` import only `core`. [layers.json](layers.json) lists which files may import
+and `auth` import only `core`, and `react` imports only `interop`. [layers.json](layers.json) lists which files may import
 which, lowest first. Run `pnpm typecheck` and `pnpm test` before you push. A change
 is done when someone who read only its README and types can predict what it does.

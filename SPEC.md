@@ -487,8 +487,11 @@ execution before mutation. Test that backup creation alone cannot restore.
 
 The typed client is `client` from `@ta-sdk/interop/client`. It takes its types from
 the `Api` value the server runs, so nothing is generated and there is no separate
-`@ta-sdk/client` package. PKG-01.9 defers `@ta-sdk/react`, `@ta-sdk/forms` and
-`@ta-sdk/ui`. Preserve
+`@ta-sdk/client` package. `@ta-sdk/react` holds the behavior pages share: running an
+operation, reading lists again after a change, wording refusals, and knowing what to
+offer. Components are files the app owns. React and Vite are approved for this
+repository. PKG-01.9 still defers live queries and optimistic updates in
+`@ta-sdk/react`, and all of `@ta-sdk/forms` and `@ta-sdk/ui`. Preserve
 the browser contracts below for future work. Verify that a server-only
 app builds and runs an authorized operation without any of these packages.
 Optional HTTP and OpenAPI support must work independently of them.

@@ -727,8 +727,9 @@ before implementing the affected contracts.
 
 ## 10. Client and frontend
 
-**PKG-01.9 (deferred)** Revisit package boundaries when an application
-needs frontend bindings. Keep the tasks below as backlog.
+**PKG-01.9 (partly built)** `@ta-sdk/react` holds the behavior pages share. Its
+components, and Vite, which is approved but not used yet, come next. Forms and
+UI stay deferred: keep their tasks below as backlog.
 Server work and optional HTTP and OpenAPI support can proceed independently.
 
 - [~] `@ta-sdk/interop/client`, not a package of its own
@@ -742,17 +743,17 @@ Server work and optional HTTP and OpenAPI support can proceed independently.
   - [x] Request cancellation
   - [ ] Native Domain client interoperability
 
-- [D] `@ta-sdk/react`
-  - [ ] Decide frontend architecture
-  - [ ] Query hooks
-  - [ ] Action hooks
-  - [ ] Live queries
-  - [ ] Optimistic updates
-  - [ ] Cache invalidation
-  - [ ] Authentication context
-  - [ ] Workspace context
-  - [ ] Permission checks
-  - [ ] TanStack integration decision
+- [~] `@ta-sdk/react`
+  - [x] Decide frontend architecture: shared behavior here, components in the app
+  - [x] Query hooks (`useList`, for lists only)
+  - [x] Action hooks (`useOperation`)
+  - [D] Live queries
+  - [D] Optimistic updates
+  - [x] Cache invalidation: every list on the screen is read again after a change
+  - [x] Authentication context (`useSession`)
+  - [~] Workspace context: shown through `useSession`, not switched
+  - [x] Permission checks, only to hide or disable
+  - [x] TanStack integration decision: none, the package has no query library
 
 - [D] `@ta-sdk/forms`
   - [ ] Schema-derived forms
@@ -861,9 +862,9 @@ later capabilities as application requirements emerge.
   - [ ] Verify native Domain event coverage (PKG-01.6)
   - [ ] Integrations and outbound webhooks (PKG-01.7)
   - [ ] Inbound webhook verification through core (SEC-09.1)
-- [D] Phase 5 — Client experience (PKG-01.9)
+- [~] Phase 5 — Client experience (PKG-01.9)
   - [x] Typed client
-  - [D] React
+  - [~] React
   - [D] Forms
   - [D] UI
 - [ ] Phase 6 — Advanced capabilities
