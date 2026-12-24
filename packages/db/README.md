@@ -397,7 +397,7 @@ of the units Berlin itself and all below it. For them nothing else exists:
 | any of those on a record outside it, also with an old revision | `NotFound`, as for an ID that never existed |
 | a new record outside it, a move out of it, or a new link to a record outside it | `MissingReference` on that field, as for an ID that never existed |
 | a record whose `unit` is empty, where the model allows it | `MissingReference` on `unitId`, because it would be in no branch |
-| to move or delete Berlin itself, or to restore it | `AccessDenied`. Its name and other fields they can change |
+| to move or delete Berlin itself, or to restore it | `AccessDenied`, or `Conflict` with an old revision. Its name and other fields they can change |
 | a model without `.access` | `AccessDenied` |
 
 - **Whoever has a grant for the whole workspace** sees everything, as without `.access`. A read whose own grant is for the
