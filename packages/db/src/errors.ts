@@ -21,8 +21,8 @@ disclose(NotUnique, {
 })
 
 /**
- * A relationship points to a record that is not in the caller's workspace, or is deleted.
- * Nothing was written. `field` is left out when it is private.
+ * A relationship points to a record that is not in the caller's workspace or branches, or is deleted.
+ * For a role in one branch, the link that decides may not be empty either. Nothing was written. `field` is left out when it is private.
  */
 export class MissingReference extends Schema.TaggedError<MissingReference>()('MissingReference', {
   model: Schema.String,
@@ -52,8 +52,9 @@ disclose(UnderItself, {
 
 /**
  * Other records still point to this one, so it was not deleted. Deleted records that can
- * still be restored count too. `by` names their models, and leaves out any that this app
- * does not list.
+ * still be restored count too. `by` names their models, for a role in one branch only those with
+ * a record in the branches that allow the delete, whatever the caller may read. It leaves out any that this app does not
+ * list, so it can be empty.
  */
 export class StillReferenced extends Schema.TaggedError<StillReferenced>()('StillReferenced', {
   model: Schema.String,
@@ -62,6 +63,13 @@ export class StillReferenced extends Schema.TaggedError<StillReferenced>()('Stil
 disclose(StillReferenced, {
   message: 'Other records still point to this one, so it was not deleted.',
   detail: ({ by }) => by.join(', '),
+  instead: ({ by }) =>
+    by.length > 0
+      ? undefined
+      : {
+          message: 'Something you may not see still points here, so it was not deleted.',
+          next: 'Do not retry. Ask somebody who sees more to delete it or point it elsewhere.',
+        },
   next:
     'Delete those records for good or point them elsewhere, then try again. ' +
     'Deleted records that can be restored count too.',

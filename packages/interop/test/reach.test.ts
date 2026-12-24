@@ -6,7 +6,7 @@ import * as Effect from 'effect/Effect'
 import * as McpProtocol from 'effect/ai/McpProtocol'
 import * as McpTest from 'effect/ai/McpTest'
 import { appOn, manages, organisation, Paper, Project, Unit } from '../../db/test/branches.fixture.test.ts'
-import { databases } from '../../db/test/databases.fixture.test.ts'
+import { as, databases } from '../../db/test/databases.fixture.test.ts'
 
 const usual = ['create', 'update', 'delete', 'find', 'list', 'first', 'count', 'exists', 'aggregate'] as const
 const offered = [
@@ -69,27 +69,46 @@ for (const [database, layer] of databases) {
         `gives a role in one branch the same answer over ${way} for a hidden record as for none`,
         () =>
           Effect.gen(function* () {
-            const { berlin, europe, inBerlin, inLondon } = yield* organisation
+            const { berlin, europe, london, shop, inBerlin, inLondon } = yield* organisation
             manages(berlin.id)
             const call = yield* open
+            /** One more record in the shop, so that each change has its own. */
+            const fresh = Effect.fnUntraced(function* (model: string, isDeleted: boolean) {
+              const created =
+                model === 'Unit'
+                  ? yield* Unit.create({ name: 'new', parentId: shop.id })
+                  : model === 'Project'
+                    ? yield* Project.create({ title: 'new', unitId: shop.id })
+                    : yield* Paper.create({ title: 'new', unitId: shop.id, payerId: europe.id })
+              if (!isDeleted) return created
+              yield* Project.delete(created as never)
+              return { id: created.id, revision: created.revision + 1 }
+            }, as('ana'))
             for (const { name, kind, outline } of operations) {
               const { model, key } = outline!
               const isDeleted = ['restore', 'listDeleted'].includes(key)
-              const answer = (from: typeof inLondon | undefined) => {
-                const none = { id: `${model.toLowerCase()}_none`, revision: 1 }
-                const found = from && (isDeleted ? from.gone : from[model.toLowerCase() as 'unit' | 'project' | 'paper'])
-                const input = key === 'create' ? created[model]!(from?.unit.id ?? 'unit_none') : inputs(key, found ?? none)
+              const none = { id: `${model.toLowerCase()}_none`, revision: 1 }
+              const pick = (from: typeof inLondon) =>
+                isDeleted ? from.gone : from[model.toLowerCase() as 'unit' | 'project' | 'paper']
+              const answer = (record: Record, unitId: string) => {
+                const input = key === 'create' ? created[model]!(unitId) : inputs(key, record)
                 return Effect.map(call(name, input), (given) => JSON.stringify(given))
               }
-              const [inside, outside, unknown] = [yield* answer(inBerlin), yield* answer(inLondon), yield* answer(undefined)]
-              expect([name, outside]).toEqual([name, unknown])
-              if (kind === 'read') {
-                expect([name, inside === outside]).toEqual([name, false])
-                expect([name, inside]).toEqual([name, expect.not.stringContaining('"code"')])
-              } else {
-                for (const refused of [inside, outside]) expect([name, refused]).toEqual([name, expect.stringContaining('AccessDenied')])
+              const own = kind === 'read' ? pick(inBerlin) : yield* fresh(model, isDeleted)
+              const inside = yield* answer(own, berlin.id)
+              const outside = yield* answer(pick(inLondon), london.id)
+              expect([name, outside]).toEqual([name, yield* answer(none, 'unit_none')])
+              expect([name, inside === outside]).toEqual([name, false])
+              // Over HTTP a refusal has another status, and over MCP it is marked.
+              expect([name, inside]).toEqual([name, expect.stringMatching(way === 'HTTP' ? /"status":200/ : /"isError":false/)])
+              if (kind !== 'read') {
+                const refusal = key === 'create' ? 'MissingReference' : 'NotFound'
+                expect([name, outside]).toEqual([name, expect.stringContaining(refusal)])
               }
             }
+            // Her own branch she can change, and not take away.
+            const removed = JSON.stringify(yield* call('DeleteUnit', { id: berlin.id, revision: 1 }))
+            expect(removed).toContain('AccessDenied')
             const within = (id: string) =>
               Effect.map(call('CountProject', { where: { unitId: { within: id } } }), (given) => JSON.stringify(given))
             const none = yield* within('unit_none')
