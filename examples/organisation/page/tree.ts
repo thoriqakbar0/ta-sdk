@@ -35,3 +35,13 @@ export const treeFrom = <Unit extends Node>(units: ReadonlyArray<Unit>): Tree<Un
   }
   return { get: (id = '') => byId.get(id), tops: children.get(undefined) ?? [], childrenOf, lineOf, below }
 }
+
+/**
+ * The unit an address opens: the one it names, or else the only one at the top. With several there,
+ * none of them comes before the others.
+ */
+export const unitToOpen = <Unit>(tree: Tree<Unit>, id: string | undefined): Unit | undefined => {
+  if (id) return tree.get(id)
+  const [first, ...others] = tree.tops
+  return others.length === 0 ? first : undefined
+}

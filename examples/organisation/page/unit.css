@@ -23,8 +23,9 @@
 .unit-path [aria-current] {
   font-weight: 600;
 }
-.unit-problem {
-  padding-top: 1.25rem;
+.page-body > .refusal,
+.unit-tops {
+  margin-top: 1.25rem;
 }
 .list-tools + .overview {
   padding-top: 0.25rem;
@@ -106,7 +107,7 @@ section > .unit-tree {
 }
 
 @media (max-width: 40rem) {
-  .unit-count {
+  .unit-tree .unit-tree .unit-count {
     display: none;
   }
 }

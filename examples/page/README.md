@@ -5,7 +5,8 @@ The components, the styles, the log in and the small server that
 package to install, and nothing here is published.
 
 **In your own app, copy this folder into it.** Then every file is yours, and you change it like any
-other. Here two examples use one copy, so an edit shows in both.
+other. In your own files, `example-page/…` must then point to the copy: write `../page/start.tsx`, for
+instance, instead of `example-page/start.tsx`. Here two examples use one copy, so an edit shows in both.
 
 | Where | What |
 | --- | --- |

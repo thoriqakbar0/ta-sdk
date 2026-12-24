@@ -16,7 +16,7 @@ what the API offers.
 ## Change a part
 
 The components are plain files in [examples/page](../page/README.md). In your own app you copy
-that folder, and every file is yours. Here two examples use one copy, so an edit shows in both.
+that folder, point the `example-page/…` imports to the copy, and every file is yours. Here two examples use one copy, so an edit shows in both.
 
 Start in [page/app.tsx](page/app.tsx), where one list screen draws every model. Name a model there to change a part of its screen:
 

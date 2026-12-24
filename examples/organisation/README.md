@@ -29,6 +29,8 @@ const Unit = model('Unit', {
 - **Moving.** Edit a unit and choose another parent. Everything below it comes along, and
   what it has not set itself now follows the units above its new place. The app refuses a place
   below the unit itself, and says so.
+- **More than one top.** A unit without a parent stands at the top, and there may be several. Then
+  Units lists them all, with what is below each, and you choose one. With one top, it opens at once.
 - **Deleting.** A unit with a project, a person or another unit in it cannot be deleted. So nothing
   is ever left without a place in the tree.
 - **`kind` is only a name.** Nothing stops you from putting a region under a squad.
@@ -60,6 +62,9 @@ it would have to read the levels above one by one.
 | Units and their settings | changes them | sees them | sees them |
 | Projects | all | adds and changes them, never deletes | sees them |
 | People | all | adds and changes them, never deletes | does not see them |
+
+Units are records with a grant of their own. Somebody who may list projects but not units would see no
+branch and no currency: the unit reads "Not visible to you", and a budget is a bare number.
 
 A role holds for the whole workspace. There is no role for one branch yet, so Ben cannot be
 somebody who manages only Berlin.

@@ -2,7 +2,7 @@ import type { ItemOf, ListOperation, Model, Saved } from '@ta-sdk/react'
 import { type ComponentType, type ReactNode, useState } from 'react'
 import { goInstead, goTo, useAddress } from '../lib/address.ts'
 import { useStateCounts } from '../lib/counts.ts'
-import { type ListQuery, readQuery } from '../lib/list-query.ts'
+import { linksToFill, type ListQuery, readQuery } from '../lib/list-query.ts'
 import { treesIn, useModelOf, useMyModels } from '../lib/models.ts'
 import type { Applies, LeadsTo } from '../lib/moves.ts'
 import { pageName, pageOf } from '../lib/pages.ts'
@@ -177,7 +177,7 @@ function Records({ model, parts, views, top }: RecordsProps) {
         <Dialog title={`Add ${one}`} onClose={() => goInstead(place)}>
           <parts.Form
             change={create}
-            start={linksIn(model, query)}
+            start={linksToFill(model, query)}
             submit={`Add ${one}`}
             // It opens beside the list, so nobody has to look for what they just added.
             onDone={({ id }) => goInstead({ ...place, opened: id })}
@@ -187,9 +187,3 @@ function Records({ model, parts, views, top }: RecordsProps) {
     </Page>
   )
 }
-
-/** A list of one company is where somebody adds a deal of that company. */
-const linksIn = ({ fields }: Model, query: ListPlace['query']) =>
-  Object.fromEntries(
-    fields.flatMap(({ name, type }) => (type === 'id' && query[name] ? [[name, query[name]]] : [])),
-  )

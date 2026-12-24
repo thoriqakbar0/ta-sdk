@@ -6,8 +6,7 @@ import { ByState, ByWeek, type Part, Total } from 'example-page/components/overv
 import { Page } from 'example-page/components/page.tsx'
 import { RecordForm } from 'example-page/components/record-form.tsx'
 import { Changes } from 'example-page/components/record-panel.tsx'
-import { Refusal, TryAgain } from 'example-page/components/refusal.tsx'
-import { Together } from 'example-page/components/together.tsx'
+import { Together, Told } from 'example-page/components/together.tsx'
 import { goInstead, goTo, linkTo, useAddress } from 'example-page/lib/address.ts'
 import { withValue } from 'example-page/lib/list-query.ts'
 import { useModelOf } from 'example-page/lib/models.ts'
@@ -15,15 +14,16 @@ import { useMedia } from 'example-page/lib/width.ts'
 import { capital } from 'example-page/lib/words.ts'
 import { useState } from 'react'
 import { organisation } from './api.ts'
+import { unitToOpen } from './tree.ts'
 import { UnitPath } from './unit-path.tsx'
 import { UnitSettings } from './unit-settings.tsx'
-import { sayUnits, UnitTree } from './unit-tree.tsx'
+import { sayUnits, TopUnits, UnitTree } from './unit-tree.tsx'
 import { type Unit, type Units, useUnits } from './units.ts'
 import './unit.css'
 
 const page = 'units'
 
-/** One unit, with everything below it. Without one in the address, it opens the top. */
+/** One unit, with everything below it. Without one in the address, it opens the top, or lists them. */
 export function UnitPage() {
   const model = useModelOf(organisation.ListUnit)
   const { opened, query } = useAddress()
@@ -33,7 +33,8 @@ export function UnitPage() {
   if (!model) return null
   const isAdding = opened === 'new'
   const id = isAdding ? query['parentId'] : opened
-  const unit = id ? units?.get(id) : units?.tops[0]
+  const unit = units && unitToOpen(units, id)
+  const isChoosing = !id && units !== undefined && units.tops.length > 1
   const add = model.create
   const isSettings = query['show'] === 'settings'
   return (
@@ -49,24 +50,23 @@ export function UnitPage() {
         )
       }
     >
-      {problem && (
-        <div className="unit-problem">
-          <Refusal problem={problem}>
-            <TryAgain />
-          </Refusal>
-        </div>
-      )}
-      {!units && !problem && <p className="list-note list-loading">Loading</p>}
-      {units && !unit && <NoUnit isEmpty={units.tops.length === 0} mayAdd={add !== undefined} />}
-      {units && unit && (
-        <OneUnit
-          key={unit.id}
-          model={model}
-          unit={unit}
-          units={units}
-          isSettings={isSettings}
-        />
-      )}
+      <Together>
+        <Told problem={problem} />
+        {!units && !problem && <p className="list-note list-loading">Loading</p>}
+        {isChoosing && <TopUnits units={units} />}
+        {units && !unit && !isChoosing && (
+          <NoUnit isEmpty={units.tops.length === 0} mayAdd={add !== undefined} />
+        )}
+        {units && unit && (
+          <OneUnit
+            key={unit.id}
+            model={model}
+            unit={unit}
+            units={units}
+            isSettings={isSettings}
+          />
+        )}
+      </Together>
       {isAdding && add && units && (
         <Dialog title="Add unit" onClose={() => goInstead({ page, opened: unit?.id })}>
           <RecordForm
@@ -158,17 +158,15 @@ function UnitNumbers({ unit, units }: { unit: Unit; units: Units }) {
   return (
     <div className="overview">
       <p className="quiet">These numbers cover {covered}.</p>
-      <Together>
-        <div className="overview-numbers">
-          {projects && <Total model={projects} only={only} />}
-          {people && <Total model={people} only={only} />}
-        </div>
-        <div className="overview-charts">
-          <UnitTree unit={unit} units={units} />
-          <ByState of={organisation.ListProject} only={only} />
-          <ByWeek of={organisation.ListProject} only={only} />
-        </div>
-      </Together>
+      <div className="overview-numbers">
+        {projects && <Total model={projects} only={only} />}
+        {people && <Total model={people} only={only} />}
+      </div>
+      <div className="overview-charts">
+        <UnitTree unit={unit} units={units} />
+        <ByState of={organisation.ListProject} only={only} />
+        <ByWeek of={organisation.ListProject} only={only} />
+      </div>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import type { InputField, Saved } from '@ta-sdk/react'
-import { onClock, sayNumber } from './values.ts'
+import { onClock, sayNumber, textOf } from './values.ts'
 
 const longestLine = 200
 
@@ -98,11 +98,15 @@ export interface Filled {
  * Reads what a person changed, as the values an operation takes, or says what is wrong with it.
  * What they did not touch is left out. So it cannot undo what somebody else changed, clear what
  * this person may not see, or replace what the app fills in by itself.
+ *
+ * `start` is what the form began with instead of what the record has. It is always sent, as the
+ * form shows it, but not where the form cannot show it.
  */
 export const readForm = (
   inputs: ReadonlyArray<InputField>,
   { atFirst, now, unfinished }: FormContent,
   record?: Partial<Saved>,
+  start: Readonly<Record<string, unknown>> = {},
 ): Filled => {
   const values: Record<string, unknown> = {}
   const mistakes: Record<string, string> = {}
@@ -112,13 +116,38 @@ export const readForm = (
     const isTouched = typed !== undefined && typed !== atFirst[name]
     // Only a link to records this person may not see is locked.
     const isLocked = typed === undefined && type === 'id'
-    let read = isTouched ? readTouched(input, typed) : readUntouched(input, record?.[name], isLocked)
+    const started = isLocked ? undefined : start[name]
+    let read = readUntouched(input, record?.[name], isLocked)
+    if (started !== undefined && started !== null) read = { value: started }
+    if (isTouched) read = readTouched(input, typed)
     if (unfinished.has(name)) read = readValue(type, '')
     if (!read) continue
     if ('mistake' in read) mistakes[name] = read.mistake
-    else if (input.required || !record || read.value !== record[name]) values[name] = read.value
+    else if (input.required || name in start || !record || read.value !== record[name]) {
+      values[name] = read.value
+    }
   }
   return { values, mistakes }
+}
+
+/**
+ * What to say at a field that somebody else changed while the form was open. A value the form
+ * started with is always saved, and any other only when this person changes it.
+ */
+export const sayMeanwhile = (
+  field: InputField,
+  opened: Saved | undefined,
+  latest: Saved | undefined,
+  isStart: boolean,
+): string | undefined => {
+  const now = latest?.[field.name]
+  if (typedFrom(field, now) === typedFrom(field, opened?.[field.name])) return undefined
+  const newText = textOf(now, field) || 'nothing'
+  const what = field.type === 'id' ? 'chose another one' : `changed this to “${newText}”`
+  const then = isStart
+    ? 'Saving puts what is shown here in its place.'
+    : 'It stays that way unless you change it here.'
+  return `Somebody ${what} meanwhile. ${then}`
 }
 
 /** Whether a value needs more than one line. One that has lines already must not lose them. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { inForce } from '../page/in-force.ts'
-import { treeFrom } from '../page/tree.ts'
+import { treeFrom, unitToOpen } from '../page/tree.ts'
 
 interface Settings {
   currency: string | null
@@ -55,6 +55,14 @@ describe('the tree', () => {
 
   it('keeps a unit in sight when the one above it is not in the list', () => {
     expect(ids(treeFrom([squad, team]).tops)).toEqual(['team'])
+  })
+
+  it('opens the only unit at the top, and none of several', () => {
+    const acme = unit('acme', null)
+    const two = treeFrom([...units, acme])
+    expect(unitToOpen(tree, undefined)).toBe(group)
+    expect(unitToOpen(two, undefined)).toBeUndefined()
+    expect([unitToOpen(two, 'acme'), unitToOpen(two, 'deleted')]).toEqual([acme, undefined])
   })
 
   it('ends also when a list read halfway through a move looks like a circle', () => {

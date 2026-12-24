@@ -18,6 +18,17 @@ export function UnitTree({ unit, units }: { unit: Unit; units: Units }) {
   )
 }
 
+/** Several units may have nothing above them, such as the companies of one owner. */
+export function TopUnits({ units }: { units: Units }) {
+  return (
+    <section className="chart unit-tops">
+      <h2>At the top</h2>
+      <p className="quiet">Choose one to see its numbers and settings</p>
+      <Level of={units.tops} units={units} />
+    </section>
+  )
+}
+
 function Level({ of, units }: { of: ReadonlyArray<Unit>; units: Units }) {
   if (of.length === 0) return null
   return (

@@ -63,3 +63,10 @@ export const withValue = (query: Query, name: string, value: string | undefined)
 
 export const withSort = (query: Query, { by, direction }: Sort): Query =>
   withValue(query, sortName, `${direction === 'desc' ? '-' : ''}${by}`)
+
+/** The links a new record starts with: a list of one company is where somebody adds a deal of it. */
+export const linksToFill = ({ create }: Model, query: Query): Query => {
+  // Not every link of the model: the app may set one by itself, and then refuses it from anybody else.
+  const links = create?.inputs.filter(({ type }) => type === 'id') ?? []
+  return Object.fromEntries(links.flatMap(({ name }) => (query[name] ? [[name, query[name]]] : [])))
+}

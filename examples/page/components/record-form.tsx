@@ -1,7 +1,6 @@
 import { type Change, type InputField, type Saved, useOperation, useRefresh } from '@ta-sdk/react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { type FormContent, readForm, type Typed, typedFrom } from '../lib/form.ts'
-import { textOf } from '../lib/values.ts'
+import { type FormContent, readForm, sayMeanwhile, type Typed } from '../lib/form.ts'
 import { Button } from './button.tsx'
 import { FieldInput } from './field-input.tsx'
 import { Refusal } from './refusal.tsx'
@@ -35,6 +34,8 @@ export function RecordForm({ change, record, start, submit, onDone }: RecordForm
   const form = useRef<HTMLFormElement>(null)
   /** The record as this person saw it when they began to type. */
   const [opened] = useState(record)
+  /** Kept too. After a refresh `start` may be another one, and the inputs still show this. */
+  const [started] = useState(start)
   const atFirst = useRef<Typed>({})
   /** Whether they were shown what somebody else changed since. Until then, a save must be refused. */
   const [sawLatest, setSawLatest] = useState(false)
@@ -54,14 +55,14 @@ export function RecordForm({ change, record, start, submit, onDone }: RecordForm
     if (isBusy) return
     const base = sawLatest ? record : opened
     const content = contentOf(event.currentTarget, atFirst.current)
-    const filled = readForm(change.inputs, content, { ...base, ...start })
+    const filled = readForm(change.inputs, content, base, started)
     setTouched(new Set())
     setMistakes(filled.mistakes)
     clearProblem()
     if (Object.keys(filled.mistakes).length > 0) return
     // An edit of nothing is done. An action still runs when all it asks for is optional.
     if (base && isEdit && Object.keys(filled.values).length === 0) return onDone(base)
-    const saved = await run(change.inputFrom({ ...start, ...filled.values }, base))
+    const saved = await run(change.inputFrom(filled.values, base))
     if (saved) onDone(saved)
   }
   const showLatest = async () => {
@@ -72,6 +73,7 @@ export function RecordForm({ change, record, start, submit, onDone }: RecordForm
 
   const mistakeIn = ({ name }: InputField) =>
     touched.has(name) ? undefined : (mistakes[name] ?? problem?.fields[name])
+  const isStart = ({ name }: InputField) => started !== undefined && name in started
   const isAtFields = change.inputs.some(({ name }) => problem?.fields[name])
   return (
     <form
@@ -88,11 +90,11 @@ export function RecordForm({ change, record, start, submit, onDone }: RecordForm
         <div key={field.name} data-type={field.type}>
           <FieldInput
             field={field}
-            value={{ ...opened, ...start }[field.name]}
+            value={{ ...opened, ...started }[field.name]}
             isNew={!isEdit}
             mistake={mistakeIn(field)}
           />
-          {sawLatest && <ChangedMeanwhile field={field} opened={opened} latest={record} />}
+          {sawLatest && <Meanwhile text={sayMeanwhile(field, opened, record, isStart(field))} />}
         </div>
       ))}
       {problem && !isAtFields && (
@@ -107,21 +109,5 @@ export function RecordForm({ change, record, start, submit, onDone }: RecordForm
   )
 }
 
-interface ChangedProps {
-  field: InputField
-  opened: Saved | undefined
-  latest: Saved | undefined
-}
-
-/** What somebody else wrote in this field while the form was open. */
-function ChangedMeanwhile({ field, opened, latest }: ChangedProps) {
-  const now = latest?.[field.name]
-  if (typedFrom(field, now) === typedFrom(field, opened?.[field.name])) return null
-  const newText = textOf(now, field) || 'nothing'
-  const what = field.type === 'id' ? 'chose another one' : `changed this to “${newText}”`
-  return (
-    <p className="changed-meanwhile">
-      Somebody {what} meanwhile. It stays that way unless you change it here.
-    </p>
-  )
-}
+const Meanwhile = ({ text }: { text: string | undefined }) =>
+  text && <p className="changed-meanwhile">{text}</p>
