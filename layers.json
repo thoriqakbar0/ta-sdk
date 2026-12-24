@@ -1,6 +1,6 @@
 {
-  "roots": ["packages"],
-  "exclude": ["packages/*/test/*"],
+  "roots": ["packages", "examples"],
+  "exclude": ["packages/*/test/*", "examples/*/test/*"],
   "aliases": {
     "@ta-sdk/db/sqlite": "packages/db/src/sqlite/index.ts",
     "@ta-sdk/db/d1": "packages/db/src/d1/index.ts",
@@ -50,6 +50,6 @@
     },
     { "name": "Databases", "packages": ["packages/db/src/sqlite", "packages/db/src/d1"] },
     { "name": "Pages, which know no models", "packages": ["packages/react/src"] },
-    { "name": "Examples", "packages": ["packages/interop/example"] }
+    { "name": "Examples", "packages": ["packages/interop/example", "examples/crm"] }
   ]
 }
