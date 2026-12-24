@@ -16,7 +16,7 @@ import {
   strict,
 } from './action.ts'
 import type { Asked, CheckedAggregate, OnlyKnown, Results } from './aggregate.ts'
-import { define, type Definition, maxList, type systemFields, Version } from './definition.ts'
+import { define, type Definition, maxList, type ModelOptions, type systemFields, Version } from './definition.ts'
 import {
   type Conflict,
   InvalidInput,
@@ -237,9 +237,10 @@ type RestoreResult<Name extends string, F extends Fields, A> = Effect.Effect<
   Operations
 >
 
-interface ModelMembers<Name extends string, F extends Fields, A, R extends boolean>
-  // The target of a link can be a deleted record, so a recoverable model never promises one.
-  extends Reads<Name, F, A, never, {}, unknown, R extends true ? false : true, OwnOf<R>> {
+interface ModelMembers<Name extends string, F extends Fields, A, R extends boolean, B extends boolean>
+  // The target of a link can be a deleted record, or one in a branch the caller does not see. So a
+  // model where either can be never promises one.
+  extends Reads<Name, F, A, never, {}, unknown, true extends R | B ? false : true, OwnOf<R>> {
   readonly fields: F
   readonly definition: R extends true
     ? Definition
@@ -305,24 +306,33 @@ interface ModelMembers<Name extends string, F extends Fields, A, R extends boole
     >,
   >(
     added: ActionHandlers<Name, F, Inputs> & Added,
-  ) => Model<Name, F, A & Added, R>
+  ) => Model<Name, F, A & Added, R, B>
   /**
    * Lets a deleted record come back. `delete` then only hides it, and the model gains
    * `deleted`, `restore`, `forceDelete` and a `deletedAt` on every record.
    */
   readonly recoverable: [Clash<F, A>] extends [never]
-    ? () => Model<Name, F, A, true>
+    ? () => Model<Name, F, A, true, B>
     : Mistake<`${Clash<F, A> & string} is taken, and .recoverable() needs that name`>
+  /**
+   * Says which link decides who sees a record. A role in one branch then reads the records whose
+   * link leads to that branch or to anything below it, and nothing else exists for it. On a model
+   * that links to itself, name that link: the branch is then the record itself and all below it.
+   * Without this line only a role for the whole workspace reaches the model. A role in one branch
+   * cannot change anything yet.
+   */
+  readonly access: (rule: { readonly within: LinkTo<F, string> }) => Model<Name, F, A, R, true>
 }
 
-type Reserved = (typeof systemFields)[number] | keyof ModelMembers<any, any, any, any>
+type Reserved = (typeof systemFields)[number] | keyof ModelMembers<any, any, any, any, any>
 
 export type Model<
   Name extends string,
   F extends Fields,
   A = {},
   Recoverable extends boolean = false,
-> = ModelMembers<Name, F, A, Recoverable> &
+  InBranches extends boolean = false,
+> = ModelMembers<Name, F, A, Recoverable, InBranches> &
   (Recoverable extends true ? Recovery<Name, F, A> : {}) & {
     readonly [K in keyof A]: ActionReference
   }
@@ -373,13 +383,14 @@ interface ReadFrom {
 
 const recoveryNames: ReadonlyArray<keyof Recovery<any, any, any>> = ['deleted', 'restore', 'forceDelete']
 
-const build = <Name extends string, F extends Fields, A, R extends boolean>(
+const build = <Name extends string, F extends Fields, A, R extends boolean, B extends boolean>(
   name: Name,
   fields: F,
   actions: Actions<F>,
-  recoverable: R,
-): Model<Name, F, A, R> => {
-  const definition = define(name, fields, actions, recoverable)
+  options: ModelOptions,
+): Model<Name, F, A, R, B> => {
+  const { recoverable, within } = options
+  const definition = define(name, fields, actions, options)
   const checked = <T>(result: Effect.Effect<T, Schema.SchemaError>) =>
     Effect.mapError(result, (error) => invalidInput(name, error))
   const decode = Schema.decodeUnknownEffect(definition.input, strict)
@@ -570,8 +581,8 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
 
   const everything = Effect.succeed({ where: [], orderBy: [] })
   const all = reads(readFrom(`List${name}`, definition, withMethods), everything, {
-    // A link to a recoverable model can lead to a deleted record, which no ordinary read gives.
-    whole: !recoverable,
+    // A link can lead to a deleted record or to one in a hidden branch, which no ordinary read gives.
+    whole: !recoverable && within === undefined,
   })
   type Expected = Pick<Version, 'revision'>
   const removeWith = (operation: string) => (target: string | Version, expected?: Expected) =>
@@ -592,7 +603,7 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
       ),
     forceDelete: removeWith(`ForceDelete${name}`),
   }
-  const members: Omit<ModelMembers<Name, F, A, false>, 'definition' | 'recoverable'> = {
+  const members: Omit<ModelMembers<Name, F, A, false, false>, 'definition' | 'recoverable' | 'access'> = {
     ...(all as Reads<Name, F, A, never, {}, unknown, true, {}>),
     fields,
     create: (input) =>
@@ -619,7 +630,7 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
           throw new TypeError(`${name}.${key} already means something else. Rename the action.`)
         }
       }
-      return build(name, fields, { ...actions, ...(added as unknown as Actions<F>) }, recoverable) as never
+      return build(name, fields, { ...actions, ...(added as unknown as Actions<F>) }, options) as never
     },
   }
   const references = Object.fromEntries(
@@ -634,11 +645,12 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
       if (taken) {
         throw new TypeError(`${name}.${taken} is taken, and .recoverable() needs that name. Rename the action.`)
       }
-      return build(name, fields, actions, true)
+      return build(name, fields, actions, { ...options, recoverable: true })
     },
+    access: (rule: { readonly within: string }) => build(name, fields, actions, { ...options, within: rule.within }),
     ...references,
   }
-  return result as unknown as Model<Name, F, A, R>
+  return result as unknown as Model<Name, F, A, R, B>
 }
 
 /**
@@ -649,4 +661,4 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
 export const model = <const Name extends string, const F extends Fields>(
   name: Name,
   fields: F,
-): Model<Name, Stored<F, Name>> => build(name, stored(name, fields), {}, false)
+): Model<Name, Stored<F, Name>> => build(name, stored(name, fields), {}, { recoverable: false })

@@ -5,6 +5,7 @@ export {
   AccessLive,
   Actor,
   CurrentActor,
+  FollowsBranches,
   InputGrants,
   RequestHeaders,
   SharedGrant,

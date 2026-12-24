@@ -36,6 +36,21 @@ interface Settings {
   readonly default: unknown
 }
 
+/** What `.access({ within })` says about a model: which records are in one branch. */
+export interface BranchRule {
+  /** The link it names, as stored, such as `unitId`. */
+  readonly link: string
+  /** Holds the ID that must be in the branch: the link, or `id` when the model is itself the tree. */
+  readonly column: string
+  readonly tree: Tree
+}
+
+/** A model whose records are below one another, along the link `field`. */
+export interface Tree {
+  readonly table: SQLiteTable & Record<string, any>
+  readonly field: string
+}
+
 /** What a relationship needs from the model it points to. */
 export interface Target {
   readonly name: string
@@ -44,6 +59,8 @@ export interface Target {
   readonly recoverable: boolean
   /** Its link to itself, when callers can read exactly one. That one says what is below a record. */
   readonly tree?: string | undefined
+  /** Missing when only a role for the whole scope reaches the model. */
+  readonly access?: BranchRule | undefined
 }
 
 /** The model a field belongs to, as the target of `belongsTo(itself)`. */
@@ -61,13 +78,19 @@ export interface Link {
 }
 
 /**
- * The tree that `within` follows for this link of the model in `table`: the link's own when it
+ * The tree that `within` follows for this link of the model `own`: the link's own when it
  * points to its own model, and otherwise that of the model it points to. Not every one has a tree.
+ * `access` says which records of that tree are in one branch.
  */
-export const treeOf = (key: string, { settings: { target } }: AnyField, table: Target['table']) => {
+export const treeOf = (
+  key: string,
+  { settings: { target } }: AnyField,
+  own: Pick<Target, 'table' | 'access'>,
+) => {
   if (!target) return undefined
-  if (!('table' in target)) return { table, field: key, of: undefined }
-  return target.tree === undefined ? undefined : { table: target.table, field: target.tree, of: target.name }
+  if (!('table' in target)) return { table: own.table, field: key, of: undefined, access: own.access }
+  if (target.tree === undefined) return undefined
+  return { table: target.table, field: target.tree, of: target.name, access: target.access }
 }
 
 /**
@@ -339,8 +362,8 @@ export const belongsTo = <
     const target = { name: 'itself', prefix: 'itself' }
     return new Field('text', idOf('itself') as never, { ...plain('id'), target })
   }
-  const { name, prefix, table, recoverable, tree } = definition
-  const target = { name, prefix, table, recoverable, tree }
+  const { name, prefix, table, recoverable, tree, access } = definition
+  const target = { name, prefix, table, recoverable, tree, access }
   return new Field('text', idOf(prefix) as never, { ...plain('id'), target })
 }
 

@@ -71,7 +71,9 @@ Units are records with a grant of their own. Somebody who may list projects but 
 branch and no currency: the unit reads "Not visible to you", and a budget is a bare number.
 
 A role holds for the whole workspace. There is no role for one branch yet, so Ben cannot be
-somebody who manages only Berlin.
+somebody who manages only Berlin. The models are ready for one: `.access({ within: 'unit' })` says
+that a project is seen from its unit. [@ta-sdk/db](../../packages/db/README.md#read-one-branch) can keep
+reading to one branch. `@ta-sdk/auth` cannot give such a role yet.
 
 ## Where the pages come from
 

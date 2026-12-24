@@ -10,11 +10,16 @@ import { disclose } from './error.ts'
  * Who is calling, as verified on the server. `scope` is the tenant the call
  * acts in. Leave it out in an app without tenancy.
  *
+ * `within` holds the IDs of the branches this one call keeps to: those records and everything
+ * below them. Without it the call covers the whole scope, and an empty one covers nothing. Only
+ * `Access` sets it.
+ *
  * @experimental
  */
 export const Actor = Schema.Struct({
   id: Schema.String,
   scope: Schema.optionalKey(Schema.String),
+  within: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 
 /**
@@ -42,19 +47,28 @@ export const RequestHeaders = Context.Reference<Readonly<Record<string, string>>
   { defaultValue: () => ({}) },
 )
 
+/** What a caller may run, and where. */
+interface Evidence {
+  readonly actor: Omit<typeof Actor.Type, 'within'>
+  /** The operations they may run in the whole scope. */
+  readonly grants: ReadonlySet<string>
+  /** What they may run beside that, each only at the record `within` names and below it. */
+  readonly branches?: ReadonlyArray<{ readonly within: string; readonly grants: ReadonlySet<string> }>
+}
+
 /**
  * Supplies the verified actor and the names of the operations it may run in its
- * scope. Return `undefined` when either is missing. It is asked on every call,
- * so do not cache a grant past its revocation.
+ * scope or in some branches of it. Return `undefined` when it proves nobody. It is asked on
+ * every call, so do not cache a grant past its revocation.
  *
  * @experimental
  */
 export class AccessEvidence extends Context.Service<
   AccessEvidence,
   {
-    readonly resolve: (headers: Readonly<Record<string, string | undefined>>) => Effect.Effect<
-      { readonly actor: typeof Actor.Type; readonly grants: ReadonlySet<string> } | undefined
-    >
+    readonly resolve: (
+      headers: Readonly<Record<string, string | undefined>>,
+    ) => Effect.Effect<Evidence | undefined>
   }
 >()('@ta-sdk/core/AccessEvidence') {}
 
@@ -80,6 +94,16 @@ export const InputGrants = Context.Reference<(input: any) => ReadonlyArray<strin
 )
 
 /**
+ * Annotates an operation that keeps to `within` of its `CurrentActor`. Without it, only a
+ * grant for the whole scope runs the operation, and a role in one branch is refused.
+ *
+ * @experimental
+ */
+export const FollowsBranches = Context.Reference<boolean>('@ta-sdk/core/FollowsBranches', {
+  defaultValue: () => false,
+})
+
+/**
  * Domain middleware that refuses a call before its handler runs. It protects
  * only operations that list it, and only calls made through a Domain Api. A
  * command sent straight to an aggregate skips it.
@@ -101,9 +125,25 @@ export const AccessLive = Layer.effect(
       const own = Context.get(rpc.annotations, SharedGrant) ?? rpc._tag
       const { input } = payload as { readonly input?: unknown }
       const needed = [own, ...Context.get(rpc.annotations, InputGrants)(input)]
-      const missing = needed.find((grant) => !found?.grants.has(grant))
-      if (!found || missing !== undefined) return yield* new AccessDenied({ operation: missing ?? own })
-      return yield* Effect.provideService(handler, CurrentActor, found.actor)
+      if (!found) return yield* new AccessDenied({ operation: own })
+      const { actor, grants, branches = [] } = found
+      // Dropping it would give the whole scope to somebody the app meant to keep to a branch.
+      if ('within' in actor) {
+        const wrong = 'AccessEvidence gave an actor with `within`, which only Access sets.'
+        return yield* Effect.die(new TypeError(`${wrong} Give them in \`branches\`, each with its grants.`))
+      }
+      const missing = needed.find((grant) => !grants.has(grant))
+      if (missing === undefined) return yield* Effect.provideService(handler, CurrentActor, actor)
+
+      // Whoever holds its own grant for the whole scope gets all of it or a refusal, never silently less.
+      const canNarrow = Context.get(rpc.annotations, FollowsBranches) && !grants.has(own)
+      // Each branch must hold all that the whole scope does not, so two of them never add up.
+      const granting = branches.filter((branch) =>
+        needed.every((grant) => grants.has(grant) || branch.grants.has(grant)),
+      )
+      if (!canNarrow || granting.length === 0) return yield* new AccessDenied({ operation: missing })
+      const within = [...new Set(granting.map((branch) => branch.within))]
+      return yield* Effect.provideService(handler, CurrentActor, { ...actor, within })
     })
   }),
 )

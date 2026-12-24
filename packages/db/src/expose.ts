@@ -178,7 +178,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
   const { filtered, sorted, paged } = filtersOf(definition.query)
   const below = readable
     .flatMap((key) => {
-      const tree = treeOf(key, definition.fields[key]!, definition.table)
+      const tree = treeOf(key, definition.fields[key]!, definition)
       if (!tree) return []
       if (!tree.of) return [` \`${key}: { within: id }\` finds everything below that record, however deep.`]
       return [

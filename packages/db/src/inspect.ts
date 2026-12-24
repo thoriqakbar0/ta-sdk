@@ -72,6 +72,11 @@ export interface Inspection {
   readonly model: string
   /** Whether `delete` keeps the record, so that `restore` can bring it back. */
   readonly recoverable: boolean
+  /**
+   * The link that says which branch a record is in, such as `unit`. A role in one branch reads the
+   * model through it. Missing when only a role for the whole workspace reaches the model.
+   */
+  readonly within?: string
   readonly fields: Readonly<Record<string, InspectedField>>
   readonly operations: Readonly<Record<string, InspectedOperation>>
 }
@@ -210,13 +215,17 @@ const operationText = (name: string, operation: InspectedOperation) =>
     `  fails    ${operation.failures.map(failureText).join(', ')}`,
   ].join('\n')
 
-const inspectionText = ({ model, recoverable, fields, operations }: Inspection) => {
+const reachText = (within: string) =>
+  `A role in one branch reads it through \`${within}\`. Changing it needs a role for the whole workspace.`
+
+const inspectionText = ({ model, recoverable, within, fields, operations }: Inspection) => {
   const width = Math.max(0, ...Object.keys(fields).map((key) => key.length))
   const lines = Object.entries(fields).map(
     ([key, field]) => `  ${key.padEnd(width)}  ${fieldText(field)}`,
   )
   return [
     [recoverable ? `${model}, whose deleted records can be restored` : model, ...lines].join('\n'),
+    ...(within === undefined ? [] : [reachText(within)]),
     ...Object.entries(operations).map(([name, operation]) => operationText(name, operation)),
   ].join('\n\n')
 }
@@ -233,7 +242,7 @@ const inspectionText = ({ model, recoverable, fields, operations }: Inspection) 
  * @experimental
  */
 export const inspect = ({ definition }: AnyModel): Inspection => {
-  const { name, table, fields, actions, recoverable, rejects, query, aggregates, deleted } = definition
+  const { name, access, fields, actions, recoverable, rejects, query, aggregates, deleted } = definition
   const editable = Object.fromEntries(
     Object.entries(fields).filter(([, { settings }]) => settings.access === 'editable'),
   )
@@ -254,7 +263,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
   const oneId: InspectedOperation['input'] = { id: { type: 'id', nullable: false, of: name, required: true } }
   const needs = query.keys.flatMap((key) => {
     const field = fields[key]
-    const of = field && treeOf(key, field, table)?.of
+    const of = field && treeOf(key, field, definition)?.of
     return of ? [[key, `List${of}`] as const] : []
   })
   const withinNeeds = needs.length === 0 ? {} : { withinNeeds: Object.fromEntries(needs) }
@@ -302,6 +311,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
   const inspection: Inspection = {
     model: name,
     recoverable,
+    ...(access ? { within: access.link.slice(0, -2) } : {}),
     fields: mapFields(fields, inspectField),
     operations: {
       create: operation(`Create${name}`, {

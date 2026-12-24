@@ -34,17 +34,20 @@ const Unit = model('Unit', {
   currency: settings.currency.default(null).readonly(),
   holidayDays: settings.holidayDays.default(null).readonly(),
   remoteWork: settings.remoteWork.default(null).readonly(),
-}).actions({
-  // Apart from `update`, so that a role can change units without deciding their settings.
-  configure: {
-    input: {
-      currency: settings.currency.optional(),
-      holidayDays: settings.holidayDays.optional(),
-      remoteWork: settings.remoteWork.optional(),
-    },
-    set: (_unit, input) => input,
-  },
 })
+  // Which link decides who sees a record. A role in one unit reaches that unit and all below it.
+  .access({ within: 'parent' })
+  .actions({
+    // Apart from `update`, so that a role can change units without deciding their settings.
+    configure: {
+      input: {
+        currency: settings.currency.optional(),
+        holidayDays: settings.holidayDays.optional(),
+        remoteWork: settings.remoteWork.optional(),
+      },
+      set: (_unit, input) => input,
+    },
+  })
 
 const Project = model('Project', {
   title: text.min(2).max(80).editable(),
@@ -52,17 +55,19 @@ const Project = model('Project', {
   budget: integer.min(0).editable(), // in the currency of its unit
   endsOn: date.editable(),
   status: oneOf('planned', 'active', 'done').default('planned').readonly(),
-}).actions({
-  start: { set: { status: 'active' } },
-  finish: { set: { status: 'done' } },
 })
+  .access({ within: 'unit' })
+  .actions({
+    start: { set: { status: 'active' } },
+    finish: { set: { status: 'done' } },
+  })
 
 const Person = model('Person', {
   name: text.min(1).max(80).editable(),
   job: text.max(80).editable(),
   email: email.editable(),
   unit: belongsTo(Unit).editable(),
-})
+}).access({ within: 'unit' })
 
 const usual = ['list', 'aggregate', 'create', 'update', 'delete'] as const
 
