@@ -7,6 +7,8 @@ import {
   Database,
   date,
   datetime,
+  expose,
+  inspect,
   integer,
   itself,
   max,
@@ -314,6 +316,49 @@ for (const [name, database] of databases) {
     )
 
     it.live(
+      'takes the same as plain data when an app exposes it',
+      () =>
+        run(
+          Effect.gen(function* () {
+            const top = yield* Unit.create({ name: 'Top' })
+            const seen = new Date('2026-01-01T10:00:00.000Z')
+            yield* Deal.create({ amount: 5, stage: 'won', unitId: top.id, seen })
+            yield* add(2)
+            const [tool] = expose(Deal, ['aggregate'])
+            // Through JSON, as every caller sends it.
+            const ask = (text: string) => tool!.run(JSON.parse(text))
+            const found = yield* ask(`{ "where": { "amount": { "min": 1 } }, "aggregates": {
+              "won": { "kind": "sum", "field": "amount", "where": { "stage": "won" } },
+              "all": { "kind": "count" },
+              "seen": { "kind": "max", "field": "seen", "where": { "seen": { "min": "2026-01-01T10:00:00Z" } } },
+              "constructor": { "kind": "avg", "field": "rate" }
+            } }`)
+            expect(Object.entries(found)).toEqual([['won', 5], ['all', 2], ['seen', seen], ['constructor', null]])
+            const bad: ReadonlyArray<readonly [string, string]> = [
+              ['{}', 'aggregates: '],
+              ['{ "aggregates": {} }', 'Expected 1 to 40 aggregates'],
+              ['{ "aggregates": { "__proto__": { "kind": "count" }, "a": { "kind": "count" } } }', '__proto__'],
+              ['{ "aggregates": { "a": { "kind": "sum", "field": "secret" } } }', 'aggregates.a.field: '],
+              ['{ "aggregates": { "a": { "kind": "sum", "field": "title" } } }', 'aggregates.a.field: '],
+              ['{ "aggregates": { "a": { "kind": "sum", "field": "closes" } } }', 'a.field: Expected a field that sum takes'],
+              ['{ "aggregates": { "a": { "kind": "count", "where": { "secret": 7 } } } }', 'aggregates.a.where.secret: '],
+              ['{ "aggregates": { "a": { "kind": "count", "where": { "seen": "May 6" } } } }', 'aggregates.a.where.seen: '],
+              ['{ "orderBy": {}, "aggregates": { "a": { "kind": "count" } } }', 'orderBy: Not accepted here'],
+            ]
+            for (const [text, issue] of bad) {
+              const failed = yield* Effect.flip(ask(text))
+              expect(failed, text).toMatchObject({ _tag: 'InvalidInput', issue: expect.stringContaining(issue) })
+            }
+            const branch = `{ "aggregates": { "a": { "kind": "count", "where": { "unitId": { "within": "${top.id}" } } } } }`
+            expect(yield* ask(branch)).toEqual({ a: 1 })
+            expect(yield* Effect.flip(ask(branch).pipe(as('lee')))).toMatchObject({ operation: 'ListUnit' })
+            expect(yield* Effect.flip(ask(branch).pipe(as('kim')))).toMatchObject({ operation: 'ListDeal' })
+          }),
+        ),
+      slow,
+    )
+
+    it.live(
       'keeps any name, and what was asked when it was asked',
       () =>
         run(
@@ -346,6 +391,43 @@ for (const [name, database] of databases) {
     )
   })
 }
+
+it('tells agents what they may ask, and names nothing private', () => {
+  const [tool] = expose(Deal, ['aggregate'])
+  expect(tool).toMatchObject({
+    name: 'AggregateDeal',
+    kind: 'read',
+    outline: { model: 'Deal', key: 'aggregate', fields: { amount: { type: 'integer' }, rate: { type: 'number' } } },
+    input: {
+      required: ['aggregates'],
+      additionalProperties: false,
+      properties: {
+        aggregates: {
+          minProperties: 1,
+          maxProperties: maxAggregates,
+          additionalProperties: {
+            required: ['kind'],
+            properties: { field: { enum: ['revision', 'createdAt', 'updatedAt', 'amount', 'rate', 'closes', 'seen'] } },
+          },
+        },
+      },
+    },
+  })
+  expect(tool!.description).toContain('`sum` and `avg` take revision, amount, rate.')
+  expect(tool!.description).toContain('also needs the grant ListUnit')
+  expect(tool!.failures.map(({ code }) => code)).toEqual(['AccessDenied', 'InvalidInput', 'SumTooLarge'])
+  expect(JSON.stringify(tool)).not.toContain('secret')
+
+  const { aggregate, 'deleted.aggregate': gone, count: counted } = inspect(Deal).operations
+  expect(aggregate).toMatchObject({
+    grant: 'ListDeal',
+    withinNeeds: { unitId: 'ListUnit' },
+    aggregates: { sum: ['revision', 'amount', 'rate'] },
+  })
+  expect(gone!.grant).toBe('RestoreDeal')
+  expect(gone!.aggregates!.max).toContain('deletedAt')
+  expect(counted!.failures.map(({ code }) => code)).not.toContain('SumTooLarge')
+})
 
 it('says in its types what may be asked, and what comes back', () => {
   const asked = () =>

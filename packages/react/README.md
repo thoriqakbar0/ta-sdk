@@ -62,9 +62,9 @@ at `isAllowed` either: run something you may not, and the server refuses it with
 
 `isAllowed` is true when `grants` holds the operation's own name, when the operation is in
 `alwaysAllowed` or is your `logOut`, or when the app has no log in. It is false until the page knows who is
-logged in. Some reads share the grant of another operation: `CountDeal` needs `ListDeal`.
+logged in. Some reads share the grant of another operation: `CountDeal` and `AggregateDeal` need `ListDeal`.
 For those it always says false, so ask about the other one: `useOperation(crm.ListDeal).isAllowed`.
-[`useModels`](#pages-drawn-from-the-model) does that for a count by itself.
+[`useModels`](#pages-drawn-from-the-model) does that for those two by itself.
 
 ## Pages drawn from the model
 
@@ -85,8 +85,8 @@ const Models = () =>
   ))
 ```
 
-`useModels` gives only the models this person may list, each with only what they may do. A
-count is there for whoever may list. It hides things, as `isAllowed` does, and protects nothing.
+`useModels` gives only the models this person may list, each with only what they may do.
+`count` and `aggregate` are there for whoever may list, if the app exposes them. It hides things, as `isAllowed` does, and protects nothing.
 
 It takes everything from the outline, by these rules:
 

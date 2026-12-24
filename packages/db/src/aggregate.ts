@@ -74,7 +74,7 @@ export const max = over('max')
 type SystemValues = { readonly revision: number; readonly createdAt: Date; readonly updatedAt: Date }
 
 /** The value of each field that has a lowest and a highest one, and that callers may read. */
-type OrderedValues<F extends Fields> = SystemValues & {
+export type OrderedValues<F extends Fields> = SystemValues & {
   readonly [K in ReadableKey<F> as IsOrdered<F[K]> extends true ? K : never]: NonNullable<F[K]['~types']['value']>
 }
 type NumberKey<Values> = { [K in keyof Values]: Values[K] extends number ? K : never }[keyof Values]
