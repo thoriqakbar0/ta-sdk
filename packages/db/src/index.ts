@@ -7,6 +7,7 @@ export {
   Conflict,
   InvalidChange,
   InvalidInput,
+  InvalidRecord,
   MissingReference,
   NotUnique,
   StillReferenced,

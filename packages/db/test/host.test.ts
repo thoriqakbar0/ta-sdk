@@ -8,10 +8,10 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 import { databaseHost, type RowMapping } from '../src/host.ts'
-import { sqliteTable } from 'drizzle-orm/sqlite-core'
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { localD1 } from './local-d1.fixture.test.ts'
 
-class Added extends Domain.Event('Added', { total: Schema.Int }) {}
+class Added extends Domain.Event('Added', { id: Schema.String, total: Schema.Int }) {}
 class AlreadyAdded extends Domain.Rejection('AlreadyAdded') {}
 /** Records nothing when `by` is 0. */
 class Add extends Domain.Command('Add', {
@@ -31,23 +31,29 @@ class Counter extends Domain.Aggregate('Counter', {
   commands: [Add, AddOnce],
   keyOf: (command) => command.id,
   decide: {
-    Add: (state, { by }) => (by === 0 ? [] : [new Added({ total: state.total + by })]),
-    AddOnce: (state) => (state.total > 0 ? new AlreadyAdded() : [new Added({ total: 1 })]),
+    Add: (state, { id, by }) => (by === 0 ? [] : [new Added({ id, total: state.total + by })]),
+    AddOnce: (state, { id }) => (state.total > 0 ? new AlreadyAdded() : [new Added({ id, total: 1 })]),
   },
   evolve: { Added: (_, { total }) => ({ total }) },
   reply: { Add: (state) => ({ total: state.total }) },
 }) {}
 class Counting extends Domain.Model('Counting', { aggregates: [Counter] }) {}
 
-const withoutRows: RowMapping = {
-  table: sqliteTable('counter', {}),
+const table = sqliteTable('counter', { id: text().primaryKey(), total: integer().notNull() })
+const counterRows: RowMapping = {
+  table,
   links: [],
   isReadable: () => false,
-  rows: () => [],
+  stateOf: ({ total }) => ({ total: total as number }),
+  rows: (drizzle, event) => {
+    const { id, total } = event as { readonly id: string; readonly total: number }
+    const row = drizzle.insert(table).values({ id, total })
+    return [row.onConflictDoUpdate({ target: table.id, set: { total } }).toSQL()]
+  },
   refused: () => undefined,
 }
 const app = Counting.layer(Layer.empty).pipe(
-  Layer.provide(databaseHost(new Map([['Counter', withoutRows]]))),
+  Layer.provide(databaseHost(new Map([['Counter', counterRows]]))),
   Layer.provide(Domain.InMemory),
 )
 
@@ -62,6 +68,7 @@ for (const [name, database] of databases) {
     Effect.gen(function* () {
       const real = yield* Database
       yield* Effect.orDie(createTables([]))
+      yield* Effect.orDie(real.execute('CREATE TABLE counter (id text PRIMARY KEY, total integer NOT NULL)'))
       return real
     }),
   ).pipe(Layer.provide(database))

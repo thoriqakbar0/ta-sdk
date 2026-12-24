@@ -20,6 +20,7 @@ import { define, type Definition, maxList, type systemFields, Version } from './
 import {
   type Conflict,
   InvalidInput,
+  type InvalidRecord,
   invalidInput,
   type MissingReference,
   type NotUnique,
@@ -58,7 +59,7 @@ import {
   sourceOf,
 } from './related.ts'
 
-type WriteError = AccessDenied | InvalidInput | NotFound | Conflict
+type WriteError = AccessDenied | InvalidInput | NotFound | Conflict | InvalidRecord
 
 /**
  * What a caller reads, with the model's actions as methods. `Own` is what the model itself

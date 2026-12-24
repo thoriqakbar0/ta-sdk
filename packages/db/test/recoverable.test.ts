@@ -367,7 +367,7 @@ it('gives a model without recoverable() nothing of it', () => {
   type Found = Effect.Success<ReturnType<typeof Note.find>>
   expectTypeOf<Found>().not.toHaveProperty('deletedAt')
   expectTypeOf<Effect.Error<ReturnType<typeof Note.delete>>['_tag']>().toEqualTypeOf<
-    'AccessDenied' | 'InvalidInput' | 'NotFound' | 'Conflict' | 'StillReferenced'
+    'AccessDenied' | 'InvalidInput' | 'NotFound' | 'Conflict' | 'InvalidRecord' | 'StillReferenced'
   >()
   expect(Object.keys(Note.definition.table)).not.toContain('deletedAt')
 
@@ -391,9 +391,9 @@ it('explains itself through inspect', () => {
   expect(fields['number']).toMatchObject({ unique: true, includeDeleted: true })
   expect(fields['title']).not.toHaveProperty('includeDeleted')
   const codes = (key: string) => operations[key]?.failures.map(({ code }) => code).slice(2)
-  expect(codes('delete')).toEqual(['NotFound', 'Conflict'])
-  expect(codes('restore')).toEqual(['NotFound', 'Conflict', 'NotUnique'])
-  expect(codes('forceDelete')).toEqual(['NotFound', 'Conflict', 'StillReferenced'])
+  expect(codes('delete')).toEqual(['NotFound', 'Conflict', 'InvalidRecord'])
+  expect(codes('restore')).toEqual(['NotFound', 'Conflict', 'InvalidRecord', 'NotUnique'])
+  expect(codes('forceDelete')).toEqual(['NotFound', 'Conflict', 'InvalidRecord', 'StillReferenced'])
   // Without a value that could be taken, a restore cannot clash.
   expect(inspect(Company).operations['restore']?.failures.map(({ code }) => code)).not.toContain('NotUnique')
   const reads = Object.keys(operations).filter((key) => key.startsWith('deleted.'))
@@ -424,10 +424,10 @@ it('says what recoverable() changes in the types, and which names it needs', () 
   type Raised = Effect.Success<ReturnType<Found['raise']>>
   expectTypeOf<Raised['deletedAt']>().toEqualTypeOf<null>()
   expectTypeOf<Effect.Error<ReturnType<typeof Deal.delete>>['_tag']>().toEqualTypeOf<
-    'AccessDenied' | 'InvalidInput' | 'NotFound' | 'Conflict'
+    'AccessDenied' | 'InvalidInput' | 'NotFound' | 'Conflict' | 'InvalidRecord'
   >()
   expectTypeOf<Effect.Error<ReturnType<typeof Deal.restore>>['_tag']>().toEqualTypeOf<
-    'AccessDenied' | 'InvalidInput' | 'NotFound' | 'Conflict' | 'NotUnique'
+    'AccessDenied' | 'InvalidInput' | 'NotFound' | 'Conflict' | 'InvalidRecord' | 'NotUnique'
   >()
   // The link is required, and its record can still be a deleted one.
   const notes = Note.with({ deal: Deal })

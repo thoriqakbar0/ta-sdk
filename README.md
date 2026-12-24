@@ -46,7 +46,7 @@ console.log(String(inspect(Deal)))
 win needs the grant WinDeal
   takes    the record you read
   changes  whatever its `run` function returns
-  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidChange, DealNotOpen "This deal is already closed."
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidRecord, InvalidChange, DealNotOpen "This deal is already closed."
 ```
 
 It also corrects a guess. Say Ana's copy is old and still shows the deal as open.

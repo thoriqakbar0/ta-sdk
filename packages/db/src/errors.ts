@@ -76,6 +76,17 @@ disclose(Conflict, {
   next: 'Read it again, among the deleted ones if it was deleted, then retry with its new revision.',
 })
 
+/**
+ * A stored record breaks its model's rules, because the model changed and its rows did not.
+ * Nothing was written. `fields` names what does not fit, and never a value. Fix the rows, or
+ * let the model allow them. It has no public form, so callers outside the app only learn
+ * that something went wrong.
+ */
+export class InvalidRecord extends Schema.TaggedError<InvalidRecord>()('InvalidRecord', {
+  model: Schema.String,
+  fields: Schema.Array(Schema.String),
+}) {}
+
 /** The caller's input does not match the model. `issue` names the field and the rule. */
 export class InvalidInput extends Schema.TaggedError<InvalidInput>()('InvalidInput', {
   model: Schema.String,
@@ -109,6 +120,11 @@ const issuesOf = SchemaIssue.makeFormatterStandardSchemaV1({
     return unknown ? 'Not accepted here' : SchemaIssue.defaultLeafHook(issue)
   },
 })
+
+/** The fields that are wrong, each once and without any value. */
+export const fieldsOf = ({ issue }: Schema.SchemaError): ReadonlyArray<string> => [
+  ...new Set(issuesOf(issue).issues.map(({ path = [] }) => String(path[0]))),
+]
 
 /** Names every field that is wrong and the rule it broke, one per line. */
 export const invalidInput = (model: string, { issue }: Schema.SchemaError) =>

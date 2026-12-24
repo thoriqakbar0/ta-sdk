@@ -50,7 +50,7 @@ console.log(String(inspect(Contact)))
 restore needs the grant RestoreContact
   takes    the record you read
   changes  archived to false
-  fails    AccessDenied, InvalidInput, NotFound, Conflict
+  fails    AccessDenied, InvalidInput, NotFound, Conflict, InvalidRecord
 ```
 
 It covers every field and operation. Without `String` you get the same facts as
@@ -293,7 +293,12 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 - **Deletion.** `delete` removes the record for good and frees its unique
   values, unless the model is [recoverable](#delete-and-bring-back). Its past values stay
   in the event log and in stored receipts, so this is not erasure of personal data.
-- **Storage.** A command's events, state, receipt and row commit in one write.
+- **Rows that no longer fit.** A command decides on the record's row, which is the only copy. When a model
+  changed and its rows did not, such as after removing a choice, every command on such a record fails with
+  `InvalidRecord`, and nothing changes. It names the model and the readable fields, never a value, and the server
+  log also names the record. Fix the rows or loosen the model. Callers over HTTP and MCP only see
+  `Something went wrong.` `find` and lists stop on an unexpected error for now.
+- **Storage.** A command's events, receipt and row commit in one write.
   Alchemy Domain runs every command.
 
 ## Delete and bring back

@@ -35,8 +35,10 @@ import { type CheckedAggregate, prepareAggregates } from './aggregate.ts'
 import { Database, type Query } from './database.ts'
 import {
   Conflict,
+  fieldsOf,
   InvalidChange,
   InvalidInput,
+  InvalidRecord,
   MissingReference,
   NotUnique,
   StillReferenced,
@@ -247,6 +249,8 @@ export const define = (
     ...refusals(canFill),
     ...(links.some(({ field, own }) => own && canFill(field)) ? [UnderItself] : []),
   ]
+  /** Why a command on a record can stop before it decides anything. */
+  const cannotStart = [NotFound, Conflict, InvalidRecord]
   const isEditable = (key: string) => fields[key]?.settings.access === 'editable'
   const Create = Domain.Command(`Create${name}`, {
     middleware: [Access],
@@ -259,7 +263,7 @@ export const define = (
     middleware: [Access],
     input: { ...Version.fields, changes },
     events: [Updated],
-    rejects: [NotFound, Conflict, ...changeRefusals(isEditable)],
+    rejects: [...cannotStart, ...changeRefusals(isEditable)],
     reply: record.fields,
   })
   const Delete = Domain.Command(`Delete${name}`, {
@@ -267,7 +271,7 @@ export const define = (
     input: Version.fields,
     events: [recoverable ? SoftDeleted : Deleted],
     // A deleted record that can come back keeps every link to it.
-    rejects: [NotFound, Conflict, ...(recoverable ? [] : [StillReferenced])],
+    rejects: [...cannotStart, ...(recoverable ? [] : [StillReferenced])],
   })
   /** Only a value that its deletion freed can be taken when a record comes back. */
   const canLoseValue = entries.some(([, { settings }]) => settings.unique && !settings.includeDeleted)
@@ -275,14 +279,14 @@ export const define = (
     middleware: [Access],
     input: Version.fields,
     events: [Restored],
-    rejects: [NotFound, Conflict, ...(canLoseValue ? [NotUnique] : [])],
+    rejects: [...cannotStart, ...(canLoseValue ? [NotUnique] : [])],
     reply: record.fields,
   })
   const ForceDelete = Domain.Command(`ForceDelete${name}`, {
     middleware: [Access],
     input: Version.fields,
     events: [Deleted],
-    rejects: [NotFound, Conflict, StillReferenced],
+    rejects: [...cannotStart, StillReferenced],
   })
   const prepared = Object.entries(actions).map(([key, action]) =>
     prepareAction(name, fields, patch, key, action),
@@ -304,8 +308,7 @@ export const define = (
       input: { ...Version.fields, input },
       events: [Updated],
       rejects: [
-        NotFound,
-        Conflict,
+        ...cannotStart,
         ...changeRefusals((key) => {
           if ('to' in changes) return (changes.to[key] ?? null) !== null
           return 'decidedBy' in changes || changes.fromInput.includes(key)
@@ -320,7 +323,13 @@ export const define = (
   const current = Effect.fn(function* (state: any, command: Version, worksOn: WorksOn = 'live') {
     const scope = scopeOf(yield* CurrentActor)
     // A record in another scope looks the same as one that does not exist.
-    if (state.record === null || state.scope !== scope) return yield* new NotFound({ model: name })
+    if (state.scope !== scope) return yield* new NotFound({ model: name })
+    if (state.misfits) {
+      const { misfits } = state
+      yield* Effect.logError(`${command.id} no longer fits the model ${name}: ${misfits.join(', ')}`)
+      return yield* new InvalidRecord({ model: name, fields: misfits })
+    }
+    if (state.record === null) return yield* new NotFound({ model: name })
     if (recoverable && worksOn !== 'both') {
       const found: WorksOn = state.record.deletedAt === null ? 'live' : 'deleted'
       if (found !== worksOn) return yield* new NotFound({ model: name })
@@ -339,17 +348,19 @@ export const define = (
   const commands = [Create, Update, Delete, ...recovery, ...actionCommands]
   const Aggregate = Domain.Aggregate(name, {
     id: Schema.String,
-    // `scope` outlives a deleted record, so its ID is never used again.
     state: Schema.Struct({
       scope: Schema.NullOr(Schema.String),
       record: Schema.NullOr(record),
+      /** The fields that break the model's rules. `record` is then `null`. */
+      misfits: Schema.optionalKey(Schema.Array(Schema.String)),
     }),
     initial: { scope: null, record: null },
     commands,
     keyOf: (command: any) => command.id,
     decide: {
-      [`Create${name}`]: Effect.fn(function* (state: any, command: any) {
-        if (state.scope !== null) return yield* new Exists()
+      [`Create${name}`]: Effect.fn(function* (_: unknown, command: any, { version }: any) {
+        // A deleted record leaves its log, so its ID is never used again.
+        if (version > 0) return yield* new Exists()
         const scope = scopeOf(yield* CurrentActor)
         const at = DateTime.toEpochMillis(yield* DateTime.now)
         const values = { ...defaults, ...command.fields }
@@ -633,7 +644,17 @@ export const define = (
       return [drizzle.update(table).set({ [field]: nowhere }).where(isUnderItself).toSQL()]
     })
 
+  const encodeRecord = Schema.encodeUnknownResult(Schema.toCodecJson(record as unknown as Schema.Codec<unknown>), {
+    errors: 'all',
+  })
+
   const mapping: RowMapping = {
+    stateOf: (row) => {
+      const encoded = encodeRecord(toRecord(row))
+      const scope = row['scope'] as string
+      if (encoded._tag === 'Success') return { scope, record: encoded.success as never }
+      return { scope, record: null, misfits: fieldsOf(encoded.failure) }
+    },
     links,
     isReadable,
     table,
