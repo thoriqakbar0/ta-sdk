@@ -23,13 +23,17 @@ interface Props {
   /** The record as the list has it, so that it opens at once. */
   known: Saved | undefined
   parts: ListParts
-  /** Whether there is room for it beside the list. Without, it covers the page. */
-  isBeside: boolean
+  /** Without room beside the list, it covers the page. */
+  hasRoomBeside: boolean
   onClose: () => void
 }
 
 /** Everything about one record, and everything this person may do with it. */
-export function RecordPanel({ model, id, known, parts, isBeside, onClose }: Props) {
+export function RecordPanel({ model, id, known, parts, hasRoomBeside, onClose }: Props) {
+  const [filling, setFilling] = useState<Change>()
+  const [isBeside, setBeside] = useState(hasRoomBeside)
+  // Moving it draws it anew. An open form waits for that, so turning a tablet loses no typing.
+  if (!filling && isBeside !== hasRoomBeside) setBeside(hasRoomBeside)
   // Its own question, because a change can take the record out of the list beside it.
   const { items, problem } = useList(model.list, { where: { id }, limit: 1 })
   const record: Saved | undefined = items ? items[0] : known
@@ -45,7 +49,16 @@ export function RecordPanel({ model, id, known, parts, isBeside, onClose }: Prop
           <TryAgain />
         </Refusal>
       )}
-      {record && <Record model={model} record={record} parts={parts} onDeleted={onClose} />}
+      {record && (
+        <Record
+          model={model}
+          record={record}
+          parts={parts}
+          filling={filling}
+          onFill={setFilling}
+          onDeleted={onClose}
+        />
+      )}
     </Frame>
   )
 }
@@ -91,13 +104,15 @@ interface RecordProps {
   model: Model
   record: Saved
   parts: ListParts
+  /** What has its form open. */
+  filling: Change | undefined
+  onFill: (change: Change | undefined) => void
   onDeleted: () => void
 }
 
-function Record({ model, record, parts, onDeleted }: RecordProps) {
+function Record({ model, record, parts, filling, onFill, onDeleted }: RecordProps) {
   const { Form, values, applies } = parts
   const { title, state, fields, actions } = model
-  const [filling, setFilling] = useState<Change>()
   const facts = fields.filter((field) => field !== title && field !== state)
   const name = nameOf(model, record)
   const others = useMyModels().flatMap((other) =>
@@ -130,14 +145,14 @@ function Record({ model, record, parts, onDeleted }: RecordProps) {
       {others.map(({ other, field }) => (
         <PointingHere key={`${other.name} ${field.name}`} model={other} field={field} id={record.id} />
       ))}
-      <Changes model={model} record={record} onFill={setFilling} onDeleted={onDeleted} />
+      <Changes model={model} record={record} onFill={onFill} onDeleted={onDeleted} />
       {filling && (
-        <Dialog title={`${verbOf(filling)} ${name}`} onClose={() => setFilling(undefined)}>
+        <Dialog title={`${verbOf(filling)} ${name}`} onClose={() => onFill(undefined)}>
           <Form
             change={filling}
             record={record}
             submit={filling.key === 'update' ? 'Save' : verbOf(filling)}
-            onDone={() => setFilling(undefined)}
+            onDone={() => onFill(undefined)}
           />
         </Dialog>
       )}
@@ -145,12 +160,8 @@ function Record({ model, record, parts, onDeleted }: RecordProps) {
   )
 }
 
-interface ChangesProps extends Omit<RecordProps, 'parts'> {
-  onFill: (change: Change) => void
-}
-
 /** Edit, anything else with a form, and delete. Delete asks once more. */
-function Changes({ model, record, onFill, onDeleted }: ChangesProps) {
+function Changes({ model, record, onFill, onDeleted }: Omit<RecordProps, 'parts' | 'filling'>) {
   const { forms, remove } = model
   const [isSure, setSure] = useState(false)
   if (isSure && remove) {
@@ -187,17 +198,22 @@ const mostShown = 5
 
 /** Records of another model that point to this one, such as the deals of a company. */
 function PointingHere({ model, field, id }: { model: Model; field: Field; id: string }) {
-  const { items, hasMore } = useList(model.list, {
+  const { items, hasMore, problem } = useList(model.list, {
     where: { [field.name]: id },
     orderBy: { createdAt: 'desc' },
     limit: mostShown,
   })
   const records = (items ?? []) as ReadonlyArray<Saved>
-  if (records.length === 0) return null
+  if (records.length === 0 && !problem) return null
   const page = pageOf(model)
   return (
     <section className="pointing-here">
       <h3>{pageName(model)}</h3>
+      {problem && (
+        <Refusal problem={problem}>
+          <TryAgain />
+        </Refusal>
+      )}
       <ul>
         {records.map((record) => (
           <li key={record.id}>

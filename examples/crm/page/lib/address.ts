@@ -38,6 +38,9 @@ export const useAddress = () => {
   return useMemo(() => readAddress(hash), [hash])
 }
 
+/** Goes there without a way back to what is open now, such as a form that is done. */
+export const goInstead = (address: Address): void => location.replace(linkTo(address))
+
 export const goTo = (address: Address): void => {
   location.hash = linkTo(address)
 }

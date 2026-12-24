@@ -1,6 +1,6 @@
 import { type Field, type ItemOf, type ListOperation, type Model, type Saved, useList } from '@ta-sdk/react'
 import { type ComponentType, type ReactNode, useRef } from 'react'
-import { goTo, linkTo, useAddress } from '../lib/address.ts'
+import { goInstead, goTo, linkTo, useAddress } from '../lib/address.ts'
 import { useCounts } from '../lib/counts.ts'
 import { readQuery } from '../lib/list-query.ts'
 import { useModelOf } from '../lib/models.ts'
@@ -117,12 +117,12 @@ function Records({ model, parts }: { model: Model; parts: ListParts }) {
       side={
         list.opened && (
           <RecordPanel
-            key={`${list.opened} ${hasRoomBeside}`}
+            key={list.opened}
             model={model}
             id={list.opened}
             known={records?.find(({ id }) => id === opened)}
             parts={parts}
-            isBeside={hasRoomBeside}
+            hasRoomBeside={hasRoomBeside}
             onClose={close}
           />
         )
@@ -164,12 +164,12 @@ function Records({ model, parts }: { model: Model; parts: ListParts }) {
         )}
       </div>
       {opened === 'new' && create && (
-        <Dialog title={`Add ${one}`} onClose={() => goTo(place)}>
+        <Dialog title={`Add ${one}`} onClose={() => goInstead(place)}>
           <parts.Form
             change={create}
             submit={`Add ${one}`}
             // It opens beside the list, so nobody has to look for what they just added.
-            onDone={({ id }) => goTo({ ...place, opened: id })}
+            onDone={({ id }) => goInstead({ ...place, opened: id })}
           />
         </Dialog>
       )}
