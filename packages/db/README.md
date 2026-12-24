@@ -416,8 +416,8 @@ of the units Berlin itself and all below it. For them nothing else exists:
   The ID is random and nothing can be read with it. Somebody who may also create or change records in the whole
   workspace learns whether such an ID still exists: linking to it works, or fails with `MissingReference`.
 - **Forgetting the mark hides too much, never too little.** For a list that everybody shares, such as products,
-  give `ListProduct` for the whole workspace. Filtering `within` its tree still finds nothing for a role in one
-  branch, unless that model has `.access` too.
+  give `ListProduct` for the whole workspace. Filtering `within` its tree finds nothing for a role in one
+  branch, unless that tree has `.access` too and the role is in a branch of it.
 - **An empty link** is in no branch, so only a role for the whole workspace sees that record.
 - **The app stops when it starts** if the link is not there, is private, or leads to a model that is not itself
   a tree with `.access`. So a comment on a project needs a `unit` of its own. It also stops for a unique field on a model
