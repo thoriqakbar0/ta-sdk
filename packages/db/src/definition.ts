@@ -734,20 +734,33 @@ export const define = (
     : undefined
 
   /**
+   * Whether a record is no longer the caller's, or no longer theirs to move or remove. A write that depends on what
+   * others do asks this again, because the record can leave just before the rest comes true. Whoever has the
+   * whole workspace gets `undefined`.
+   */
+  const hasLeft = (sight: Sight, itsPlace: boolean): SQL | undefined => {
+    if (!sight.within || !access) return undefined
+    const theirs = itsPlace ? sight.placed(table, access) : sight.one(table, access)
+    return theirs && not(theirs)
+  }
+
+  /**
    * Fails the whole write if it links to a deleted record, or to one its caller may not see. A foreign
    * key only asks whether the row is there, so this points the link at nothing, which the database then refuses.
+   * With `changed`, the record was there before, and one that gets a new link must still be the caller's.
    */
   const refuseUnseen = (
     drizzle: Database['Service']['drizzle'],
     sight: Sight,
     recordId: string,
     values: Readonly<Record<string, unknown>>,
-    changed: (field: string, to: string) => SQL | undefined = () => undefined,
+    changed?: (field: string, to: string) => SQL | undefined,
   ): ReadonlyArray<Query> =>
     links.flatMap(({ field, target }) => {
       const to = values[field]
       const canBeHidden = sight.within !== undefined && target.access !== undefined
-      if (typeof to !== 'string' || !(target.recoverable || canBeHidden)) return []
+      const left = changed && hasLeft(sight, field === access?.link)
+      if (typeof to !== 'string' || !(target.recoverable || canBeHidden || left)) return []
       const found = (also: SQL | undefined) =>
         exists(
           drizzle
@@ -758,8 +771,9 @@ export const define = (
       const isUnseen = or(
         target.recoverable ? found(isNotNull(target.table['deletedAt'])) : undefined,
         canBeHidden ? not(found(sight.linkable(target))) : undefined,
+        left,
       )
-      const isRefused = and(eq(table['id'], recordId), changed(field, to), isUnseen)
+      const isRefused = and(eq(table['id'], recordId), changed?.(field, to), isUnseen)
       return [drizzle.update(table).set({ [field]: nowhere }).where(isRefused).toSQL()]
     })
 
@@ -776,6 +790,13 @@ export const define = (
       return [drizzle.update(table).set({ [field]: nowhere }).where(isUnderItself).toSQL()]
     })
 
+  /** Fails the whole delete if the record is no longer the caller's to remove, in the same way. */
+  const refuseGone = (drizzle: Database['Service']['drizzle'], sight: Sight, recordId: string): ReadonlyArray<Query> => {
+    const left = hasLeft(sight, true)
+    if (!left || !access) return []
+    return [drizzle.update(table).set({ [access.link]: nowhere }).where(and(eq(table['id'], recordId), left)).toSQL()]
+  }
+
   const mapping: RowMapping = {
     stateOf: (row, line) => {
       const encoded = encodeRecord(toRecord(row))
@@ -790,7 +811,9 @@ export const define = (
     rows: (drizzle, event, sight) => {
       const { _tag, id, scope, at, revision, ...body } = event as Record<string, any>
       const only = eq(table['id'], id)
-      if (_tag === `${name}Deleted`) return [drizzle.delete(table).where(only).toSQL()]
+      if (_tag === `${name}Deleted`) {
+        return [...refuseGone(drizzle, sight, id), drizzle.delete(table).where(only).toSQL()]
+      }
       const time = new Date(at)
       if (_tag === `${name}Updated`) {
         const changes = fromJson(body['changes'])

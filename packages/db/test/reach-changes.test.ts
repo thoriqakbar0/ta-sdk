@@ -318,6 +318,55 @@ for (const [name, database] of databases) {
         ),
       slow,
     )
+
+    it.live(
+      'refuses a change that was allowed neither before nor after the tree changed',
+      () =>
+        run(
+          Effect.gen(function* () {
+            const { berlin, shop, london, inShop } = yield* organisation
+            const put = (id: UnitId, parentId: UnitId) => Effect.flatMap(Unit.find(id), (unit) => Unit.update(unit, { parentId }))
+            const unit = (name: string, parentId: UnitId) => Unit.create({ name, parentId }).pipe(as('ana'))
+            const depot = yield* unit('Depot', london.id)
+            const team = yield* unit('Team', shop.id)
+            const paper = Paper.create({ title: 'p', unitId: team.id, payerId: team.id }).pipe(as('ana'))
+            // Before, Depot is not in Berlin. After, nothing in Shop is.
+            const swap = Effect.andThen(put(shop.id, london.id), put(depot.id, berlin.id))
+            const swapBack = Effect.andThen(put(shop.id, berlin.id), put(depot.id, london.id)).pipe(as('ana'))
+            const { project } = inShop
+            const toDepot = Unit.update(team, { parentId: depot.id })
+            const changes = [
+              [[berlin.id], Project.update(project, { unitId: depot.id }), 'NotFound'],
+              [[berlin.id], Project.update(project, { helperId: depot.id }), 'NotFound'],
+              [[berlin.id], toDepot, 'NotFound'],
+              // Team is hers all the time, and its place only before.
+              [[berlin.id, team.id], toDepot, 'AccessDenied'],
+            ] as const
+            for (const [branches, change, code] of changes) {
+              manages(...branches)
+              expect(yield* tagOf(during(swap, change as Effect.Effect<unknown, any, any>))).toBe(code)
+              yield* swapBack
+            }
+            // Before, a paper points to Team. After, Team is not in Berlin, and nobody tells her that it still does.
+            const leave = put(shop.id, london.id)
+            for (const [branches, still, code] of [
+              [[berlin.id], 'NotFound', 'NotFound'],
+              [[berlin.id, team.id], 'StillReferenced', 'AccessDenied'],
+            ] as const) {
+              manages(...branches)
+              const sheet = yield* paper
+              expect(yield* tagOf(during(leave, Unit.delete(team)))).toBe(still)
+              yield* put(shop.id, berlin.id).pipe(as('ana'))
+              expect(yield* tagOf(during(Effect.andThen(leave, Paper.delete(sheet)), Unit.delete(team)))).toBe(code)
+              yield* put(shop.id, berlin.id).pipe(as('ana'))
+            }
+            const seen = yield* Effect.all([Project.find(project.id), Unit.find(team.id)]).pipe(as('ana'))
+            expect(seen).toEqual([project, team])
+          }),
+          app as never,
+        ),
+      slow,
+    )
   })
 }
 

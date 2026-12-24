@@ -3183,7 +3183,8 @@ A cursor is bound to the branches it was made for (SEC-05).
 **Changes.** A command on a record outside the branch fails with `NotFound`, before its revision or its receipt is looked at.
 A move needs the operation at both ends: a caller with only the first gets `MissingReference`, and so does one who
 creates a record outside, links to one, or leaves the deciding link empty. A link that the record already has may stay. The links are checked inside
-the write, so a tree that changes meanwhile lets nothing out or in. The record at the top of a branch can be edited, but only a
+the write, so a tree that changes meanwhile lets nothing out or in. A move, a new link and a delete for good depend on other records,
+so inside the write they also check that the record is still the caller's. Every other change counts as made at its first check. The record at the top of a branch can be edited, but only a
 role above it moves, deletes or restores it, and others get `AccessDenied`. `StillReferenced` names only models with a
 record the caller sees.
 

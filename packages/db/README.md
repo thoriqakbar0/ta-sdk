@@ -405,7 +405,8 @@ of the units Berlin itself and all below it. For them nothing else exists:
 - **The place of a branch belongs to whoever has the unit above it.** That is why Berlin itself stays where it is, while
   every unit below it can move to any place in Berlin. Sending along the parent that Berlin already has is no move.
 - **Nothing goes out and nothing comes in.** The check runs inside the write itself. When somebody else moves a unit away
-  at the same moment, a project can no longer be put in it. A link that a record already has may stay and be sent along, also
+  at the same moment, a project can no longer be put in it. When the unit takes the project itself along, a move, a new link or a
+  delete for good is answered as if it came just after that. Any other change counts as made just before it. A link that a record already has may stay and be sent along, also
   one to a hidden record. Handing a project to another branch takes a role with that operation in both.
 - **Something still points here.** A delete for good fails with `StillReferenced`, and `by` names only models with a record
   this person sees. When only others point here, `by` is empty and the message says "Something you may not see still points here".
@@ -444,7 +445,8 @@ of the units Berlin itself and all below it. For them nothing else exists:
 A branch costs no extra query, but it is found again in each read. On local D1 with 2,000 units and 200,000
 projects, a branch of 259 units and 25,900 projects counts in about 27,000 rows read, where the whole workspace
 takes 200,000. A list sorted by `id` is the exception. Its first 50 read 1,115 rows there, and 51 for the whole
-workspace. A change reads the way up from its record, about two rows for each level, and once more for each new link. For
+workspace. A change reads the way up from its record, about two rows for each level. It reads it again for each new link and for a
+delete for good, and a new link also reads the way up from its target. For
 somebody with a role for the whole workspace it reads what it did without `.access`. How long an answer takes was not
 studied, so it might tell something.
 

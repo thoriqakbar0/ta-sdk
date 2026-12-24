@@ -60,6 +60,8 @@ export const sightOf = (caller: Caller) => {
       return rule ? and(inScope(table), inBranch(sql`${table[rule.column]}`, rule)) : none
     },
     one,
+    /** Those of them they may also move or remove, as `holdsPlace` says. It goes up from the link instead of the record. */
+    placed: (table: Target['table'], rule: Rule): SQL | undefined => one(table, rule && { ...rule, column: rule.link }),
     /** The records a link may lead to. A model without a rule belongs to everybody in the scope. */
     linkable: ({ table, access }: Target): SQL | undefined => (access ? one(table, access) : inScope(table)),
     /** Selects the way up from a record as a JSON array, for `reaches` and `holdsPlace`. Only a role in a branch needs it. */
