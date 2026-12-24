@@ -1,8 +1,11 @@
 import { type ListOperation, type Model, useModels } from '@ta-sdk/react'
-import { models } from '../api.ts'
+import { createContext, useContext } from 'react'
+
+/** Every model of the app, as `ReadModels` read them. */
+export const ModelsContext = createContext<ReadonlyArray<Model>>([])
 
 /** The models this person may see, each with only what they may do. */
-export const useMyModels = () => useModels(models)
+export const useMyModels = () => useModels(useContext(ModelsContext))
 
 /** One of them by its name, or nothing when this person may not see it. */
 export const useModel = (name: string | undefined): Model | undefined =>

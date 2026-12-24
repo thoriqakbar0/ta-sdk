@@ -2,6 +2,8 @@ import type { Field, Model, Saved } from '@ta-sdk/react'
 import type { ReactNode } from 'react'
 import { NamesContext, useNamesOf } from '../lib/link-names.ts'
 import { useModel } from '../lib/models.ts'
+import { manyOf } from '../lib/words.ts'
+import { Refusal, TryAgain } from './refusal.tsx'
 
 interface Props {
   fields: ReadonlyArray<Field>
@@ -36,5 +38,15 @@ interface NamesOfProps extends Pick<Props, 'records' | 'children'> {
 }
 
 function NamesOf({ model, field, records, children }: NamesOfProps) {
-  return <NamesContext value={useNamesOf(model, field, records)}>{children}</NamesContext>
+  const { names, problem } = useNamesOf(model, field, records)
+  return (
+    <NamesContext value={names}>
+      {problem && (
+        <Refusal problem={{ ...problem, message: `The names of the ${manyOf(model)} could not be read.` }}>
+          <TryAgain />
+        </Refusal>
+      )}
+      {children}
+    </NamesContext>
+  )
 }

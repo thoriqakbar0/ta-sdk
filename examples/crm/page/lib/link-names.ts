@@ -10,13 +10,14 @@ export const NamesContext = createContext<Names>(new Map())
 export const useLinkName = (id: string) => useContext(NamesContext).get(id)
 
 const notThere = 'Not found'
+const notRead = 'Name not read'
 
-/** Reads what the records are called that `field` points to. They come from `model`. */
-export const useNamesOf = (model: Model, field: Field, records: ReadonlyArray<Saved>): Names => {
+/** Reads what the records are called that `field` points to, or says why it could not. They come from `model`. */
+export const useNamesOf = (model: Model, field: Field, records: ReadonlyArray<Saved>) => {
   const outer = useContext(NamesContext)
   const [known, setKnown] = useState<Names>(outer)
   const ids = [...new Set(records.flatMap((record) => (record[field.name] as string | null) ?? []))].sort()
-  const { items, hasMore, more } = useList(model.list, { where: { id: { oneOf: ids } }, limit: 250 })
+  const { items, hasMore, more, problem } = useList(model.list, { where: { id: { oneOf: ids } }, limit: 250 })
   const asked = ids.join()
   useEffect(() => {
     if (!items) return
@@ -25,5 +26,8 @@ export const useNamesOf = (model: Model, field: Field, records: ReadonlyArray<Sa
     // The old names stay until the new ones are there, so nothing flickers.
     setKnown(new Map(asked.split(',').map((id) => [id, found.get(id) ?? notThere])))
   }, [items, hasMore, more, asked, model])
-  return new Map([...outer, ...known])
+  // A name that did not come is not on its way any more, and has to look different.
+  const failed = problem ? ids.filter((id) => !known.has(id)) : []
+  const names: Names = new Map([...outer, ...known, ...failed.map((id) => [id, notRead] as const)])
+  return { names, problem }
 }

@@ -30,12 +30,18 @@ const pages = {
 export function App() {
   const session = useMe()
   if (session.status === 'checking') return null
-  if (session.status === 'loggedIn') return <Shell me={session.me} pages={pages} />
+  if (session.status === 'loggedIn') {
+    const { person, workspace, role } = session.me
+    // Somebody else gets new pages, so nothing the person before them read is left on one.
+    return <Shell key={`${person.id} ${workspace.id} ${role}`} me={session.me} pages={pages} />
+  }
   if (session.status === 'unknown') {
     return (
-      <Refusal problem={session.problem}>
-        <TryAgain />
-      </Refusal>
+      <main className="enter">
+        <Refusal problem={session.problem}>
+          <TryAgain />
+        </Refusal>
+      </main>
     )
   }
   return (

@@ -7,7 +7,10 @@ import type { Api, Auth } from '../crm.ts'
 export const crm = client<typeof Api>('/api')
 export const account = client<typeof Auth>('/api/auth')
 
-const outline: typeof Api.outline = await (await fetch('/outline')).json()
-
-/** What each model of the app has to show. Every page is drawn from this. */
-export const models = readModels(outline, crm)
+/** Reads what each model of the app has to show. Every page is drawn from this. */
+export const loadModels = async () => {
+  const response = await fetch('/outline')
+  if (!response.ok) throw new Error(`/outline answered ${response.status}`)
+  const outline: typeof Api.outline = await response.json()
+  return readModels(outline, crm)
+}
