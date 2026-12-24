@@ -747,6 +747,10 @@ Use cursor pagination by default with `paginate({ limit, after })` or select
 numbered pages with `paginate({ page, limit })`. Use the ID to break ordering
 ties. Return a native Effect Stream from `stream()` for incremental batch reads.
 Apply the same scope and authorization checks across pages and batches.
+`after` takes the `nextCursor` of the page before. A numbered page has the same
+shape, cursor included. `stream()` reads in batches of the largest page.
+The `list` operation that `expose` gives agents and HTTP callers is `paginate`
+with a cursor, because one reply must stay small.
 
 **05.5 — Bulk writes.** Use `createMany(records)`, `.where(filter).updateMany(changes)`
 and `.where(filter).deleteMany()`. Reject unfiltered updates and deletions unless

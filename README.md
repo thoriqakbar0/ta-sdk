@@ -88,8 +88,8 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, filters and sorting, on SQLite and Cloudflare D1. An HTTP API. AI agents over MCP on the same machine. |
-| **Not yet** | Typed client for the HTTP API, pages of results, migrations, the `ta` command line, sign-in, billing. |
+| **Works** | Models, actions, access checks, links between models, filters, sorting and pages, on SQLite and Cloudflare D1. An HTTP API. AI agents over MCP on the same machine. |
+| **Not yet** | Typed client for the HTTP API, migrations, the `ta` command line, sign-in, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
 

@@ -29,4 +29,5 @@ export {
 } from './fields.ts'
 export { inspect, type Inspection } from './inspect.ts'
 export { type Model, model, type ModelRecord, Operations, type Query as ModelQuery } from './model.ts'
+export { defaultPage, maxPage, type Page, type PageRequest } from './page.ts'
 export type { Filter, Order } from './query.ts'

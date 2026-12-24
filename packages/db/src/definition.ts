@@ -1,6 +1,6 @@
 import * as Domain from '@alchemy.run/domain'
 import { Access, CurrentActor, NotFound } from '@ta-sdk/core'
-import { and, count, eq } from 'drizzle-orm'
+import { and, count, eq, type SQL } from 'drizzle-orm'
 import {
   foreignKey,
   index,
@@ -26,6 +26,7 @@ import {
 } from './errors.ts'
 import { type AnyField, type Fields, isIdOf, startOf, type Target } from './fields.ts'
 import type { RowMapping } from './host.ts'
+import { defaultPage, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
 import { prepareQuery } from './query.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
@@ -38,7 +39,7 @@ export interface Version {
 
 export const Version = Schema.Struct({ id: Schema.String, revision: Schema.Int })
 
-/** `list` returns at most this many records, oldest first. Pagination is not built yet. */
+/** `list` returns at most this many records. Use `paginate` or `stream` for more. */
 export const maxList = 1000
 
 /** A workspace and a personal owner never share a scope, even with equal IDs. */
@@ -46,9 +47,10 @@ const scopeOf = (actor: typeof CurrentActor.Service) =>
   actor.scope === undefined ? `owner:${actor.id}` : `workspace:${actor.scope}`
 
 interface ListInput {
-  readonly read: 'all' | 'first' | 'count'
+  readonly read: 'all' | 'first' | 'count' | 'page'
   readonly where: ReadonlyArray<readonly [string, unknown]>
   readonly orderBy: ReadonlyArray<readonly [string, 'asc' | 'desc']>
+  readonly page: PageRequest
 }
 
 /** A field that points to another model. */
@@ -327,11 +329,20 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   /** One query, and so one grant, for every read of many records. A count tells no more than the list. */
   const List = Domain.Query(`List${name}`, {
     input: {
-      read: Schema.Literals(['all', 'first', 'count']),
+      read: Schema.Literals(['all', 'first', 'count', 'page']),
       where: query.conditions,
       orderBy: query.order,
+      page: PageRequest,
     },
-    success: Schema.Union([Schema.Array(record), Schema.Int]),
+    success: Schema.Union([
+      Schema.Array(record),
+      Schema.Int,
+      Schema.Struct({
+        items: Schema.Array(record),
+        hasMore: Schema.Boolean,
+        nextCursor: Schema.NullOr(Schema.String),
+      }),
+    ]),
     middleware: [Access],
     rejects: listRejects,
   })
@@ -354,23 +365,50 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const ListLive = List.toLayer(
     Effect.gen(function* () {
       const { drizzle } = yield* Database
-      return Effect.fn(function* ({ read, where, orderBy }: ListInput) {
+      return Effect.fn(function* ({ read, where, orderBy, page }: ListInput) {
         const scope = scopeOf(yield* CurrentActor)
-        const filter = query.matching(where)
-        if (typeof filter === 'string') return yield* new InvalidInput({ model: name, issue: filter })
+        const refuse = (issue: string) => new InvalidInput({ model: name, issue })
+        const filter = query.matching(where, read === 'page' ? orderBy.length : 0)
+        if (typeof filter === 'string') return yield* refuse(filter)
         const matching = and(eq(table['scope'], scope), filter)
         if (read === 'count') {
           const counted = drizzle.select({ total: count() }).from(table).where(matching)
           return (yield* counted.pipe(Effect.orDie))[0]?.total ?? 0
         }
-        const rows = yield* drizzle
-          .select()
-          .from(table)
-          .where(matching)
-          .orderBy(...query.sorting(orderBy))
-          .limit(read === 'first' ? 1 : maxList)
-          .pipe(Effect.orDie)
-        return rows.map(toRecord)
+        const rows = (from: SQL | undefined, limit: number, skip = 0) =>
+          drizzle
+            .select()
+            .from(table)
+            // Last, because SQLite limits how deep a condition nests and this one is deep.
+            .where(and(matching, from))
+            .orderBy(...query.sorting(orderBy))
+            .limit(limit)
+            .offset(skip)
+            .pipe(Effect.orDie)
+        if (read !== 'page') {
+          return (yield* rows(undefined, read === 'first' ? 1 : maxList)).map(toRecord)
+        }
+
+        const { limit = defaultPage, after, page: number = 1 } = page
+        const keys = sortKeys(orderBy)
+        const source = { model: name, scope, where, keys }
+        const at = after === undefined ? [] : yield* readCursor(query.values, source, after)
+        if (at === undefined) {
+          return yield* refuse(
+            'after: Not a cursor of this query. Keep the same filter and order, or start without it.',
+          )
+        }
+        const from = after === undefined ? undefined : past(table, keys, at)
+        // One more than asked tells whether there is a next page.
+        const found = yield* rows(from, limit + 1, (number - 1) * limit)
+        const items = found.slice(0, limit)
+        const last = items.at(-1)
+        const hasMore = found.length > limit
+        return {
+          items: items.map(toRecord),
+          hasMore,
+          nextCursor: hasMore && last ? yield* writeCursor(query.values, source, last) : null,
+        }
       })
     }),
   )

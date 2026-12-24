@@ -235,7 +235,7 @@ for (const [name, database] of databases) {
 
           // Whoever calls the operation without `where` gets the same refusals.
           const { call } = yield* Operations
-          const known = { read: 'all', where: [['seats', 1]], orderBy: [['seats', 'asc']] }
+          const known = { read: 'all', where: [['seats', 1]], orderBy: [['seats', 'asc']], page: {} }
           expect(yield* call('ListDeal', known)).toHaveLength(1)
           for (const [where, orderBy] of [
             [[['titel', 'aa']], []],
@@ -243,7 +243,7 @@ for (const [name, database] of databases) {
             [[{ seats: 1 }], []],
             [[], [['secret', 'asc']]],
           ]) {
-            const direct = yield* Effect.exit(call('ListDeal', { read: 'all', where, orderBy }))
+            const direct = yield* Effect.exit(call('ListDeal', { ...known, where, orderBy }))
             expect(direct._tag).toBe('Failure')
           }
 
@@ -269,9 +269,9 @@ for (const [name, database] of databases) {
           expect(tools.map((tool) => tool.name)).toEqual(['ListDeal', 'FirstDeal', 'CountDeal', 'ExistsDeal'])
           expect(JSON.stringify(tools)).not.toContain('secret')
           const [all, first, count, exists] = tools.map(({ run }) => run) as Array<(typeof tools)[number]['run']>
-          expect(yield* all!({})).toEqual({ records: [a, b] })
-          expect(yield* all!({ where: { seats: { min: 2 } } })).toEqual({ records: [b] })
-          expect(yield* all!({ where: { seen: { max: '2026-01-01T10:00:00Z' } } })).toEqual({ records: [a] })
+          expect(yield* all!({})).toMatchObject({ items: [a, b], hasMore: false })
+          expect(yield* all!({ where: { seats: { min: 2 } } })).toMatchObject({ items: [b], hasMore: false })
+          expect(yield* all!({ where: { seen: { max: '2026-01-01T10:00:00Z' } } })).toMatchObject({ items: [a], hasMore: false })
           expect(yield* first!({ orderBy: { seats: 'desc' } })).toEqual(b)
           expect(yield* tagOf(first!({ where: { seats: 3 } }) as Effect.Effect<object, NotFound, Operations>)).toBe('NotFound')
           expect(yield* count!({ where: { seen: null } })).toEqual({ count: 1 })

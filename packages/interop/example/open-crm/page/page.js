@@ -38,10 +38,17 @@ const run = async (operation, input) => {
   throw new Refusal(reply, `${operation} answered ${response.status} ${reply.code ?? ''}`.trim())
 }
 
-/** The one place that reads the shape of the list. */
+/** Reads every page, because the headline adds up all deals. */
 const readDeals = async () => {
-  const { records } = await run('ListDeal', { orderBy: { amount: 'desc' } })
-  return records
+  const query = { orderBy: { amount: 'desc' }, limit: 250 }
+  const found = []
+  let after
+  do {
+    const page = await run('ListDeal', { ...query, after })
+    found.push(...page.items)
+    after = page.nextCursor
+  } while (after)
+  return found
 }
 
 /** Shows why something was refused, right where the person tried it. */
