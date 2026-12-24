@@ -115,6 +115,31 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   record. `paginate({ page: 3 })` jumps to a
   numbered page, where a record can be skipped or repeated as others come and go.
   Each field you sort pages by counts as two of the 90 values.
+- **Related records.** `with` loads them under names you choose, in either direction:
+
+  ```ts
+  const deals = yield* Deal.with({ company: Company }).list()
+  deals[0].company.name
+
+  const top = Deal.where({ stage: 'open' }).orderBy({ amount: 'desc' })
+  const companies = yield* Company.with({ deals: top }, { limit: 3 }).list()
+  companies[0].deals.items // up to 3, with hasMore and nextCursor
+  ```
+
+  A name that is a link of the model, such as `company`, loads the one record it points
+  to, or `null` when the link is empty. Any other name loads a page of the records that
+  link to this one: 5 for each, or up to 50 with `limit`. If a model links here twice,
+  say which link: `Person.with({ sales: Deal.by('seller') })`. A wrong name or a private
+  link is a type error, and throws.
+
+  Pass a query to choose or sort what is loaded, or to load further from there, up to 3
+  models deep. A `where` on it never removes the record that holds it. Loading needs the
+  grant `List…` of each model loaded, and without one the whole read fails with
+  `AccessDenied`. Each relationship is one extra read for all records together, not one
+  per record. For the next page of a company's deals, use
+  `top.where({ companyId: company.id })` with its `nextCursor`. A read that could give
+  more than 40,000 records in all fails with `InvalidInput` before it starts.
+  On D1, a model with 95 fields, the most it can hold, can be listed but not loaded.
 - **Streams.** `open.stream()` is an Effect `Stream` of every match, however many.
   It reads 250 at a time as you take them, and checks access each time, so a revoked
   grant ends it with `AccessDenied`. It is not a snapshot: it reads on from its place,
@@ -194,7 +219,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 Custom action results, soft deletion and restore, clearing an `.optional()` field
 that is not `.nullable()`, erasure, filters on related records, text search, bulk
-writes, loading related records,
+writes, loading related records for agents and HTTP callers,
 cascading deletes, links from a model to itself, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`
 returns at most 1000 records. `createTables` fills an empty database for tests
