@@ -58,7 +58,6 @@ a.chart-bar:hover > span:first-child {
 .chart-bars b {
   font-weight: 600;
   text-align: end;
-  font-variant-numeric: tabular-nums;
 }
 .chart-track::before {
   display: block;

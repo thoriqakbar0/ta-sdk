@@ -35,7 +35,6 @@
 }
 .board-column .board-sum {
   margin-inline-start: auto;
-  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .board-column ul {

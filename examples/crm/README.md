@@ -91,7 +91,7 @@ Then each place asks for it in one line, and a place that does not ask has none:
   board follows its filters. Expose `aggregate` on the model, as `Deal` does in [crm.ts](crm.ts).
 - **One call** for a number, a chart or a board, whatever the number of columns. It takes 39 states at most.
 - **Who may not list deals sees no sum of them.** It needs the same grant as the list.
-- **A sum that is refused or lost reads "Not added up"**, and never 0. The page says why.
+- **A sum that is refused or lost says "not added up"**, and never 0. The page says why.
 - **Never add up different currencies.** Here a workspace has one. In the
   [example organisation](../organisation/README.md) each unit may have its own, so it shows no sums.
 

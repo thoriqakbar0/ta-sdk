@@ -103,12 +103,13 @@ function SumTotal({ model, only, field, sum }: Summed & { only: Part }) {
   const { count, sums, problem } = useSums(model, sum, useFilters(model, only), [{}])
   useTold(problem)
   const [value] = sums
+  const name = sumName(model, field)
   if (count === undefined || value === undefined) {
-    return problem ? <NotSummed /> : <div className="overview-waiting" />
+    return problem ? <NotSummed name={name} /> : <div className="overview-waiting" />
   }
   return (
     <NumberChart
-      title={sumName(model, field)}
+      title={name}
       value={value}
       draw={(value) => drawSum(sum, value)}
       note={saySummed(count, model, only)}
@@ -141,7 +142,9 @@ function CountTotal({ model, only }: { model: Model; only: Part }) {
 const NotRead = () => <p className="chart overview-waiting quiet">Not read</p>
 
 /** The API refused to add up, or could not. A 0 here would be read as an answer. */
-const NotSummed = () => <p className="chart overview-waiting quiet">Not added up</p>
+const NotSummed = ({ name }: { name: string }) => (
+  <p className="chart overview-waiting quiet">{name}: not added up</p>
+)
 
 interface Summed {
   model: Model
@@ -196,10 +199,11 @@ function SumChart({ model, state, only, field, sum }: StateChartProps & Summed) 
   const sums = useStateSums(model, sum, useFilters(model, only))
   const hasPage = useHasPage(model)
   useTold(sums.problem)
-  if (sums.count === undefined) return sums.problem ? <NotSummed /> : <Waiting />
+  const name = `${sumName(model, field)} by ${labelOf(state).toLowerCase()}`
+  if (sums.count === undefined) return sums.problem ? <NotSummed name={name} /> : <Waiting />
   return (
     <BarChart
-      title={`${sumName(model, field)} by ${labelOf(state).toLowerCase()}`}
+      title={name}
       covers={saySummed(sums.count, model, only)}
       draw={(value) => drawSum(sum, value)}
       bars={stateBars(model, state, sums.in, hasPage, only.query)}
