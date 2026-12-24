@@ -29,6 +29,8 @@ interface Settings {
   readonly max?: number
   readonly access: Access
   readonly unique: boolean
+  /** Whether a deleted record keeps its unique value reserved. */
+  readonly includeDeleted: boolean
   readonly optional: boolean
   readonly nullable: boolean
   readonly default: unknown
@@ -39,6 +41,7 @@ export interface Target {
   readonly name: string
   readonly prefix: string
   readonly table: SQLiteTable & Record<string, any>
+  readonly recoverable: boolean
 }
 
 /**
@@ -62,6 +65,7 @@ export class Field<
   Defaulted extends boolean = false,
   A extends Access = 'private',
   K extends Kind = 'plain',
+  KeepsDeleted extends boolean = false,
 > {
   declare readonly '~types': {
     value: T
@@ -69,6 +73,7 @@ export class Field<
     defaulted: Defaulted
     access: A
     kind: K
+    keepsDeleted: KeepsDeleted
   }
   readonly column: Column
   /** Checks a value, and `null` too when the field is nullable. */
@@ -106,34 +111,40 @@ export class Field<
     return new Field(this.column, filled, { ...this.settings, ...settings }, this.type) as F
   }
 
-  readonly(): Field<T, Optional, Defaulted, 'readonly', K> {
+  readonly(): Field<T, Optional, Defaulted, 'readonly', K, KeepsDeleted> {
     return this.#with({ access: 'readonly' })
   }
-  editable(): Field<T, Optional, Defaulted, 'editable', K> {
+  editable(): Field<T, Optional, Defaulted, 'editable', K, KeepsDeleted> {
     return this.#with({ access: 'editable' })
   }
   /** May be left out. An empty field is then missing from the record, unless it is also nullable. */
-  optional(): Field<T, true, Defaulted, A, K> {
+  optional(): Field<T, true, Defaulted, A, K, KeepsDeleted> {
     return this.#with({ optional: true })
   }
   /** May be `null`, which clears it. An empty field always reads as `null`. */
-  nullable(): Field<T | null, Optional, Defaulted, A, K> {
+  nullable(): Field<T | null, Optional, Defaulted, A, K, KeepsDeleted> {
     return this.#with({ nullable: true })
   }
   /** Used when a create leaves the field out. */
-  default(value: T): Field<T, Optional, true, A, K> {
+  default(value: T): Field<T, Optional, true, A, K, KeepsDeleted> {
     // A `Date` can be changed later, so the field keeps its own copy.
     return this.#with({ default: structuredClone(this.#check(value)) })
   }
-  /** One record per value within a workspace, or per owner in an app without one. Empty fields never clash. */
-  unique(): Field<T, Optional, Defaulted, A, K> {
-    return this.#with({ unique: true })
+  /**
+   * One record per value within a workspace, or per owner in an app without one. Empty fields
+   * never clash. On a `.recoverable()` model a deleted record frees its value, unless you say
+   * `{ includeDeleted: true }`. Then only `forceDelete` frees it.
+   */
+  unique<Keeps extends boolean = false>({
+    includeDeleted,
+  }: { readonly includeDeleted?: Keeps } = {}): Field<T, Optional, Defaulted, A, K, Keeps> {
+    return this.#with({ unique: true, includeDeleted: includeDeleted ?? false })
   }
   /** Shortest text or lowest number allowed. */
   min(
-    this: Field<T, Optional, Defaulted, A, 'limited'>,
+    this: Field<T, Optional, Defaulted, A, 'limited', KeepsDeleted>,
     limit: number,
-  ): Field<T, Optional, Defaulted, A, K> {
+  ): Field<T, Optional, Defaulted, A, K, KeepsDeleted> {
     const { type, min = limit } = this.settings
     checkLimit(type, limit)
     const check = isNumeric(type) ? Schema.isGreaterThanOrEqualTo(limit) : Schema.isMinCodePoints(limit)
@@ -141,9 +152,9 @@ export class Field<
   }
   /** Longest text or highest number allowed. */
   max(
-    this: Field<T, Optional, Defaulted, A, 'limited'>,
+    this: Field<T, Optional, Defaulted, A, 'limited', KeepsDeleted>,
     limit: number,
-  ): Field<T, Optional, Defaulted, A, K> {
+  ): Field<T, Optional, Defaulted, A, K, KeepsDeleted> {
     const { type, max = limit } = this.settings
     checkLimit(type, limit)
     const check = isNumeric(type) ? Schema.isLessThanOrEqualTo(limit) : Schema.isMaxCodePoints(limit)
@@ -167,6 +178,7 @@ const plain = (type: Settings['type']): Settings => ({
   type,
   access: 'private',
   unique: false,
+  includeDeleted: false,
   optional: false,
   nullable: false,
   default: undefined,
@@ -266,18 +278,18 @@ export const isIdOf = (prefix: string) => new RegExp(`^${prefix}_.`)
 /**
  * Points to one record of another model in the same workspace. The field is
  * stored and read as an ID: `company: belongsTo(Company)` gives `companyId`.
- * The database refuses an ID that is not there, and refuses to delete a record
- * that others still point to.
+ * The database refuses an ID that is not there or belongs to a deleted record, and
+ * refuses to delete a record for good while others still point to it.
  */
 export const belongsTo = <M extends { readonly isId: (value: any) => boolean; readonly definition: Target }>({
   definition,
 }: M): Field<Id<M>, false, false, 'private', 'link'> => {
-  const { name, prefix, table } = definition
+  const { name, prefix, table, recoverable } = definition
   const id = Schema.String.check(Schema.isPattern(isIdOf(prefix)))
-  return new Field('text', id as never, { ...plain('id'), target: { name, prefix, table } })
+  return new Field('text', id as never, { ...plain('id'), target: { name, prefix, table, recoverable } })
 }
 
-export type AnyField = Field<any, boolean, boolean, Access, Kind>
+export type AnyField = Field<any, boolean, boolean, Access, Kind, boolean>
 export type Fields = Readonly<Record<string, AnyField>>
 
 type Of<F extends AnyField> = F['~types']

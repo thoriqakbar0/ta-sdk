@@ -1,6 +1,20 @@
 import * as Domain from '@alchemy.run/domain'
-import { Access, CurrentActor, NotFound } from '@ta-sdk/core'
-import { and, asc, count, eq, getTableColumns, lte, type SQL, sql } from 'drizzle-orm'
+import { Access, CurrentActor, NotFound, SharedGrant } from '@ta-sdk/core'
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  getTableColumns,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import {
   foreignKey,
   index,
@@ -13,9 +27,10 @@ import {
 } from 'drizzle-orm/sqlite-core'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
+import type * as Rpc from 'effect/rpc/Rpc'
 import * as Schema from 'effect/Schema'
 import { type Actions, type ErrorClass, prepareAction, tagOf } from './action.ts'
-import { Database } from './database.ts'
+import { Database, type Query } from './database.ts'
 import {
   Conflict,
   InvalidChange,
@@ -24,7 +39,7 @@ import {
   NotUnique,
   StillReferenced,
 } from './errors.ts'
-import { type AnyField, type Fields, isIdOf, startOf, type Target } from './fields.ts'
+import { type AnyField, datetime, type Fields, isIdOf, startOf, type Target } from './fields.ts'
 import type { RowMapping } from './host.ts'
 import { defaultPage, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
 import { prepareQuery } from './query.ts'
@@ -77,16 +92,28 @@ const inRecord = ({ schema, settings }: AnyField) =>
 /** Numbers the rows of each parent. The space keeps it apart from every field name. */
 const itsPlace = 'its place'
 
+/** Whether a command works on a record that is there, on a deleted one, or on both. */
+type WorksOn = 'live' | 'deleted' | 'both'
+
+/** No record has this ID, so the database refuses a link to it. */
+const nowhere = ''
+
 /** Builds everything Domain and the database need to run one model. */
-export const define = (name: string, fields: Fields, actions: Actions<any> = {}) => {
+export const define = (
+  name: string,
+  fields: Fields,
+  actions: Actions<any> = {},
+  recoverable = false,
+) => {
   // An underscore ends the prefix of an ID, so `Task_line` IDs would pass for `Task` ones.
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) {
     throw new TypeError(`${name} cannot name a model. Use letters and digits, starting with a letter.`)
   }
   const prefix = name.charAt(0).toLowerCase() + name.slice(1)
   const entries = Object.entries(fields)
+  const managed: ReadonlyArray<string> = recoverable ? [...systemFields, 'deletedAt'] : systemFields
   for (const [key, { settings }] of entries) {
-    if (systemFields.some((field) => field === key)) {
+    if (managed.includes(key)) {
       throw new TypeError(`${name}.${key} is managed by the SDK. Choose another field name.`)
     }
     const suppliedOnCreate = settings.access === 'editable' || settings.default !== undefined
@@ -108,6 +135,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       revision: integer().notNull(),
       createdAt: integer({ mode: 'timestamp_ms' }).notNull(),
       updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+      ...(recoverable ? { deletedAt: integer({ mode: 'timestamp_ms' }) } : {}),
       ...Object.fromEntries(
         entries.map(([key, { column, settings }]) => {
           const made = makeColumn[column]()
@@ -118,7 +146,11 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     (columns: Record<string, any>) => [
       ...entries
         .filter(([, { settings }]) => settings.unique)
-        .map(([key]) => uniqueIndex(`${prefix}_${key}_unique`).on(columns['scope'], columns[key])),
+        .map(([key, { settings }]) => {
+          const values = uniqueIndex(`${prefix}_${key}_unique`).on(columns['scope'], columns[key])
+          const onlyLive = recoverable && !settings.includeDeleted
+          return onlyLive ? values.where(isNull(columns['deletedAt'])) : values
+        }),
       // Lets other tables point to a record together with its scope.
       uniqueIndex(`${prefix}_id_unique`).on(columns['scope'], columns['id']),
       ...links.flatMap(({ field, target }) => [
@@ -164,6 +196,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     revision: Schema.Int,
     createdAt: Schema.Date,
     updatedAt: Schema.Date,
+    ...(recoverable ? { deletedAt: Schema.NullOr(Schema.Date) } : {}),
     ...Object.fromEntries(readable.map(([key, field]) => [key, inRecord(field)])),
   })
   const defaults = Object.fromEntries(
@@ -171,11 +204,14 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       .map(([key, field]) => [key, startOf(field)])
       .filter(([, value]) => value !== undefined),
   )
+  const shownKeys = [...managed.filter((key) => key !== 'scope'), ...readable.map(([key]) => key)]
+  /** An empty field shows as `null` or not at all. */
+  const showsEmpty = (key: string) => key === 'deletedAt' || fields[key]?.settings.nullable
   const toRecord = (row: Record<string, unknown>) =>
     Object.fromEntries(
-      ['id', 'revision', 'createdAt', 'updatedAt', ...readable.map(([key]) => key)]
+      shownKeys
         .map((key) => [key, row[key] ?? null] as const)
-        .filter(([key, value]) => value !== null || fields[key]?.settings.nullable),
+        .filter(([key, value]) => value !== null || showsEmpty(key)),
     ) as never
 
   const Created = Domain.Event(`${name}Created`, {
@@ -190,7 +226,11 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     at: Schema.Int,
     changes: patch,
   })
+  /** The record is gone for good, in any model. */
   const Deleted = Domain.Event(`${name}Deleted`, { id: Schema.String })
+  const turn = { id: Schema.String, revision: Schema.Int, at: Schema.Int }
+  const SoftDeleted = Domain.Event(`${name}SoftDeleted`, turn)
+  const Restored = Domain.Event(`${name}Restored`, turn)
   /** The SDK makes each new ID, so only a clash of two random IDs gives this. */
   const Exists = Domain.Rejection(`${name}Exists`)
   /** What a write can fail with in the database, given the fields it can fill. `null` breaks no rule. */
@@ -214,6 +254,22 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     reply: record.fields,
   })
   const Delete = Domain.Command(`Delete${name}`, {
+    middleware: [Access],
+    input: Version.fields,
+    events: [recoverable ? SoftDeleted : Deleted],
+    // A deleted record that can come back keeps every link to it.
+    rejects: [NotFound, Conflict, ...(recoverable ? [] : [StillReferenced])],
+  })
+  /** Only a value that its deletion freed can be taken when a record comes back. */
+  const canLoseValue = entries.some(([, { settings }]) => settings.unique && !settings.includeDeleted)
+  const Restore = Domain.Command(`Restore${name}`, {
+    middleware: [Access],
+    input: Version.fields,
+    events: [Restored],
+    rejects: [NotFound, Conflict, ...(canLoseValue ? [NotUnique] : [])],
+    reply: record.fields,
+  })
+  const ForceDelete = Domain.Command(`ForceDelete${name}`, {
     middleware: [Access],
     input: Version.fields,
     events: [Deleted],
@@ -252,10 +308,14 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     }),
   )
   /** The record a command names, if the caller's scope holds it at the revision they read. */
-  const current = Effect.fn(function* (state: any, command: Version) {
+  const current = Effect.fn(function* (state: any, command: Version, worksOn: WorksOn = 'live') {
     const scope = scopeOf(yield* CurrentActor)
     // A record in another scope looks the same as one that does not exist.
     if (state.record === null || state.scope !== scope) return yield* new NotFound({ model: name })
+    if (recoverable && worksOn !== 'both') {
+      const found: WorksOn = state.record.deletedAt === null ? 'live' : 'deleted'
+      if (found !== worksOn) return yield* new NotFound({ model: name })
+    }
     if (state.record.revision !== command.revision) return yield* new Conflict({ model: name })
     return state.record
   })
@@ -264,7 +324,10 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     const at = DateTime.toEpochMillis(yield* DateTime.now)
     return [new Updated({ id, revision: revision + 1, at, changes })]
   })
-  const commands = [Create, Update, Delete, ...actionCommands]
+  const nextTurn = ({ id, revision }: Version) =>
+    Effect.map(DateTime.now, (now) => ({ id, revision: revision + 1, at: DateTime.toEpochMillis(now) }))
+  const recovery = recoverable ? [Restore, ForceDelete] : []
+  const commands = [Create, Update, Delete, ...recovery, ...actionCommands]
   const Aggregate = Domain.Aggregate(name, {
     id: Schema.String,
     // `scope` outlives a deleted record, so its ID is never used again.
@@ -287,8 +350,17 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         return yield* updated(yield* current(state, command), command.changes)
       }),
       [`Delete${name}`]: Effect.fn(function* (state: any, command: any) {
-        const { id } = yield* current(state, command)
-        return [new Deleted({ id })]
+        const found = yield* current(state, command)
+        return [recoverable ? new SoftDeleted(yield* nextTurn(found)) : new Deleted({ id: found.id })]
+      }),
+      ...(recoverable && {
+        [`Restore${name}`]: Effect.fn(function* (state: any, command: any) {
+          return [new Restored(yield* nextTurn(yield* current(state, command, 'deleted')))]
+        }),
+        [`ForceDelete${name}`]: Effect.fn(function* (state: any, command: any) {
+          const { id } = yield* current(state, command, 'both')
+          return [new Deleted({ id })]
+        }),
       }),
       ...Object.fromEntries(
         prepared.map(({ operation, change }) => [
@@ -316,14 +388,27 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         record: toRecord({ ...state.record, ...changes, revision, updatedAt: new Date(at) }),
       }),
       [`${name}Deleted`]: (state: any) => ({ scope: state.scope, record: null }),
+      ...(recoverable && {
+        [`${name}SoftDeleted`]: ({ scope, record }: any, { revision, at }: any) => ({
+          scope,
+          record: { ...record, revision, updatedAt: new Date(at), deletedAt: new Date(at) },
+        }),
+        [`${name}Restored`]: ({ scope, record }: any, { revision, at }: any) => ({
+          scope,
+          record: { ...record, revision, updatedAt: new Date(at), deletedAt: null },
+        }),
+      }),
     },
     reply: {
       [`Create${name}`]: (state: any) => state.record,
       [`Update${name}`]: (state: any) => state.record,
+      ...(recoverable && { [`Restore${name}`]: (state: any) => state.record }),
       ...Object.fromEntries(prepared.map(({ operation }) => [operation, (state: any) => state.record])),
     },
   } as never) as unknown as Domain.Aggregate.Any
 
+  /** Hides deleted records. A model that is not recoverable has none. */
+  const isLive = recoverable ? isNull(table['deletedAt']) : undefined
   const findRejects = [NotFound]
   const Find = Domain.Query(`Find${name}`, {
     input: { id: Schema.String },
@@ -331,37 +416,133 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     middleware: [Access],
     rejects: findRejects,
   })
-  const query = prepareQuery(readable, Schema.String.check(Schema.isPattern(isIdOf(prefix))), table)
   const listRejects = [InvalidInput]
   const page = Schema.Struct({
     items: Schema.Array(record),
     hasMore: Schema.Boolean,
     nextCursor: Schema.NullOr(Schema.String),
   })
-  /** One query, and so one grant, for every read of many records. A count tells no more than the list. */
-  const List = Domain.Query(`List${name}`, {
-    input: {
-      read: Schema.Literals(['all', 'first', 'count', 'page']),
-      where: query.conditions,
-      orderBy: query.order,
-      page: PageRequest,
-      each: Schema.optionalKey(
-        Schema.Struct({
-          field: Schema.Literals(['id', ...links.map(({ field }) => field).filter(isReadable)]),
-          of: Schema.Array(Schema.String),
-          limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxRelated })),
-        }),
-      ),
-    },
-    success: Schema.Union([
-      Schema.Array(record),
-      Schema.Array(Schema.Struct({ of: Schema.String, page })),
-      Schema.Int,
-      page,
-    ]),
-    middleware: [Access],
-    rejects: listRejects,
-  })
+  const id = Schema.String.check(Schema.isPattern(isIdOf(prefix)))
+  /**
+   * One Domain query, and so one grant, for every read of many records. A count tells no more
+   * than the list. `shown` says which of the records in scope it reads.
+   */
+  const readMany = (
+    tag: string,
+    grant: string,
+    named: ReadonlyArray<readonly [string, AnyField]>,
+    shown: SQL | undefined,
+  ) => {
+    const query = prepareQuery(named, id, table)
+    class List extends Domain.Query(tag, {
+      input: {
+        read: Schema.Literals(['all', 'first', 'count', 'page']),
+        where: query.conditions,
+        orderBy: query.order,
+        page: PageRequest,
+        each: Schema.optionalKey(
+          Schema.Struct({
+            field: Schema.Literals(['id', ...links.map(({ field }) => field).filter(isReadable)]),
+            of: Schema.Array(Schema.String),
+            limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxRelated })),
+          }),
+        ),
+      },
+      success: Schema.Union([
+        Schema.Array(record),
+        Schema.Array(Schema.Struct({ of: Schema.String, page })),
+        Schema.Int,
+        page,
+      ]),
+      middleware: [Access],
+      rejects: listRejects,
+    }) {
+      static override readonly rpc = (super.rpc as Rpc.Rpc<string>).annotate(SharedGrant, grant)
+    }
+    const layer = List.toLayer(
+      Effect.gen(function* () {
+        const { drizzle } = yield* Database
+        return Effect.fn(function* ({ read, where, orderBy, page, each }: ListInput) {
+          const scope = scopeOf(yield* CurrentActor)
+          const refuse = (issue: string) => new InvalidInput({ model: name, issue })
+          const keys = sortKeys(orderBy)
+          /** The first `limit` of the rows found, with a cursor when there are more. */
+          const pageOf = Effect.fnUntraced(function* (
+            found: ReadonlyArray<Record<string, unknown>>,
+            limit: number,
+            conditions: ListInput['where'],
+          ) {
+            const items = found.slice(0, limit)
+            const last = items.at(-1)
+            const hasMore = found.length > limit
+            const source = { model: tag, scope, where: conditions, keys }
+            return {
+              items: items.map(toRecord),
+              hasMore,
+              nextCursor: hasMore && last ? yield* writeCursor(query.values, source, last) : null,
+            }
+          })
+          if (each) {
+            const { field, of, limit } = each
+            // Counted like the query that reads on from here, so that one is never refused.
+            const filter = query.matching([...where, [field, { oneOf: of }]], orderBy.length)
+            if (typeof filter === 'string') return yield* refuse(filter)
+            const place = sql<number>`row_number() over (partition by ${table[field]} order by ${sql.join(query.sorting(orderBy), sql`, `)})`
+            const ranked = drizzle
+              .select({ ...getTableColumns(table), [itsPlace]: place.as(itsPlace) })
+              .from(table)
+              .where(and(eq(table['scope'], scope), shown, filter))
+              .as('ranked')
+            const rows = yield* drizzle
+              .select()
+              .from(ranked)
+              // One more than asked tells whether there is a next page.
+              .where(lte(ranked[itsPlace], limit + 1))
+              .orderBy(asc(ranked[itsPlace]))
+              .pipe(Effect.orDie)
+            const found = Map.groupBy(rows as Array<Record<string, unknown>>, (row) => String(row[field]))
+            return yield* Effect.forEach(found, ([id, rows]) =>
+              Effect.map(pageOf(rows, limit, [...where, [field, id]]), (page) => ({ of: id, page })),
+            )
+          }
+          const filter = query.matching(where, read === 'page' ? orderBy.length : 0)
+          if (typeof filter === 'string') return yield* refuse(filter)
+          const matching = and(eq(table['scope'], scope), shown, filter)
+          if (read === 'count') {
+            const counted = drizzle.select({ total: count() }).from(table).where(matching)
+            return (yield* counted.pipe(Effect.orDie))[0]?.total ?? 0
+          }
+          const rows = (from: SQL | undefined, limit: number, skip = 0) =>
+            drizzle
+              .select()
+              .from(table)
+              // Last, because SQLite limits how deep a condition nests and this one is deep.
+              .where(and(matching, from))
+              .orderBy(...query.sorting(orderBy))
+              .limit(limit)
+              .offset(skip)
+              .pipe(Effect.orDie)
+          if (read !== 'page') {
+            return (yield* rows(undefined, read === 'first' ? 1 : maxList)).map(toRecord)
+          }
+
+          const { limit = defaultPage, after, page: number = 1 } = page
+          const source = { model: tag, scope, where, keys }
+          const at = after === undefined ? [] : yield* readCursor(query.values, source, after)
+          if (at === undefined) {
+            return yield* refuse(
+              'after: Not a cursor of this query. Keep the same filter and order, or start without it.',
+            )
+          }
+          const from = after === undefined ? undefined : past(table, keys, at)
+          // One more than asked tells whether there is a next page.
+          const found = yield* rows(from, limit + 1, (number - 1) * limit)
+          return yield* pageOf(found, limit, where)
+        })
+      }),
+    )
+    return { tag, query, List, layer }
+  }
   const FindLive = Find.toLayer(
     Effect.gen(function* () {
       const { drizzle } = yield* Database
@@ -370,96 +551,50 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         const [row] = yield* drizzle
           .select()
           .from(table)
-          .where(and(eq(table['id'], id), eq(table['scope'], scope)))
+          .where(and(eq(table['id'], id), eq(table['scope'], scope), isLive))
           .pipe(Effect.orDie)
-        // A record in another scope looks the same as one that does not exist.
+        // A record in another scope, or a deleted one, looks the same as one that does not exist.
         if (!row) return yield* new NotFound({ model: name })
         return toRecord(row)
       })
     }),
   )
-  const ListLive = List.toLayer(
-    Effect.gen(function* () {
-      const { drizzle } = yield* Database
-      return Effect.fn(function* ({ read, where, orderBy, page, each }: ListInput) {
-        const scope = scopeOf(yield* CurrentActor)
-        const refuse = (issue: string) => new InvalidInput({ model: name, issue })
-        const keys = sortKeys(orderBy)
-        /** The first `limit` of the rows found, with a cursor when there are more. */
-        const pageOf = Effect.fnUntraced(function* (
-          found: ReadonlyArray<Record<string, unknown>>,
-          limit: number,
-          conditions: ListInput['where'],
-        ) {
-          const items = found.slice(0, limit)
-          const last = items.at(-1)
-          const hasMore = found.length > limit
-          const source = { model: name, scope, where: conditions, keys }
-          return {
-            items: items.map(toRecord),
-            hasMore,
-            nextCursor: hasMore && last ? yield* writeCursor(query.values, source, last) : null,
-          }
-        })
-        if (each) {
-          const { field, of, limit } = each
-          // Counted like the query that reads on from here, so that one is never refused.
-          const filter = query.matching([...where, [field, { oneOf: of }]], orderBy.length)
-          if (typeof filter === 'string') return yield* refuse(filter)
-          const place = sql<number>`row_number() over (partition by ${table[field]} order by ${sql.join(query.sorting(orderBy), sql`, `)})`
-          const ranked = drizzle
-            .select({ ...getTableColumns(table), [itsPlace]: place.as(itsPlace) })
-            .from(table)
-            .where(and(eq(table['scope'], scope), filter))
-            .as('ranked')
-          const rows = yield* drizzle
-            .select()
-            .from(ranked)
-            // One more than asked tells whether there is a next page.
-            .where(lte(ranked[itsPlace], limit + 1))
-            .orderBy(asc(ranked[itsPlace]))
-            .pipe(Effect.orDie)
-          const found = Map.groupBy(rows as Array<Record<string, unknown>>, (row) => String(row[field]))
-          return yield* Effect.forEach(found, ([id, rows]) =>
-            Effect.map(pageOf(rows, limit, [...where, [field, id]]), (page) => ({ of: id, page })),
-          )
-        }
-        const filter = query.matching(where, read === 'page' ? orderBy.length : 0)
-        if (typeof filter === 'string') return yield* refuse(filter)
-        const matching = and(eq(table['scope'], scope), filter)
-        if (read === 'count') {
-          const counted = drizzle.select({ total: count() }).from(table).where(matching)
-          return (yield* counted.pipe(Effect.orDie))[0]?.total ?? 0
-        }
-        const rows = (from: SQL | undefined, limit: number, skip = 0) =>
-          drizzle
-            .select()
-            .from(table)
-            // Last, because SQLite limits how deep a condition nests and this one is deep.
-            .where(and(matching, from))
-            .orderBy(...query.sorting(orderBy))
-            .limit(limit)
-            .offset(skip)
-            .pipe(Effect.orDie)
-        if (read !== 'page') {
-          return (yield* rows(undefined, read === 'first' ? 1 : maxList)).map(toRecord)
-        }
+  const live = readMany(`List${name}`, `List${name}`, readable, isLive)
+  const deleted = recoverable
+    ? readMany(
+        `ListDeleted${name}`,
+        `Restore${name}`,
+        [...readable, ['deletedAt', datetime.readonly()]],
+        isNotNull(table['deletedAt']),
+      )
+    : undefined
 
-        const { limit = defaultPage, after, page: number = 1 } = page
-        const source = { model: name, scope, where, keys }
-        const at = after === undefined ? [] : yield* readCursor(query.values, source, after)
-        if (at === undefined) {
-          return yield* refuse(
-            'after: Not a cursor of this query. Keep the same filter and order, or start without it.',
-          )
-        }
-        const from = after === undefined ? undefined : past(table, keys, at)
-        // One more than asked tells whether there is a next page.
-        const found = yield* rows(from, limit + 1, (number - 1) * limit)
-        return yield* pageOf(found, limit, where)
-      })
-    }),
-  )
+  /**
+   * Fails the whole write if it links to a deleted record. A foreign key only asks whether the
+   * row is there, so this points the link at nothing, which the database then refuses.
+   */
+  const refuseDeleted = (
+    drizzle: Database['Service']['drizzle'],
+    recordId: string,
+    values: Readonly<Record<string, unknown>>,
+    changed: (field: string, to: string) => SQL | undefined = () => undefined,
+  ): ReadonlyArray<Query> =>
+    links.flatMap(({ field, target }) => {
+      const to = values[field]
+      if (!target.recoverable || typeof to !== 'string') return []
+      const gone = drizzle
+        .select({ id: target.table['id'] })
+        .from(target.table)
+        .where(
+          and(
+            eq(target.table['scope'], table['scope']),
+            eq(target.table['id'], to),
+            isNotNull(target.table['deletedAt']),
+          ),
+        )
+      const isRefused = and(eq(table['id'], recordId), changed(field, to), exists(gone))
+      return [drizzle.update(table).set({ [field]: nowhere }).where(isRefused).toSQL()]
+    })
 
   const mapping: RowMapping = {
     links,
@@ -471,11 +606,26 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       if (_tag === `${name}Deleted`) return [drizzle.delete(table).where(only).toSQL()]
       const time = new Date(at)
       if (_tag === `${name}Updated`) {
-        const row = { ...fromJson(body['changes']), revision, updatedAt: time }
-        return [drizzle.update(table).set(row).where(only).toSQL()]
+        const changes = fromJson(body['changes'])
+        const row = { ...changes, revision, updatedAt: time }
+        return [
+          // Before the change, while the row still tells which links are new.
+          ...refuseDeleted(drizzle, id, changes, (field, to) =>
+            or(isNull(table[field]), ne(table[field], to)),
+          ),
+          drizzle.update(table).set(row).where(only).toSQL(),
+        ]
       }
-      const row = { ...fromJson(body['fields']), id, scope, revision: 1, createdAt: time, updatedAt: time }
-      return [drizzle.insert(table).values(row as never).toSQL()]
+      if (_tag === `${name}SoftDeleted` || _tag === `${name}Restored`) {
+        const deletedAt = _tag === `${name}SoftDeleted` ? time : null
+        return [drizzle.update(table).set({ revision, updatedAt: time, deletedAt }).where(only).toSQL()]
+      }
+      const values = fromJson(body['fields'])
+      const row = { ...values, id, scope, revision: 1, createdAt: time, updatedAt: time }
+      return [
+        drizzle.insert(table).values(row as never).toSQL(),
+        ...refuseDeleted(drizzle, id, values),
+      ]
     },
     refused: (columns) => {
       const [scope, ...unique] = columns.map((column) => column.replace(`${prefix}.`, ''))
@@ -491,26 +641,38 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     fields,
     prefix,
     links,
+    recoverable,
+    /** The names no field or action may have. */
+    managed,
     operations: [
-      ...['Create', 'Update', 'Delete', 'Find', 'List'].map((verb) => `${verb}${name}`),
+      ...commands.slice(0, 3 + recovery.length).map(({ tag }) => tag),
+      ...[`Find${name}`, live.tag],
+      ...(deleted ? [deleted.tag] : []),
       ...prepared.map(({ operation }) => operation),
     ],
+    /** What its changes are called in the event log. */
+    events: ['Created', 'Updated', 'Deleted', ...(recoverable ? ['SoftDeleted', 'Restored'] : [])].map(
+      (what) => name + what,
+    ),
     table,
     input,
     changes,
     actions: prepared,
-    query,
+    query: live.query,
+    /** Reads the deleted records of a recoverable model. */
+    deleted: deleted && { operation: deleted.tag, query: deleted.query },
     /** What the database side of each operation can fail with, by grant. */
     rejects: new Map<string, ReadonlyArray<Domain.Rejection.Any>>([
       ...commands.map(
         ({ tag, rejects }) => [tag, rejects.filter((error) => error !== Exists)] as const,
       ),
       [`Find${name}`, findRejects],
-      [`List${name}`, listRejects],
+      [live.tag, listRejects],
+      ...(deleted ? [[deleted.tag, listRejects] as const] : []),
     ]),
     aggregate: Aggregate,
-    queries: [Find, List],
-    handlers: [FindLive, ListLive],
+    queries: [Find, live.List, ...(deleted ? [deleted.List] : [])],
+    handlers: [FindLive, live.layer, ...(deleted ? [deleted.layer] : [])],
     mapping,
   }
 }

@@ -2,7 +2,7 @@ import * as Domain from '@alchemy.run/domain'
 import type { AggregateKit, AggregateStore, Json, SendResult } from '@alchemy.run/domain/Platform'
 import { reusedBy, sendResultOf, storedResult } from '@alchemy.run/domain/Platform'
 import type { StoredResult } from '@alchemy.run/domain/Platform'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull, type SQL } from 'drizzle-orm'
 import { integer, primaryKey, type SQLiteTable, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -72,22 +72,25 @@ const refusedLink = Effect.fn(function* (
   event: Record<string, any>,
   last: boolean,
 ) {
-  const exists = (table: RowMapping['table'], column: string, id: string) =>
+  const exists = (table: RowMapping['table'], column: string, id: string, also?: SQL) =>
     Effect.map(
       drizzle
         .select({ id: table['id'] })
         .from(table)
-        .where(and(eq(table['scope'], scope), eq(table[column], id)))
+        .where(and(eq(table['scope'], scope), eq(table[column], id), also))
         .limit(1),
       (rows) => rows.length > 0,
     )
-  const { links, isReadable } = mappings.get(name)!
+  const { table: own, links, isReadable } = mappings.get(name)!
 
   const values: Record<string, string> | undefined = event['fields'] ?? event['changes']
   if (values) {
     for (const { field, target } of links) {
       const id = values[field]
-      if (!id || (yield* exists(target.table, 'id', id))) continue
+      const isLive = target.recoverable ? isNull(target.table['deletedAt']) : undefined
+      if (!id || (yield* exists(target.table, 'id', id, isLive))) continue
+      // Its target was deleted after this record linked to it, so this link is not new.
+      if (yield* exists(own, 'id', event['id'], eq(own[field], id))) continue
       return { _tag: 'MissingReference', model: name, ...(isReadable(field) ? { field } : {}) }
     }
     return undefined

@@ -75,6 +75,24 @@ interface BuiltIn<M> {
   exists: Call<Matching<M>, { readonly exists: boolean }, Member<M, 'exists'>>
 }
 
+/** Told apart by `deleted`, because any model can have an action named `restore`. */
+export interface RecoverableModel {
+  readonly deleted: { readonly paginate: (...input: any) => any }
+}
+
+export interface RecoveryCalls<M extends RecoverableModel> {
+  restore: Call<Version<M>, RecordOf<M>, Member<M, 'restore'>>
+  forceDelete: Call<Version<M>, { readonly deleted: RecordOf<M>['id'] }, Member<M, 'forceDelete'>>
+  listDeleted: Call<
+    Sorted<M['deleted']> & Omit<PageRequest, 'page'>,
+    Page<RecordOf<M['deleted']>>,
+    M['deleted']['paginate']
+  >
+}
+
+/** What `expose` offers of every model, and of a recoverable one. */
+type Calls<M> = BuiltIn<M> & (M extends RecoverableModel ? RecoveryCalls<M> : {})
+
 type ActionCall<M, K> =
   Member<RecordOf<M>, K> extends infer Run extends (...input: any) => any
     ? Call<Version<M> & Given<Parameters<Run>>, RecordOf<M>, Run>
@@ -82,7 +100,7 @@ type ActionCall<M, K> =
 
 /** One operation that `expose` offers, with what it takes and gives as JSON. */
 export type ExposedModelOperation<M, K> = K extends string
-  ? (K extends keyof BuiltIn<M> ? BuiltIn<M>[K] : ActionCall<M, K>) extends CallTypes<
+  ? (K extends keyof Calls<M> ? Calls<M>[K] : ActionCall<M, K>) extends CallTypes<
       infer Input,
       infer Output,
       infer Code

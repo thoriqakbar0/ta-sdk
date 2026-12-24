@@ -30,8 +30,12 @@ export interface ExposedOperation<
   readonly '~call'?: CallTypes<Input, Output, Code>
   /** What it does, what it changes and what it returns. */
   readonly description: string
-  /** `change` replaces existing values. The others are what they say. */
-  readonly kind: 'read' | 'create' | 'change' | 'delete'
+  /**
+   * `change` replaces existing values. `reversible` changes a record too, but loses nothing
+   * and can be undone, such as deleting a record that can be restored. The others are what
+   * they say, and `delete` is for good.
+   */
+  readonly kind: 'read' | 'create' | 'change' | 'reversible' | 'delete'
   /** The JSON Schema of the input, which is always an object. */
   readonly input: { readonly type: 'object'; readonly [keyword: string]: unknown }
   /** The failures a caller may see. Leave out the private ones. */

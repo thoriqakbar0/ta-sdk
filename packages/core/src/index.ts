@@ -6,6 +6,7 @@ export {
   Actor,
   CurrentActor,
   RequestHeaders,
+  SharedGrant,
 } from './access.ts'
 export { disclose, error, publicError, publicMessageOf } from './error.ts'
 export type { DeclaredError, PublicError } from './error.ts'

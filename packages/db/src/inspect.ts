@@ -22,6 +22,8 @@ export interface InspectedField extends FieldRules {
   /** `editable`: callers set and read it. `readonly`: they read it. `private`: neither. */
   readonly access: 'editable' | 'readonly' | 'private'
   readonly unique: boolean
+  /** Whether a deleted record keeps its unique value reserved. Missing when it does not. */
+  readonly includeDeleted?: true
   readonly optional: boolean
   /** The value a new record gets when none is given. A datetime is ISO text. */
   readonly default?: unknown
@@ -60,6 +62,8 @@ export interface InspectedOperation {
 
 export interface Inspection {
   readonly model: string
+  /** Whether `delete` keeps the record, so that `restore` can bring it back. */
+  readonly recoverable: boolean
   readonly fields: Readonly<Record<string, InspectedField>>
   readonly operations: Readonly<Record<string, InspectedOperation>>
 }
@@ -86,10 +90,11 @@ const plainChanges = (changes: ActionChanges): ActionChanges => {
 }
 
 const inspectField = (field: AnyField): InspectedField => {
-  const { access, unique, optional } = field.settings
+  const { access, unique, includeDeleted, optional } = field.settings
   const value = startOf(field)
   const start = value === undefined ? {} : { default: plainValue(value) }
-  return { ...rulesOf(field), access, unique, optional, ...start }
+  const kept = includeDeleted ? { includeDeleted } : {}
+  return { ...rulesOf(field), access, unique, ...kept, optional, ...start }
 }
 
 const inputs = (fields: Fields, required: (field: AnyField) => boolean) =>
@@ -141,6 +146,7 @@ const fieldText = (field: InspectedField) =>
   [
     rulesText(field),
     field.unique ? 'unique' : '',
+    field.includeDeleted ? 'also among deleted records' : '',
     field.optional ? 'optional' : '',
     'default' in field ? `starts as ${JSON.stringify(field.default)}` : '',
     accessText[field.access],
@@ -186,13 +192,13 @@ const operationText = (name: string, operation: InspectedOperation) =>
     `  fails    ${operation.failures.map(failureText).join(', ')}`,
   ].join('\n')
 
-const inspectionText = ({ model, fields, operations }: Inspection) => {
+const inspectionText = ({ model, recoverable, fields, operations }: Inspection) => {
   const width = Math.max(0, ...Object.keys(fields).map((key) => key.length))
   const lines = Object.entries(fields).map(
     ([key, field]) => `  ${key.padEnd(width)}  ${fieldText(field)}`,
   )
   return [
-    [model, ...lines].join('\n'),
+    [recoverable ? `${model}, whose deleted records can be restored` : model, ...lines].join('\n'),
     ...Object.entries(operations).map(([name, operation]) => operationText(name, operation)),
   ].join('\n\n')
 }
@@ -209,7 +215,7 @@ const inspectionText = ({ model, fields, operations }: Inspection) => {
  * @experimental
  */
 export const inspect = ({ definition }: AnyModel): Inspection => {
-  const { name, fields, actions, rejects, query } = definition
+  const { name, fields, actions, recoverable, rejects, query, deleted } = definition
   const editable = Object.fromEntries(
     Object.entries(fields).filter(([, { settings }]) => settings.access === 'editable'),
   )
@@ -217,23 +223,50 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
     grant: string,
     facts: Omit<InspectedOperation, 'grant' | 'failures'>,
     also: ReadonlyArray<ErrorClass> = [],
+    /** The Domain operation that runs it, when the grant is another one's. */
+    runs = grant,
   ): InspectedOperation => {
     // Every write checks its input before it reaches the database.
     const checked = facts.onRecord || facts.changes ? [InvalidInput] : []
-    const failures = [AccessDenied, ...checked, ...(rejects.get(grant) ?? []), ...also]
+    const failures = [AccessDenied, ...checked, ...(rejects.get(runs) ?? []), ...also]
     return { grant, ...facts, failures: failures.map(inspectFailure) }
   }
   const fromInput = Object.keys(editable)
-  const read = (also?: ReadonlyArray<ErrorClass>, input?: InspectedOperation['input']) =>
-    operation(
-      `List${name}`,
-      { onRecord: false, filters: [...query.keys], ...(input ? { input } : {}) },
-      also,
-    )
   const choice = { nullable: false, required: false }
+  const oneId: InspectedOperation['input'] = { id: { type: 'id', nullable: false, of: name, required: true } }
+  /** Every way to read many records, all through one Domain operation. */
+  const readsOf = (grant: string, filters: ReadonlyArray<string>, runs = grant) => {
+    const read = (also?: ReadonlyArray<ErrorClass>, input?: InspectedOperation['input']) =>
+      operation(grant, { onRecord: false, filters: [...filters], ...(input ? { input } : {}) }, also, runs)
+    return {
+      list: read(),
+      paginate: read([], {
+        limit: { ...choice, type: 'integer', min: 1, max: maxPage },
+        after: { ...choice, type: 'text' },
+        page: { ...choice, type: 'integer', min: 1 },
+      }),
+      stream: read(),
+      first: read([NotFound]),
+      count: read(),
+      exists: read(),
+    }
+  }
+  const onRecord = { onRecord: true, input: {} }
+  const recovery = (from: NonNullable<typeof deleted>) => {
+    const reads = {
+      find: operation(`Restore${name}`, { onRecord: false, input: oneId }, [NotFound], from.operation),
+      ...readsOf(`Restore${name}`, from.query.keys, from.operation),
+    }
+    return {
+      restore: operation(`Restore${name}`, onRecord),
+      forceDelete: operation(`ForceDelete${name}`, onRecord),
+      ...Object.fromEntries(Object.entries(reads).map(([key, read]) => [`deleted.${key}`, read])),
+    }
+  }
 
   const inspection: Inspection = {
     model: name,
+    recoverable,
     fields: mapFields(fields, inspectField),
     operations: {
       create: operation(`Create${name}`, {
@@ -246,21 +279,10 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
         input: inputs(editable, () => false),
         changes: { fromInput },
       }),
-      delete: operation(`Delete${name}`, { onRecord: true, input: {} }),
-      find: operation(`Find${name}`, {
-        onRecord: false,
-        input: { id: { type: 'id', nullable: false, of: name, required: true } },
-      }),
-      list: read(),
-      paginate: read([], {
-        limit: { ...choice, type: 'integer', min: 1, max: maxPage },
-        after: { ...choice, type: 'text' },
-        page: { ...choice, type: 'integer', min: 1 },
-      }),
-      stream: read(),
-      first: read([NotFound]),
-      count: read(),
-      exists: read(),
+      delete: operation(`Delete${name}`, onRecord),
+      find: operation(`Find${name}`, { onRecord: false, input: oneId }),
+      ...readsOf(`List${name}`, query.keys),
+      ...(deleted ? recovery(deleted) : {}),
       ...Object.fromEntries(
         actions.map((action) => [
           action.key,

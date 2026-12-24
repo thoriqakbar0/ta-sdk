@@ -59,6 +59,16 @@ export class AccessEvidence extends Context.Service<
 >()('@ta-sdk/core/AccessEvidence') {}
 
 /**
+ * Annotates an operation that needs the grant of another one. Without it, an operation
+ * needs the grant it is named after.
+ *
+ * @experimental
+ */
+export const SharedGrant = Context.Reference<string | undefined>('@ta-sdk/core/SharedGrant', {
+  defaultValue: () => undefined,
+})
+
+/**
  * Domain middleware that refuses a call before its handler runs. It protects
  * only operations that list it, and only calls made through a Domain Api. A
  * command sent straight to an aggregate skips it.
@@ -77,7 +87,8 @@ export const AccessLive = Layer.effect(
     const evidence = yield* AccessEvidence
     return Effect.fn(function* (handler, { headers, rpc }) {
       const found = yield* evidence.resolve(headers)
-      if (!found?.grants.has(rpc._tag)) return yield* new AccessDenied({ operation: rpc._tag })
+      const operation = Context.get(rpc.annotations, SharedGrant) ?? rpc._tag
+      if (!found?.grants.has(operation)) return yield* new AccessDenied({ operation })
       return yield* Effect.provideService(handler, CurrentActor, found.actor)
     })
   }),

@@ -76,8 +76,8 @@ work. The implementation plan at the end tracks delivery separately.
     - [x] Automatic system fields
     - [x] Configurable prefixed IDs
       - [ ] Choose the suffix algorithm and configuration syntax (03.2)
-    - [x] Recoverable records
-    - [x] Active-record uniqueness
+    - [x] Recoverable records. Built, for one record at a time.
+    - [x] Active-record uniqueness. Built for single fields, not for composite keys.
     - [x] Referential integrity
     - [x] Auditable records
     - [x] Optimistic concurrency

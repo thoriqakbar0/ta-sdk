@@ -8,6 +8,8 @@ not published, and names marked `@experimental` may change.
 - `AccessEvidence` is the service your app supplies: who is calling, and which
   operations they may run. It is asked on every call, so a revoked grant stops
   the next one.
+- `SharedGrant` annotates an operation that needs another operation's grant, such as a
+  list of deleted records that needs the grant to restore them.
 - `RequestHeaders` holds the headers `AccessEvidence` checks for this request.
 - `CurrentActor` is the verified actor inside a handler.
 - `optional` turns `NotFound` into `null` and keeps every other failure.
