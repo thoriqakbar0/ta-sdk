@@ -271,7 +271,7 @@ Exposure, input, filters, replies and refusals work the same over HTTP.
   `name: Expected a string with at least 2 code points`. Give your own errors a
   `next` with `error('Code', { message, next })`.
   When a private field is what failed, the agent is told not to retry.
-  `StillReferenced` names the models that point to the record, exposed or not.
+  `StillReferenced` names the models that point to the record, exposed or not, but only those with a record the caller sees.
 - **What stays hidden.** A failure without a public message, and any bug, reads
   `Something went wrong.` with no code. Your log names it. Descriptions never name
   private fields or private codes. If an action's own `input` asks for a private

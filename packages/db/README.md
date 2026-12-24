@@ -264,7 +264,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   Projects of a deleted unit are included, also when you name the deleted unit itself: they still exist,
   and a total without them would be wrong. It works when callers can read exactly one link of `Unit` to itself. With none, or with two, `within` is a type error and fails
   with `InvalidInput`.
-- **A role in one branch.** See [Read one branch](#read-one-branch).
+- **A role in one branch.** See [Work in one branch](#work-in-one-branch).
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
@@ -362,9 +362,9 @@ called `ListDeletedDeal`, works like `ListDeal`, and needs the grant `RestoreDea
 
 There are no migrations yet, so `.recoverable()` works only on a table that was created with it.
 
-## Read one branch
+## Work in one branch
 
-Somebody can see one branch of a tree and nothing else. Each model says which of its links decides:
+Somebody can see and change one branch of a tree and nothing else. Each model says which of its links decides:
 
 ```ts
 const Unit = model('Unit', {
@@ -381,10 +381,10 @@ const Project = model('Project', {
 Your `AccessEvidence` says who has which branch. `@ta-sdk/auth` cannot give one yet.
 
 ```ts
-{ actor, grants: new Set(), branches: [{ within: berlin.id, grants: new Set(['ListUnit', 'ListProject', 'FindProject']) }] }
+{ actor, grants: new Set(), branches: [{ within: berlin.id, grants: new Set(['ListUnit', 'ListProject', 'FindProject', 'UpdateProject']) }] }
 ```
 
-Now this person sees exactly the projects that `Project.where({ unitId: { within: berlin.id } })` finds, and
+Now this person can reach exactly the projects that `Project.where({ unitId: { within: berlin.id } })` finds, and
 of the units Berlin itself and all below it. For them nothing else exists:
 
 | They ask for | They get |
@@ -393,13 +393,26 @@ of the units Berlin itself and all below it. For them nothing else exists:
 | `find` of a record outside it | `NotFound`, as for an ID that never existed |
 | `within` a unit above or beside theirs | nothing, as for an ID that never existed |
 | a related record outside it, loaded with `with` | `null`, or a page without it |
-| any change, also inside the branch | `AccessDenied`. Changing one branch is not built yet |
+| a change, an action, a delete or a restore of a record in the branch | the same as with a role for the whole workspace |
+| any of those on a record outside it, also with an old revision | `NotFound`, as for an ID that never existed |
+| a new record outside it, a move out of it, or a new link to a record outside it | `MissingReference` on that field, as for an ID that never existed |
+| a record whose `unit` is empty, where the model allows it | `MissingReference` on `unitId`, because it would be in no branch |
+| to move or delete Berlin itself, or to restore it | `AccessDenied`. Its name and other fields they can change |
 | a model without `.access` | `AccessDenied` |
 
 - **Whoever has a grant for the whole workspace** sees everything, as without `.access`. A read whose own grant is for the
   whole workspace is never narrowed: when it also needs a grant held only in a branch, it fails with `AccessDenied`.
-- **Several branches** add up, and a record in two of them counts once. Each read works in the branches that
-  grant all it needs. So `within` on `unitId` finds only projects of branches with both `ListProject` and `ListUnit`.
+- **The place of a branch belongs to whoever has the unit above it.** That is why Berlin itself stays where it is, while
+  every unit below it can move to any place in Berlin. Sending along the parent that Berlin already has is no move.
+- **Nothing goes out and nothing comes in.** The check runs inside the write itself. When somebody else moves a unit away
+  at the same moment, a project can no longer be put in it. A link that a record already has may stay and be sent along, also
+  one to a hidden record. Handing a project to another branch takes a role with that operation in both.
+- **Something still points here.** A delete for good fails with `StillReferenced`, and `by` names only models with a record
+  this person sees. When only others point here, `by` is empty and the message says "Something you may not see still points here".
+- **`create` lists `NotFound`** for one case: the same command is sent again after its record left the caller's branch or was deleted for good. No
+  call here sends a command again yet, so you never meet it.
+- **Several branches** add up, and a record in two of them counts once. Each operation works only in the branches that
+  grant all it needs, so a right to delete in London is none in Berlin. And `within` on `unitId` finds only projects of branches with both `ListProject` and `ListUnit`.
 - **`with` checks each model on its own**, and `within` needs its grants together. Take `ListProject` for the whole workspace
   and `ListUnit` in Berlin. `Project.with({ unit: Unit })` gives every project, with `unit: null` outside Berlin.
   `Project.where({ unitId: { within: berlin.id } })` fails with `AccessDenied` for `ListUnit`.
@@ -413,8 +426,13 @@ of the units Berlin itself and all below it. For them nothing else exists:
   caller, because the type cannot know who asks. Somebody who sees everything can get `null` too, also for a required
   link, if the link moved during the read and its old target was deleted.
 - **What can still show.** A visible record keeps the ID of a hidden one it links to, such as the `parentId` of Berlin.
-  The ID is random and nothing can be read with it. Somebody who may also create or change records in the whole
-  workspace learns whether such an ID still exists: linking to it works, or fails with `MissingReference`.
+  The ID is random and nothing can be read with it. Two refusals can tell that something hidden is there, because the
+  database must refuse: `StillReferenced` as above, and `UnderItself` when a chain of links leads through a hidden record back to this one.
+  Everybody who can link to a model without `.access` learns whether an ID of it exists.
+- **Don't give changes for the whole workspace together with reads for one branch.** A grant for the whole workspace is
+  never narrowed. So somebody with `UpdateProject` for everything and `ListProject` in Berlin can change any project whose
+  ID and revision they know, and the update gives them the whole hidden record back. They also learn whether an ID exists. The other way round is safe:
+  reads for the whole workspace and changes in one branch. A change outside it then fails with `NotFound`, although the list shows the record.
 - **Forgetting the mark hides too much, never too little.** For a list that everybody shares, such as products,
   give `ListProduct` for the whole workspace. Filtering `within` its tree finds nothing for a role in one
   branch, unless that tree has `.access` too and the role is in a branch of it.
@@ -428,11 +446,13 @@ of the units Berlin itself and all below it. For them nothing else exists:
 A branch costs no extra query, but it is found again in each read. On local D1 with 2,000 units and 200,000
 projects, a branch of 259 units and 25,900 projects counts in about 27,000 rows read, where the whole workspace
 takes 200,000. A list sorted by `id` is the exception. Its first 50 read 1,115 rows there, and 51 for the whole
-workspace. How long an answer takes was not studied, so it might tell something.
+workspace. A change reads the way up from its record, about two rows for each level, and once more for each new link. For
+somebody with a role for the whole workspace it reads what it did without `.access`. How long an answer takes was not
+studied, so it might tell something.
 
 ## Not built yet
 
-Changing records with a role in one branch, unique values in each branch, custom action results, clearing an
+Unique values in each branch, custom action results, clearing an
 `.optional()` field
 that is not `.nullable()`, erasure, filters on related records, adding up related records or by group, text search over several fields, by rank or with typos, bulk
 writes and restores, removing deleted records after a time, loading related records for agents and HTTP callers,

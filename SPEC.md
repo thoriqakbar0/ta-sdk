@@ -3135,7 +3135,7 @@ owner.
 
 ### Model-defined scopes
 
-**Built: reading. The rest is open.** A workspace is the tenant boundary. Inside it, the records of a model that
+**Built: reading and changing. The rest is open.** A workspace is the tenant boundary. Inside it, the records of a model that
 links to itself form a tree, and a role can hold in one branch of that tree: one record and
 everything below it, at any depth. Each model names the link that decides:
 
@@ -3156,7 +3156,7 @@ export const Project = model('Project', {
 It replaces `.scope(Branch)` and the ownership keys of a child scope, which the examples under 02 and the rules
 02.6 and 03.1 still show.
 
-Somebody with a role in Berlin sees exactly the projects that
+Somebody with a role in Berlin sees and changes exactly the projects that
 `Project.where({ unitId: { within: berlin.id } })` finds. For them nothing else exists. Without `within`, a role covers the
 whole workspace.
 
@@ -3171,7 +3171,7 @@ of two branches never add up. An operation whose own grant is held for the whole
 `AccessDenied` when another grant it needs is held only in a branch. An operation that does not say it follows branches (`FollowsBranches`) is refused, also one that an
 app writes itself.
 
-**Isolation.** Every read takes its condition from one place, `packages/db/src/reach.ts`: lists, counts, sums, text
+**Isolation.** Every read and every command takes its scope and branches from one place, `packages/db/src/reach.ts`: lists, counts, sums, text
 search, pages, streams, `find`, deleted records and related ones. A record outside the branch gives the same answer as
 an ID that never existed, in the database, over HTTP and over MCP. A `within` filter passes only through records the caller sees.
 A visible record still holds the ID of a hidden one it links to, and loading that gives `null`, so the type of a link
@@ -3180,13 +3180,23 @@ to such a model always includes `null`.
 **Revocation.** Roles and the tree are read in every call, so a moved unit or a lost role counts from the next one.
 A cursor is bound to the branches it was made for (SEC-05).
 
-**Not built.** Every change is refused with `AccessDenied` for a role in one branch, also inside it. Open until then:
-which end of a move needs a role, unique values in each branch, and giving such a role with `@ta-sdk/auth`. Following the
+**Changes.** A command on a record outside the branch fails with `NotFound`, before its revision or its receipt is looked at.
+A move needs the operation at both ends: a caller with only the first gets `MissingReference`, and so does one who
+creates a record outside, links to one, or leaves the deciding link empty. A link that the record already has may stay. The links are checked inside
+the write, so a tree that changes meanwhile lets nothing out or in. The record at the top of a branch can be edited, but only a
+role above it moves, deletes or restores it, and others get `AccessDenied`. `StillReferenced` names only models with a
+record the caller sees.
+
+**Repeated commands.** A stored receipt is answered only to a caller who still reaches the record, and everybody else gets `NotFound`, also
+from another workspace. Once a record is gone for good nothing tells its branch, so a role in one branch
+then hears only that a removal was done. No app can send a command ID yet.
+
+**Not built.** Unique values in each branch, and giving such a role with `@ta-sdk/auth`. Following the
 tree through another record, such as a comment through its project, is not planned: the comment needs its own link.
-A transfer between two branches will need permission at both ends, and commits both sides or neither. Watches and
+A transfer that changes a record in each of two branches will need permission at both ends, and commits both sides or neither. Watches and
 queued work will have to stop when a branch is lost, also when no record changed.
 
-**Verified** by `packages/db/test/reach.test.ts` and `packages/interop/test/reach.test.ts`, on SQLite and local D1. Every
+**Verified** by `reach.test.ts`, `reach-changes.test.ts` and `host.test.ts` in `packages/db/test`, and `packages/interop/test/reach.test.ts`, on SQLite and local D1. Every
 operation that `inspect` lists runs against a record inside the branch, one outside and an ID that
 never existed. The last two answers must be equal, and an operation without an expected answer fails the test.
 

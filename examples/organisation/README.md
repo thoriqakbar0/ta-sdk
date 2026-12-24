@@ -72,8 +72,8 @@ branch and no currency: the unit reads "Not visible to you", and a budget is a b
 
 A role holds for the whole workspace. There is no role for one branch yet, so Ben cannot be
 somebody who manages only Berlin. The models are ready for one: `.access({ within: 'unit' })` says
-that a project is seen from its unit. [@ta-sdk/db](../../packages/db/README.md#read-one-branch) can keep
-reading to one branch. `@ta-sdk/auth` cannot give such a role yet.
+that a project is seen from its unit. [@ta-sdk/db](../../packages/db/README.md#work-in-one-branch) can keep
+reading and changing to one branch. `@ta-sdk/auth` cannot give such a role yet.
 
 ## Where the pages come from
 
