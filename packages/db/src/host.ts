@@ -115,7 +115,8 @@ const refusedLink = Effect.fn(function* (
     for (const { field, target } of links) {
       if (target.name !== name || by.includes(model)) continue
       if (!(yield* exists(table, field, event['id']))) continue
-      if (!sight.within || (yield* exists(table, field, event['id'], sight.one(table, access)))) by.push(model)
+      const isSeen = !sight.within || (yield* exists(table, field, event['id'], sight.one(table, access)))
+      if (isSeen) by.push(model)
       else isHidden = true
     }
   }
@@ -140,6 +141,7 @@ const storeAggregate = Effect.fn(function* (
     const stream = streamOf(id)
     const { table, access } = mapping
     const way = sight?.line(table, access)
+    const wayToo = way && sql`, json(${way})`
     const { id: _, ...columns } = getTableColumns(table)
     // No model can have an underscore in its name, so none is called this.
     const last = drizzle
@@ -150,7 +152,7 @@ const storeAggregate = Effect.fn(function* (
     return Effect.map(
       drizzle
         .select({
-          known: sql<string>`json_array(${last.seq}, json(${receipts.result})${way && sql`, json(${way})`})`,
+          known: sql<string>`json_array(${last.seq}, json(${receipts.result})${wayToo})`,
           row: columns,
         })
         .from(last)

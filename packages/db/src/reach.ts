@@ -46,7 +46,8 @@ export const sightOf = (caller: Caller) => {
   const one = (table: Target['table'], rule: Rule): SQL | undefined => {
     if (!within) return inScope(table)
     if (!rule) return none
-    return and(inScope(table), sql`exists (select 1 from json_each(${JSON.stringify(within)}) where value in ${wayUp(table, rule)})`)
+    const branches = sql`json_each(${JSON.stringify(within)})`
+    return and(inScope(table), sql`exists (select 1 from ${branches} where value in ${wayUp(table, rule)})`)
   }
 
   return {

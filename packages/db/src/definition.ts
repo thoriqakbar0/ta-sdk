@@ -339,8 +339,9 @@ export const define = (
   /** Why a command on a record can stop before it decides anything. */
   const cannotStart = [NotFound, Conflict, InvalidRecord]
   const cannotRemove = isTree ? [...cannotStart, AccessDenied] : cannotStart
+  type CommandOptions = Omit<Parameters<typeof Domain.Command>[1], 'middleware'>
   /** A command for `Access` to check, which keeps to the caller's branches as the reads do. */
-  const command = (tag: string, options: Omit<NonNullable<Parameters<typeof Domain.Command>[1]>, 'middleware'>) =>
+  const command = (tag: string, options: CommandOptions) =>
     class extends Domain.Command(tag, { ...options, middleware: [Access] }) {
       static override readonly rpc = super.rpc.annotate(FollowsBranches, followsBranches)
     }
@@ -434,8 +435,10 @@ export const define = (
     if (Object.keys(changes).length === 0) return []
     if (access && access.link in changes) {
       const isMove = (changes[access.link] ?? null) !== (state.record[access.link] ?? null)
-      if (isMove) yield* checkPlace(state, command)
-      if (isMove) yield* checkBranch(changes)
+      if (isMove) {
+        yield* checkPlace(state, command)
+        yield* checkBranch(changes)
+      }
     }
     const { id, revision } = state.record
     const at = DateTime.toEpochMillis(yield* DateTime.now)
