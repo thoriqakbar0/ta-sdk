@@ -26,7 +26,10 @@ const Unit = model('Unit', {
   bill: { input: ['parentId'], set: (_, { parentId }) => ({ payerId: parentId ?? undefined }) },
 })
 const Page = model('Page', { title: text.editable(), under: belongsTo(itself).optional().editable() }).recoverable()
-const list = [Unit, Page]
+// Named like words the tree queries use.
+const Line = model('Line', { parent: belongsTo(itself).nullable().default(null).editable() })
+const Level = model('Level', { parent: belongsTo(itself).nullable().default(null).editable() })
+const list = [Unit, Page, Line, Level]
 
 const evidence = Layer.succeed(AccessEvidence, {
   resolve: (headers) =>
@@ -52,6 +55,24 @@ for (const [name, database] of databases) {
   const slow = 30_000
 
   describe(name, () => {
+    it.live(
+      'works for any model name',
+      () =>
+        run(
+          Effect.gen(function* () {
+            const top = yield* Line.create({})
+            const low = yield* Line.update(yield* Line.create({}), { parentId: top.id })
+            expect(yield* Line.where({ parentId: { within: top.id } }).count()).toBe(1)
+            expect(yield* tagOf(Line.update(top, { parentId: low.id }))).toBe('UnderItself')
+
+            const high = yield* Level.create({})
+            const deep = yield* Level.update(yield* Level.create({}), { parentId: high.id })
+            expect(yield* Level.where({ parentId: { within: high.id } }).count()).toBe(1)
+            expect(yield* tagOf(Level.update(high, { parentId: deep.id }))).toBe('UnderItself')
+          }),
+        ),
+      slow,
+    )
     it.live(
       'links to a record of its own model like to any other',
       () =>
