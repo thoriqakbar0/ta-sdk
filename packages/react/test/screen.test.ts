@@ -386,12 +386,17 @@ describe('who is logged in', () => {
     // Both were refused, and one question is enough.
     expect(whoAmI).toHaveBeenCalledTimes(3)
     await calls[1]!.fail(new TypeError('offline'))
+    expect(whoAmI).toHaveBeenCalledTimes(3)
     const refused = { items: undefined, hasMore: false, problem: { code: 'AccessDenied' } }
     expect(lists.map((list) => list.get())).toMatchObject([refused, refused])
     whoAmI.mockResolvedValue(null)
     void screen.refresh()
     await settle()
     expect(screen.session.state.get().session.status).toBe('loggedOut')
+    // It is known that nobody is logged in, so there is nothing to ask.
+    whoAmI.mockClear()
+    await named('ListDeal').at(-1)!.refuse(401, { code: 'NotLoggedIn', message: 'You are not logged in.' })
+    expect(whoAmI).not.toHaveBeenCalled()
   })
 
   it('never shows one person what was read for another', async () => {

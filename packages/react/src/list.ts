@@ -58,6 +58,7 @@ export class List {
 
   async #load(before: ReadonlyArray<unknown>, pagesBefore: number, from: string | undefined) {
     const turn = ++this.#newest
+    const { asked } = this.#session
     this.#isReading = true
     const items = [...before]
     let pages = pagesBefore
@@ -80,7 +81,7 @@ export class List {
         // What this person may no longer see does not stay on the screen.
         this.#shown = 0
         this.state.set({ ...nothingYet, problem })
-        void this.#session.check()
+        this.#session.checkAfter(asked)
       } else {
         const { items: shown, hasMore } = this.state.get()
         this.state.set({ items: shown, hasMore, problem, ...(problem ? {} : { thrown: { error } }) })
