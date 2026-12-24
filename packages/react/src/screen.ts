@@ -4,6 +4,7 @@ import { SessionReader, type WhoAmI } from './session.ts'
 
 export interface ScreenOptions {
   readonly whoAmI?: WhoAmI | undefined
+  readonly logOut?: Pick<Operation, 'operation'> | undefined
   readonly alwaysAllowed?: ReadonlyArray<Pick<Operation, 'operation'>> | undefined
 }
 
@@ -32,11 +33,14 @@ export interface Question {
 export class Screen {
   readonly session: SessionReader
   readonly #alwaysAllowed: ReadonlySet<string>
+  readonly #logOut: string | undefined
   // By the operation itself, because two APIs can both have a `ListDeal`.
   readonly #lists = new Map<ListOperation, Map<string, List>>()
 
-  constructor({ whoAmI, alwaysAllowed = [] }: ScreenOptions = {}) {
-    this.#alwaysAllowed = new Set(alwaysAllowed.map(({ operation }) => operation))
+  constructor({ whoAmI, logOut, alwaysAllowed = [] }: ScreenOptions = {}) {
+    this.#logOut = logOut?.operation
+    const always = logOut ? [logOut, ...alwaysAllowed] : alwaysAllowed
+    this.#alwaysAllowed = new Set(always.map(({ operation }) => operation))
     this.session = new SessionReader(whoAmI, () => {
       for (const list of this.#allLists()) list.forget()
     })
@@ -54,6 +58,13 @@ export class Screen {
       waitedFor = latest
       latest = this.#latest()
     }
+  }
+
+  /** Shows what a finished operation changed. */
+  async showResultOf({ operation }: Pick<Operation, 'operation'>): Promise<void> {
+    // After a log out nothing stays, also when the connection is lost right after it.
+    if (operation === this.#logOut) this.session.end()
+    else await this.refresh()
   }
 
   /** What the page may offer. The server decides again on every call. */

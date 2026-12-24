@@ -1,0 +1,24 @@
+.menu {
+  width: 17rem;
+  max-width: calc(100vw - 1rem);
+  padding: 0.75rem;
+  margin: auto;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--round) * 1.5);
+  box-shadow: var(--shadow);
+}
+.menu:popover-open {
+  display: grid;
+  gap: 0.75rem;
+}
+/* Under its button. A browser that cannot do that yet shows it in the middle. */
+@supports (position-area: bottom) {
+  .menu {
+    inset: auto;
+    margin: 0.3rem 0;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}

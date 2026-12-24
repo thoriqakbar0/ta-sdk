@@ -79,8 +79,11 @@ const Api = api('Crm', [expose(Deal, ['create', 'list', 'win'])])
 ```
 
 A page calls the same operations over HTTP, as `POST /WinDeal`. `pnpm crm` starts a
-small CRM you can click, with sign-up, log in and log out. Win a deal as Ana, try it as
-Ben, then sign up yourself: you get your own empty workspace.
+small CRM you can click. Win a deal as Ana, then log in as Ben: he has no Win button, and
+the server would refuse him anyway. Sign up yourself, and you get your own empty workspace.
+
+Its pages draw themselves from the model. Add a field to `Deal`, and it is in the list, the
+record and the form. The [components](examples/crm/README.md) are files you own and change.
 
 The page itself calls them as typed functions, with nothing generated:
 
@@ -108,7 +111,7 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, and React hooks for it. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
 | **Not yet** | Migrations, the `ta` command line, password reset, invitations, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
@@ -122,9 +125,8 @@ pnpm install
 pnpm crm
 ```
 
-Open the address it prints, and read
-[open-crm/crm.ts](packages/interop/example/open-crm/crm.ts) beside it. That one file is
-the whole app behind the page. For one that an AI agent can run, read
+Open the address it prints: there is nothing to build. Read
+[examples/crm/crm.ts](examples/crm/crm.ts) beside it, the whole app behind the pages. For one that an AI agent can run, read
 [example/crm.ts](packages/interop/example/crm.ts).
 
 ## Find your way
@@ -136,6 +138,7 @@ the whole app behind the page. For one that an AI agent can run, read
 | [packages/auth](packages/auth/README.md) | Sign-up, log in, log out, workspaces and roles. |
 | [packages/react](packages/react/README.md) | Calling operations and showing lists in your own React components. |
 | [packages/core](packages/core/README.md) | Access and errors, which every package shares. |
+| [examples/crm](examples/crm/README.md) | A whole CRM with its pages, and how to change them. |
 | [SPEC.md](SPEC.md) | Where this is going. Much of it is not built yet. |
 | [TODO.md](TODO.md) | Which decisions are made and which are open. |
 

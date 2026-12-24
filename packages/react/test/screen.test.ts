@@ -369,6 +369,28 @@ describe('who is logged in', () => {
     expect([screen.session.state.get().session.status, list.titles()]).toEqual(['loggedOut', undefined])
   })
 
+  it('is nobody once the log out worked, whatever the connection does next', async () => {
+    const whoAmI = vi.fn<NonNullable<ScreenOptions['whoAmI']>>(async () => ana)
+    const LogOut = Object.assign(async () => ({ loggedOut: true }), { operation: 'LogOut' })
+    const { screen, named, show } = open({ whoAmI, logOut: LogOut })
+    screen.session.start()
+    const list = show()
+    await settle()
+    await named('ListDeal')[0]!.give(page(['for Ana']))
+
+    // Asked before the log out, answered after it.
+    const { crm, calls } = byHand()
+    whoAmI.mockImplementation(() => (crm as any).WhoAmI())
+    void screen.refresh()
+    await settle()
+    expect(await new Runner(screen, LogOut as unknown as Operation).run()).toEqual({ loggedOut: true })
+    expect([screen.session.state.get().session.status, list.titles()]).toEqual(['loggedOut', undefined])
+    await calls[0]!.give(ana)
+    for (const call of named('ListDeal').slice(1)) await call.fail(new TypeError('offline'))
+    expect([screen.session.state.get().session.status, list.titles()]).toEqual(['loggedOut', undefined])
+    expect(screen.isAllowed(LogOut)).toBe(true)
+  })
+
   it('is asked again when a list is refused, which takes its records off the screen', async () => {
     const whoAmI = vi.fn<NonNullable<ScreenOptions['whoAmI']>>(async () => ana)
     const { screen, named, show } = open({ whoAmI })

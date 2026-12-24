@@ -1,0 +1,34 @@
+.account-button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--round);
+}
+.account-button:hover {
+  background: var(--hover);
+}
+.account-button > span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-button .icon {
+  color: var(--soft);
+}
+.account-who {
+  display: grid;
+  padding-bottom: 0.75rem;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.account-who + .button {
+  justify-content: flex-start;
+}

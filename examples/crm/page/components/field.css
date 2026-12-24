@@ -1,0 +1,44 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  align-content: start;
+}
+.field > label,
+.choice > legend {
+  font-weight: 550;
+}
+.field :is(input, select, textarea) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  background: var(--paper);
+  border: 1px solid var(--input-edge);
+  border-radius: var(--round);
+}
+.field select {
+  padding-inline: 0.6rem;
+}
+.field textarea {
+  padding-block: 0.65rem;
+  resize: vertical;
+}
+.field [aria-invalid='true'] {
+  border-color: var(--stop);
+  box-shadow: 0 0 0 1px var(--stop);
+}
+.field-hint {
+  color: var(--soft);
+}
+.field-hint:empty {
+  display: none;
+}
+.field-hint[data-wrong] {
+  color: var(--stop);
+}
+/* iOS zooms in on anything smaller. */
+@media (pointer: coarse) {
+  .field :is(input, select, textarea) {
+    font-size: max(1rem, 16px);
+  }
+}

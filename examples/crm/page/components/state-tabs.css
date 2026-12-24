@@ -1,0 +1,35 @@
+.tabs {
+  display: flex;
+  max-width: 100%;
+  padding: 2px;
+  overflow-x: auto;
+  background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  border-radius: var(--round);
+  scrollbar-width: none;
+}
+.tabs a {
+  display: inline-flex;
+  flex: none;
+  gap: 0.35rem;
+  align-items: center;
+  min-height: calc(var(--tap) - 4px);
+  padding-inline: 0.75rem;
+  color: var(--soft);
+  text-decoration: none;
+  border-radius: calc(var(--round) - 2px);
+}
+.tabs a:hover {
+  color: var(--ink);
+}
+.tabs a:focus-visible {
+  outline-offset: -2px;
+}
+.tabs small {
+  font-size: 0.9rem;
+}
+.tabs [aria-current] {
+  font-weight: 550;
+  color: var(--ink);
+  background: light-dark(var(--paper), #34375a);
+  box-shadow: 0 1px 2px #0b122726;
+}

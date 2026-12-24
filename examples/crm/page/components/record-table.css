@@ -1,0 +1,89 @@
+.records {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+}
+.records :is(th, td) {
+  height: 3rem;
+  padding: 0 1.5rem 0 0;
+  overflow: hidden;
+  font-weight: 450;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.records :is(th, td):is([data-type='integer'], [data-type='number']) {
+  text-align: end;
+}
+.records :is(th, td):first-child {
+  width: 28%;
+}
+
+.records thead th {
+  position: sticky;
+  z-index: 2;
+  top: var(--strip);
+  height: 2.5rem;
+  color: var(--soft);
+  background: var(--paper);
+}
+.records thead a {
+  color: inherit;
+  text-decoration: none;
+}
+.records thead a:hover,
+.records [aria-sort] {
+  color: var(--ink);
+}
+.records [aria-sort='ascending'] a::after {
+  content: ' ↑';
+}
+.records [aria-sort='descending'] a::after {
+  content: ' ↓';
+}
+
+.records tbody tr {
+  position: relative;
+}
+.records tbody tr:is(:hover, [data-open]) {
+  background: var(--side);
+  box-shadow: -0.75rem 0 var(--side), 0.75rem 0 var(--side);
+}
+.records tbody th {
+  font-weight: 550;
+}
+.records-open {
+  color: inherit;
+  text-decoration: none;
+}
+/* The whole row opens the record. The links and buttons in it stay on top. */
+.records-open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.records-open:focus-visible {
+  outline: none;
+}
+.records-open:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.records .records-actions {
+  width: calc(var(--buttons) * 5.75rem);
+  padding: 0;
+  overflow: visible;
+}
+.records-actions > div {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+/* A row shows its buttons when you point at it or reach it by keyboard. */
+.records tbody tr:not(:hover, :focus-within) .records-actions > div:not(:has(.refusal)) {
+  opacity: 0;
+}

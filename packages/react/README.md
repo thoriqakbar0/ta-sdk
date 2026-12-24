@@ -2,7 +2,8 @@
 
 The part of a page that is the same in every app: calling an operation, reading lists again
 after a change, saying why something was refused, and knowing what to offer. It draws
-nothing. The components are files in your app, and you change them freely.
+nothing. The components are files in your app, and you change them freely:
+[examples/crm](../../examples/crm/README.md) has a full set.
 
 Not published, and still experimental: names and signatures may change.
 
@@ -41,7 +42,7 @@ const OpenDeals = () => {
 }
 
 export const Page = () => (
-  <OperationsProvider whoAmI={account.WhoAmI} alwaysAllowed={[account.LogIn, account.LogOut]}>
+  <OperationsProvider whoAmI={account.WhoAmI} logOut={account.LogOut} alwaysAllowed={[account.LogIn]}>
     <OpenDeals />
   </OperationsProvider>
 )
@@ -60,9 +61,49 @@ at `isAllowed` either: run something you may not, and the server refuses it with
 `AccessDenied`, which you get as `problem`.
 
 `isAllowed` is true when `grants` holds the operation's own name, when the operation is in
-`alwaysAllowed`, or when the app has no log in. It is false until the page knows who is
+`alwaysAllowed` or is your `logOut`, or when the app has no log in. It is false until the page knows who is
 logged in. Some reads share the grant of another operation: `CountDeal` needs `ListDeal`.
 For those it always says false, so ask about the other one: `useOperation(crm.ListDeal).isAllowed`.
+[`useModels`](#pages-drawn-from-the-model) does that for a count by itself.
+
+## Pages drawn from the model
+
+`readModels` turns `Api.outline` into what a page needs: a title, a state, columns, forms
+and one-click actions. Add a field to the model, and it is in all of them.
+
+```tsx
+const models = readModels(outline, crm) // the outline as your server gives it out
+
+const Models = () =>
+  useModels(models).map(({ name, columns, actions, create }) => (
+    <section key={name}>
+      <h2>{name}</h2>
+      <p>{columns.map((field) => field.name).join(', ')}</p>
+      {create && <p>You may add one.</p>}
+      {actions.map(({ key }) => <p key={key}>You may {key}.</p>)}
+    </section>
+  ))
+```
+
+`useModels` gives only the models this person may list, each with only what they may do. A
+count is there for whoever may list. It hides things, as `isAllowed` does, and protects nothing.
+
+It takes everything from the outline, by these rules:
+
+- **Title:** the first `text` field.
+- **State:** the first `oneOf` that an action always sets, or that neither `create` nor
+  `update` takes. A list has no state when nothing says so.
+- **Columns:** every other field, except a text whose `max` passes 200 characters. A `text`
+  without `max` counts as short, because most fields are written that way. Give notes a `max`.
+- **One click or a form:** an action with nothing to fill in is under `actions`. `update` and
+  the other actions are under `forms`.
+- **Running it:** `change.inputFrom(values, record)` builds the input for `change.operation`.
+  `change.isDone(record)` is true when the record already has what the action always sets.
+
+The outline does not say everything. An action whose input is an Effect Schema looks like one
+click, and is refused when clicked: draw that one yourself. An action with a `run` function
+does not say when it applies, so it is always offered. The outline knows no labels, no
+currencies and no starting values. Restoring deleted records is not read yet.
 
 ## What to expect
 
@@ -72,6 +113,9 @@ For those it always says false, so ask about the other one: `useOperation(crm.Li
   `checking`, `loggedIn` with `me`, `loggedOut`, `unknown` when the first question got no
   answer, or `noLogin`. It is asked again after every change, and when an operation or a
   list is refused with `AccessDenied` or `NotLoggedIn`. A lost connection logs nobody out.
+- **Log out.** Name the operation as `logOut`. Once it worked, `useSession()` says `loggedOut`
+  and the lists are dropped, also when the connection is lost right after it. Without `logOut`,
+  the page waits for `whoAmI` to say so.
 - **Without log in.** Leave `whoAmI` out, and everything is offered.
 - **Somebody else.** When anything in what `whoAmI` gives changes, the lists drop what they
   hold and read again. So leave out values that differ each time, such as the hour.
@@ -98,7 +142,7 @@ For those it always says false, so ask about the other one: `useOperation(crm.Li
 
 ## Not built yet
 
-Forms and charts drawn from a model, ready-made components, live updates, showing a change
+Charts drawn from a model, live updates, showing a change
 before the server confirms it, noticing a log in from another tab before the next change, and
 words in other languages. It needs React 19 and the typed client of
 [@ta-sdk/interop](../interop/README.md#typed-client). It needs no `@ta-sdk/auth`.

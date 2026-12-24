@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - examples/*
 # workerd's install script only speeds up its launcher.
 allowBuilds:
   workerd: false

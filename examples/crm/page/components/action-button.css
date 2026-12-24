@@ -1,0 +1,12 @@
+.action {
+  position: relative;
+  display: inline-block;
+}
+.action > .refusal {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(20rem, 80vw);
+  box-shadow: var(--shadow);
+}

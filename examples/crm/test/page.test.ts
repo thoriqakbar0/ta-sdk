@@ -1,0 +1,248 @@
+import { client } from '@ta-sdk/interop/client'
+import { type InputField, readModels, type Saved } from '@ta-sdk/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Api } from '../crm.ts'
+import { linkTo, readAddress } from '../page/lib/address.ts'
+import { matching, pagesAndActions } from '../page/lib/find.ts'
+import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
+import { readQuery, withSort, withValue } from '../page/lib/list-query.ts'
+import { nameOf, sayAgo, textOf } from '../page/lib/values.ts'
+import { labelOf, manyOf, verbOf } from '../page/lib/words.ts'
+
+const models = readModels(Api.outline, client('http://crm.example'))
+const deal = models.find(({ name }) => name === 'Deal')!
+const booking: Saved = { id: 'deal_1', revision: 1, title: 'Booking system', stage: 'proposal' }
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
+
+describe('words', () => {
+  it('never shows a name from the code', () => {
+    expect(deal.fields.map(labelOf)).toEqual(['Title', 'Company', 'Amount', 'Closes on', 'Stage'])
+    expect([...deal.forms, ...deal.actions].map(verbOf)).toEqual(['Edit', 'Propose', 'Win', 'Lose'])
+    expect(labelOf({ name: 'paid_at' })).toBe('Paid at')
+  })
+
+  it('names several of anything', () => {
+    expect(models.map(manyOf)).toEqual(['deals', 'companies', 'people', 'tasks'])
+    const names = ['OrderLine', 'Branch', 'Day', 'SalesPerson']
+    expect(names.map((name) => manyOf({ name }))).toEqual(['order lines', 'branches', 'days', 'sales people'])
+  })
+})
+
+describe('values', () => {
+  it('are written as people write them', () => {
+    expect(textOf('2020-03-01', { type: 'date' })).toBe('Mar 1, 2020')
+    expect(textOf(28500, { type: 'integer' })).toBe('28,500')
+    expect(textOf(false, { type: 'boolean' })).toBe('No')
+    expect(textOf('to do', { type: 'oneOf' })).toBe('To do')
+    expect(textOf('https://www.oak.example/', { type: 'url' })).toBe('oak.example')
+    expect([null, undefined, ''].map((value) => textOf(value, { type: 'integer' }))).toEqual(['', '', ''])
+  })
+
+  it('say a name for every record, also one without', () => {
+    expect(nameOf(deal, booking)).toBe('Booking system')
+    expect(nameOf({ ...deal, title: undefined }, booking)).toBe('This deal')
+  })
+
+  it('say how long ago something was', () => {
+    const before = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+    expect([0, 5].map(before).map(sayAgo)).toEqual(['Just now', '5 minutes ago'])
+  })
+
+  it('count days by the calendar of the person, not by the one of the server', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.useFakeTimers({ now: new Date('2026-05-10T00:30:00-04:00') })
+    expect(sayAgo('2026-03-01T22:00:00-05:00')).toBe('Sun, Mar 1')
+    expect(sayAgo('2026-05-08T23:00:00-04:00')).toBe('2 days ago')
+    expect(sayAgo('2026-05-09T00:10:00-04:00')).toBe('Yesterday')
+  })
+
+  it('never round a number away', () => {
+    const say = (value: number) => textOf(value, { type: 'number' })
+    expect([0.0004, 1e-25, 1.1, 12345.6789].map(say)).toEqual([
+      '0.0004',
+      '0.0000000000000000000000001',
+      '1.1',
+      '12,345.6789',
+    ])
+  })
+})
+
+describe('the address', () => {
+  it('holds the page, the open record and the filters', () => {
+    const address = { page: 'deals', opened: 'deal_1', query: { stage: 'to do' } }
+    expect(readAddress(linkTo(address))).toEqual(address)
+    expect(readAddress('')).toEqual({ page: '', opened: undefined, query: {} })
+  })
+
+  it('asks the app only what fits the model', () => {
+    const typed = { stage: 'won', companyId: 'company_1', title: 'x', risk: 'high', sort: '-amount' }
+    expect(readQuery(deal, typed)).toEqual({
+      filters: { companyId: 'company_1' },
+      state: { stage: 'won' },
+      sort: { by: 'amount', direction: 'desc' },
+    })
+    const newest = { by: 'createdAt', direction: 'desc' }
+    expect(readQuery(deal, { stage: 'sold', sort: 'risk' })).toEqual({ filters: {}, state: {}, sort: newest })
+    expect(readQuery(deal, { sort: '-companyId' }).sort).toEqual(newest)
+  })
+
+  it('changes one thing and keeps the rest', () => {
+    const query = { stage: 'won', companyId: 'company_1' }
+    expect(withValue(query, 'stage', undefined)).toEqual({ companyId: 'company_1' })
+    expect(withSort(query, { by: 'amount', direction: 'desc' })).toEqual({ ...query, sort: '-amount' })
+  })
+})
+
+describe('a form', () => {
+  const field = (name: string, type: string, rest: Partial<InputField> = {}): InputField => ({
+    name,
+    type,
+    nullable: false,
+    required: true,
+    ...rest,
+  })
+
+  const edit = (name: string, type: string, rest = {}) => field(name, type, { required: false, ...rest })
+  const filled = (inputs: ReadonlyArray<InputField>, now: Typed, atFirst: Typed = {}, record?: Saved) =>
+    readForm(inputs, { atFirst, now, unfinished: new Set() }, record)
+  const typedAs = (type: string, text: string) => {
+    const { values, mistakes } = filled([field('x', type)], { x: text })
+    return values['x'] ?? mistakes['x']
+  }
+
+  it('reads what was typed as the values the app takes', () => {
+    const inputs = [
+      field('title', 'text'),
+      field('amount', 'integer'),
+      field('isUrgent', 'boolean'),
+      field('at', 'datetime'),
+      field('website', 'url', { nullable: true }),
+    ]
+    const now = {
+      title: ' Shop ',
+      amount: '12,000',
+      isUrgent: 'false',
+      at: '2027-01-02T10:00',
+      website: '',
+    }
+    expect(filled(inputs, now)).toEqual({
+      values: {
+        title: 'Shop',
+        amount: 12000,
+        isUrgent: false,
+        at: new Date('2027-01-02T10:00').toISOString(),
+        website: null,
+      },
+      mistakes: {},
+    })
+  })
+
+  it('reads a number as it was meant, or says what is wrong with it', () => {
+    const numbers = ['1,500', '1 234 567.5', '-0.5', '.5', '1e3']
+    expect(numbers.map((text) => typedAs('number', text))).toEqual([1500, 1234567.5, -0.5, 0.5, 1000])
+    const wrong = 'Enter a number, such as 1,500 or 1.5.'
+    for (const text of ['1,5', '1,50', '1,5000', '1 5', '12,34,567', '1.500,00', 'ten', 'Infinity']) {
+      expect([text, typedAs('number', text)]).toEqual([text, wrong])
+    }
+    expect(typedAs('integer', '1.5')).toBe('Enter a whole number.')
+    expect(typedAs('integer', '9007199254740993')).toBe('This number is too large.')
+  })
+
+  it('says at the field when a date is not real or not finished', () => {
+    expect(typedAs('datetime', '12026-01-02T10:00')).toBe('Enter a real date and time.')
+    expect(typedAs('date', '12026-01-02')).toBe('Enter a real date.')
+    vi.stubEnv('TZ', 'America/New_York')
+    // That night the clock went from 2:00 to 3:00.
+    expect(typedAs('datetime', '2026-03-08T02:30')).toBe('Enter a real date and time.')
+    const due = edit('due', 'date', { nullable: true })
+    const record: Saved = { id: 'x', revision: 1, due: '2027-01-02' }
+    const content = { atFirst: { due: '2027-01-02' }, now: { due: '' } }
+    expect(readForm([due], { ...content, unfinished: new Set(['due']) }, record)).toEqual({
+      values: {},
+      mistakes: { due: 'Enter a real date.' },
+    })
+    expect(readForm([due], { ...content, unfinished: new Set() }, record).values).toEqual({ due: null })
+  })
+
+  it('says what is missing', () => {
+    const inputs = [field('title', 'text'), field('stage', 'oneOf'), field('companyId', 'id')]
+    expect(filled(inputs, { title: '  ' }).mistakes).toEqual({
+      title: 'Fill this in.',
+      stage: 'Fill this in.',
+      companyId: 'Ask somebody who may see these to choose one.',
+    })
+  })
+
+  it('sends only what the person changed, however the browser shows the rest', () => {
+    const inputs = [
+      edit('title', 'text'),
+      edit('amount', 'integer'),
+      edit('at', 'datetime'),
+      edit('companyId', 'id', { nullable: true }),
+    ]
+    const record: Saved = {
+      id: 'x',
+      revision: 1,
+      title: 'Winter\ncampaign ',
+      amount: 5,
+      at: '2027-01-02T10:00:42.000Z',
+      companyId: 'company_1',
+    }
+    // One line shows no line break, a clock no seconds, and the company is not theirs to see.
+    const atFirst = { title: 'Wintercampaign ', amount: '5', at: '2027-01-02T10:00' }
+    expect(filled(inputs, { ...atFirst, amount: '6' }, atFirst, record).values).toEqual({ amount: 6 })
+    expect(filled(inputs, { ...atFirst, amount: '5.0' }, atFirst, record).values).toEqual({})
+    const emptied = filled(inputs, { ...atFirst, title: '' }, atFirst, record)
+    expect(emptied.mistakes).toEqual({ title: 'Fill this in.' })
+  })
+
+  it('sends an untouched value as it is saved when the operation needs it', () => {
+    const record: Saved = { id: 'x', revision: 1, title: 'Winter\ncampaign ' }
+    const shown = { title: 'Wintercampaign ' }
+    const { values } = filled([field('title', 'text')], shown, shown, record)
+    expect(values).toEqual({ title: record['title'] })
+  })
+
+  it('leaves a blank to the app when it is new, and sends None when it was chosen', () => {
+    const source = edit('source', 'oneOf', { nullable: true, choices: ['a', 'b'] })
+    const note = edit('note', 'text', { nullable: true })
+    const blank = { note: '' }
+    expect(filled([source, note], blank, blank)).toEqual({ values: {}, mistakes: {} })
+    expect(filled([source], { source: '' }).values).toEqual({ source: null })
+  })
+
+  it('keeps the lines of a text that has them', () => {
+    const title = edit('title', 'text')
+    expect([needsLines(title, 'one'), needsLines(title, 'one\ntwo')]).toEqual([false, true])
+    expect(needsLines({ ...title, max: 2000 }, '')).toBe(true)
+    expect(filled([title], { title: 'one\ntwo ' }).values).toEqual({ title: 'one\ntwo ' })
+  })
+
+  it('hints only at what helps before typing', () => {
+    const title = field('title', 'text', { min: 2, max: 80 })
+    expect(hintOf(title, true)).toBe('2 to 80 characters')
+    expect(hintOf({ ...title, min: 1 }, true)).toBe('')
+    expect(hintOf({ ...title, required: false }, true)).toBe('Optional')
+    expect(hintOf({ ...title, required: false }, false)).toBe('2 to 80 characters')
+    expect(hintOf(field('score', 'integer', { min: 0, max: 1000 }), true)).toBe('0 to 1,000')
+  })
+})
+
+describe('find', () => {
+  const all = pagesAndActions(models)
+
+  it('finds pages and what may be added, and puts names that start with the text first', () => {
+    expect(matching(all, 'deal').map(({ name }) => name)).toEqual(['Deals', 'Add deal'])
+    expect(matching(all, 'PEOPLE')[0]?.link).toBe('#/people')
+    expect(matching(all, 'zzz')).toEqual([])
+  })
+
+  it('offers nothing to add to somebody who may not', () => {
+    const [reader] = pagesAndActions([{ ...deal, create: undefined }]).filter(({ kind }) => kind === 'action')
+    expect(reader).toBeUndefined()
+  })
+})

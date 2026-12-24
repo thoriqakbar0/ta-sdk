@@ -1,0 +1,93 @@
+/* Change these, and the whole app follows. The second colour of each pair is for the dark. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #16172a);
+  --side: light-dark(#f3f4f9, #101120);
+  --ink: light-dark(#16182b, #ecedf6);
+  --soft: light-dark(#5f667b, #9ea4ba);
+  --line: light-dark(#e1e3ee, #2a2c44);
+  --accent: light-dark(#3a3fa8, #8f94f0);
+  --good: light-dark(#0f8a5f, #2fae7d);
+  --stop: light-dark(#b3203f, #f0647f);
+  /* The edge of a button or an input, which has to be seen. */
+  --edge: color-mix(in srgb, var(--ink) 20%, var(--paper));
+  --input-edge: color-mix(in srgb, var(--ink) 48%, var(--paper));
+  /* What is under the pointer, and what is chosen. */
+  --hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --chosen: color-mix(in srgb, var(--ink) 9%, transparent);
+  --shadow: 0 12px 32px -8px #0b122740;
+  --round: 0.5rem;
+  --font: 'Schibsted Grotesk', system-ui, sans-serif;
+  /* How tall a button, an input and the strip over a page are. */
+  --tap: 2.3rem;
+  --strip: 3.75rem;
+}
+
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  src: url('/font/schibsted-grotesk.woff2') format('woff2');
+  font-weight: 400 900;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+/* A business app is read all day and holds a lot, so it is set small. A finger gets the full size. */
+html {
+  font-size: 87.5%;
+}
+@media (pointer: coarse) {
+  html {
+    font-size: 100%;
+  }
+  :root {
+    --tap: 2.6rem;
+  }
+}
+
+body {
+  font: 450 1rem/1.45 var(--font);
+  color: var(--ink);
+  background: var(--paper);
+}
+h1,
+h2,
+h3 {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.quiet {
+  color: var(--soft);
+}
+/* Read out loud, and not seen. */
+.only-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::backdrop {
+    transition: none !important;
+    animation: none !important;
+  }
+}
