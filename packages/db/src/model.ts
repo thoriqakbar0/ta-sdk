@@ -380,7 +380,12 @@ const build = <Name extends string, F extends Fields, A>(
       first: () => orNotFound(readUpTo(1, 'first')),
       find: (id) =>
         orNotFound(
-          steady(Effect.map(readEach('id', [id], 1), (found) => found.get(id)?.items ?? [])),
+          steady(
+            Effect.andThen(
+              withinLimit(1),
+              Effect.map(readEach('id', [id], 1), (found) => found.get(id)?.items ?? []),
+            ),
+          ),
         ) as never,
       count: () => run('count'),
       exists: () => Effect.map(run('first'), (records: ReadonlyArray<object>) => records.length > 0),

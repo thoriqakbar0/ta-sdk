@@ -74,6 +74,9 @@ const makeColumn = {
 const inRecord = ({ schema, settings }: AnyField) =>
   settings.optional && !settings.nullable ? Schema.optionalKey(schema) : schema
 
+/** Numbers the rows of each parent. The space keeps it apart from every field name. */
+const itsPlace = 'its place'
+
 /** Builds everything Domain and the database need to run one model. */
 export const define = (name: string, fields: Fields, actions: Actions<any> = {}) => {
   // An underscore ends the prefix of an ID, so `Task_line` IDs would pass for `Task` ones.
@@ -405,7 +408,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
           if (typeof filter === 'string') return yield* refuse(filter)
           const place = sql<number>`row_number() over (partition by ${table[field]} order by ${sql.join(query.sorting(orderBy), sql`, `)})`
           const ranked = drizzle
-            .select({ ...getTableColumns(table), place: place.as('place') })
+            .select({ ...getTableColumns(table), [itsPlace]: place.as(itsPlace) })
             .from(table)
             .where(and(eq(table['scope'], scope), filter))
             .as('ranked')
@@ -413,8 +416,8 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
             .select()
             .from(ranked)
             // One more than asked tells whether there is a next page.
-            .where(lte(ranked.place, limit + 1))
-            .orderBy(asc(ranked.place))
+            .where(lte(ranked[itsPlace], limit + 1))
+            .orderBy(asc(ranked[itsPlace]))
             .pipe(Effect.orDie)
           const found = Map.groupBy(rows as Array<Record<string, unknown>>, (row) => String(row[field]))
           return yield* Effect.forEach(found, ([id, rows]) =>
