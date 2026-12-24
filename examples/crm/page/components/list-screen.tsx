@@ -11,6 +11,7 @@ import { useMedia } from '../lib/width.ts'
 import { oneOf } from '../lib/words.ts'
 import { Board } from './board.tsx'
 import { Button } from './button.tsx'
+import { Calendar } from './calendar.tsx'
 import { Dialog } from './dialog.tsx'
 import { FilterMenu } from './filter-menu.tsx'
 import { Icon } from './icon.tsx'
@@ -89,7 +90,7 @@ export function ListScreen<Op extends ListOperation>({
   return <Records model={model} views={views} parts={{ values: values as Values, applies, leadsTo, Form }} />
 }
 
-const usualViews = { list: RecordList, board: Board }
+const usualViews = { list: RecordList, board: Board, calendar: Calendar }
 
 function Records({ model, parts, views }: { model: Model; parts: ListParts; views: Views }) {
   const { opened, query } = useAddress()
@@ -138,13 +139,13 @@ function Records({ model, parts, views }: { model: Model; parts: ListParts; view
       }
     >
       <div className="list-tools">
-        {/* A board has a column for each state. */}
+        {/* A board has a column for each state. A calendar shows one month, and these count all of them. */}
         {state && view !== 'board' && (
-          <StateTabs state={state} counts={counts} place={place} />
+          <StateTabs state={state} counts={view === 'calendar' ? undefined : counts} place={place} />
         )}
         <div className="list-menus">
           <FilterMenu model={model} place={place} count={Object.keys(asked.filters).length} />
-          <SortMenu model={model} place={place} sort={asked.sort} />
+          {view !== 'calendar' && <SortMenu model={model} place={place} sort={asked.sort} />}
           <ViewTabs views={allViews} now={view} place={place} />
         </div>
       </div>

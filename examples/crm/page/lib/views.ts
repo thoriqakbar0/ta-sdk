@@ -1,20 +1,21 @@
 import type { Model } from '@ta-sdk/react'
 import type { ComponentType } from 'react'
 import type { ViewProps } from '../components/list-screen.tsx'
+import { isDated } from './days.ts'
 import { withValue } from './list-query.ts'
 
 type Query = Readonly<Record<string, string>>
 
 /** The ways to look at the records of a model, in the order they are offered. */
-export const viewNames = ['list', 'board'] as const
+export const viewNames = ['list', 'board', 'calendar'] as const
 export type ViewName = (typeof viewNames)[number]
 
 /** Your own component for a view, or `false` to leave that view out. */
 export type Views = { readonly [Name in ViewName]?: ComponentType<ViewProps> | false }
 
-/** A board needs a state, so a model without has no board. */
-export const viewsOf = ({ state }: Model, views: Views): ReadonlyArray<ViewName> => {
-  const fits = { list: true, board: state !== undefined }
+/** A board needs a state and a calendar needs a date, so a model without has no such view. */
+export const viewsOf = ({ state, fields }: Model, views: Views): ReadonlyArray<ViewName> => {
+  const fits = { list: true, board: state !== undefined, calendar: fields.some(isDated) }
   return viewNames.filter((name) => fits[name] && views[name] !== false)
 }
 

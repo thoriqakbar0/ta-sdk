@@ -3,6 +3,7 @@ import { type InputField, readModels, type Saved } from '@ta-sdk/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Api } from '../crm.ts'
 import { linkTo, readAddress } from '../page/lib/address.ts'
+import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from '../page/lib/days.ts'
 import { matching, pagesAndActions } from '../page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
 import { readQuery, withSort, withValue } from '../page/lib/list-query.ts'
@@ -260,10 +261,10 @@ describe('find', () => {
 describe('views', () => {
   const company = models.find(({ name }) => name === 'Company')!
 
-  it('are those the model has a state for, without the ones the app left out', () => {
-    expect(viewsOf(deal, {})).toEqual(['list', 'board'])
+  it('are those the model has a state or a date for, without the ones the app left out', () => {
+    expect(viewsOf(deal, {})).toEqual(['list', 'board', 'calendar'])
     expect(viewsOf(company, {})).toEqual(['list'])
-    expect(viewsOf(deal, { list: false })).toEqual(['board'])
+    expect(viewsOf(deal, { list: false, calendar: false })).toEqual(['board'])
   })
 
   it('stand in the address, and the first one needs no word there', () => {
@@ -286,5 +287,32 @@ describe('moves on the board', () => {
     expect(named(moves)).toEqual([['propose', 'proposal'], ['win', 'won']])
     expect(named(movesFor(moves, booking, 'stage'))).toEqual([['win', 'won']])
     expect(movesFor(moves, booking, 'stage', () => false)).toEqual([])
+  })
+})
+
+describe('days', () => {
+  it('find every day of a month, and the month beside it', () => {
+    expect([daysOfMonth('2028-02').length, daysOfMonth('2027-12').at(-1)]).toEqual([29, '2027-12-31'])
+    expect([moveMonth('2027-01', -1), moveMonth('2027-12', 1)]).toEqual(['2026-12', '2028-01'])
+    vi.useFakeTimers({ now: new Date('2026-05-10T12:00:00Z') })
+    expect(['2027-03', '2027-13', 'x', undefined].map(readMonth)).toEqual([
+      '2027-03',
+      '2026-05',
+      '2026-05',
+      '2026-05',
+    ])
+  })
+
+  it('go by the clock of the person, also when it changes that day', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    const moment = { type: 'datetime' }
+    expect(dayOf('2026-05-10T03:00:00.000Z', moment)).toBe('2026-05-09')
+    expect(dayOf('2026-05-10', { type: 'date' })).toBe('2026-05-10')
+    expect(dayOf(null, moment)).toBeUndefined()
+    // That night the clock went forward, so the day has 23 hours.
+    expect(rangeOf(moment, '2026-03-08', '2026-03-08')).toEqual({
+      min: '2026-03-08T05:00:00.000Z',
+      max: '2026-03-09T03:59:59.999Z',
+    })
   })
 })
