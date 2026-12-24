@@ -62,7 +62,7 @@ at `isAllowed` either: run something you may not, and the server refuses it with
 `isAllowed` is true when `grants` holds the operation's own name, when the operation is in
 `alwaysAllowed`, or when the app has no log in. It is false until the page knows who is
 logged in. Some reads share the grant of another operation: `CountDeal` needs `ListDeal`.
-For those it says false, unless you put them in `alwaysAllowed`.
+For those it always says false, so ask about the other one: `useOperation(crm.ListDeal).isAllowed`.
 
 ## What to expect
 
