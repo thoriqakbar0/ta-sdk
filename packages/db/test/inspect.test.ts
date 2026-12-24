@@ -17,6 +17,7 @@ import {
 import { expect, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Stream from 'effect/Stream'
 import * as Schema from 'effect/Schema'
 import { databases, tagOf } from './databases.fixture.test.ts'
 
@@ -73,6 +74,14 @@ find needs the grant FindContact
   fails    AccessDenied, NotFound
 
 list needs the grant ListContact
+  takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
+  fails    AccessDenied, InvalidInput
+
+paginate needs the grant ListContact
+  takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived, limit (integer of 1 to 250, optional), after (text, optional), page (integer of at least 1, optional)
+  fails    AccessDenied, InvalidInput
+
+stream needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
   fails    AccessDenied, InvalidInput
 
@@ -227,6 +236,8 @@ it.live(
           if (name === 'delete') return Contact.delete(record)
           if (name === 'find') return Contact.find(record.id)
           if (name === 'list') return Contact.list()
+          if (name === 'paginate') return Contact.paginate()
+          if (name === 'stream') return Stream.runDrain(Contact.stream())
           if (name === 'first') return Contact.first()
           if (name === 'count') return Contact.count()
           if (name === 'exists') return Contact.exists()

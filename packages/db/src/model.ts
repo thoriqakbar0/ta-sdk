@@ -2,7 +2,9 @@ import { type AccessDenied, NotFound } from '@ta-sdk/core'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
+import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 import {
   type ActionArguments,
   type ActionErrors,
@@ -32,6 +34,7 @@ import {
   type Stored,
   stored,
 } from './fields.ts'
+import { maxPage, type Page, PageRequest } from './page.ts'
 import type { Filter, Order } from './query.ts'
 
 /** Runs a named operation through the app's Domain Api, so every call is checked for access. */
@@ -66,7 +69,7 @@ type DeleteResult = Effect.Effect<void, WriteError | StillReferenced, Operations
 /**
  * Reads many records in the caller's scope. All of it needs the one grant
  * `List<Model>`. `where` and `orderBy` return a new query, so a query can be
- * kept and reused. Nothing runs until one of the last four is yielded.
+ * kept and reused. Nothing runs until one of the others is yielded, or its stream is run.
  */
 interface Reads<Name extends string, F extends Fields, A, Invalid> {
   /** Keeps records that meet every condition. A second `where` narrows further. */
@@ -79,6 +82,15 @@ interface Reads<Name extends string, F extends Fields, A, Invalid> {
     AccessDenied | Invalid,
     Operations
   >
+  /**
+   * Reads one page, in the same order as `list`. Pass its `nextCursor` as
+   * `after` for the next one, or ask for a numbered `page`.
+   */
+  readonly paginate: (
+    request?: PageRequest,
+  ) => Effect.Effect<Page<ModelRecord<Name, F, A>>, AccessDenied | InvalidInput, Operations>
+  /** Every record that matches, read in batches of 250 as you take them. Access is checked on each. */
+  readonly stream: () => Stream.Stream<ModelRecord<Name, F, A>, AccessDenied | Invalid, Operations>
   /** The record `list` would give first. Fails with `NotFound` when there is none. */
   readonly first: () => Effect.Effect<
     ModelRecord<Name, F, A>,
@@ -215,10 +227,16 @@ const build = <Name extends string, F extends Fields, A>(
     Object.assign(Object.create(methods), data)
 
   const decodeFilter = Schema.decodeUnknownExit(definition.query.where, strict)
+  const decodePage = Schema.decodeUnknownEffect(PageRequest, strict)
   const decodeOrder = Schema.decodeUnknownExit(definition.query.orderBy, strict)
   const reads = (chosen: Effect.Effect<Selection, any>): Reads<Name, F, A, any> => {
-    const run = (read: 'all' | 'first' | 'count') =>
-      Effect.flatMap(chosen, (query) => call(`List${name}`, { read, ...query }))
+    const run = (read: 'all' | 'first' | 'count' | 'page', page: PageRequest = {}) =>
+      Effect.flatMap(chosen, (query) => call(`List${name}`, { read, ...query, page }))
+    const readPage = (request: PageRequest) =>
+      Effect.map(run('page', request), (page: Page<object>) => ({
+        ...page,
+        items: page.items.map(withMethods),
+      }))
     const add = (added: Exit.Exit<object, Schema.SchemaError>) =>
       reads(
         Effect.zipWith(chosen, checked(added), ({ where, orderBy }, more: Partial<Selection>) => ({
@@ -244,6 +262,14 @@ const build = <Name extends string, F extends Fields, A>(
       },
       list: () =>
         Effect.map(run('all'), (records: ReadonlyArray<object>) => records.map(withMethods)),
+      paginate: (request = {}) => Effect.flatMap(checked(decodePage(request)), readPage),
+      stream: () =>
+        Stream.paginate({}, (request: PageRequest) =>
+          Effect.map(readPage({ ...request, limit: maxPage }), ({ items, nextCursor }) => [
+            items,
+            Option.map(Option.fromNullOr(nextCursor), (after) => ({ after })),
+          ]),
+        ),
       first: () =>
         Effect.flatMap(run('first'), ([record]: ReadonlyArray<object>) =>
           record ? Effect.succeed(withMethods(record)) : Effect.fail(new NotFound({ model: name })),

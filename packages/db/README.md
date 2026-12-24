@@ -67,12 +67,13 @@ See [@ta-sdk/interop](../interop/README.md).
 For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 - **Access.** Each call needs a grant: `CreateContact`, `UpdateContact`,
-  `DeleteContact`, `FindContact` or `ListContact`, which covers `first`, `count` and `exists` too. Pass the request's headers with `RequestHeaders`
+  `DeleteContact`, `FindContact` or `ListContact`, which covers every other read of many records too. Pass the request's headers with `RequestHeaders`
   from `@ta-sdk/core`.
 - **Scope.** Records belong to the caller's workspace, or to the caller when
   there is none. Unique values are unique within that scope.
 - **Reading many.** `where` narrows, `orderBy` sorts, and nothing runs until you
-  end with `list`, `first`, `count` or `exists`. All four need only `ListContact`:
+  end with `list`, `paginate`, `stream`, `first`, `count` or `exists`. All need only
+  `ListContact`:
 
   ```ts
   const open = Deal.where({ stage: 'open', amount: { min: 1000 } })
@@ -97,6 +98,27 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `NotFound` when nothing matches. `count` has no limit. One query
   takes up to 50 conditions and 90 values, and more fails with `InvalidInput`. A
   `oneOf` list counts as one value, except on `number` fields.
+- **Pages.** `list` stops at 1000 records. `paginate` gives 50 at a time, or up to
+  250 with `limit`:
+
+  ```ts
+  const page = yield* open.paginate({ limit: 20 }) // { items, hasMore, nextCursor }
+  if (page.nextCursor) yield* open.paginate({ limit: 20, after: page.nextCursor })
+  ```
+
+  `nextCursor` is `null` exactly when nothing more matches. It marks a place, not a
+  count, so records added or deleted before it never make you skip or repeat one.
+  A record whose sorted field changes between two pages moves, so you may miss it or
+  see it twice. Use a cursor with the same conditions and order, in the same
+  workspace, or by the same caller where there is none. Otherwise it fails with
+  `InvalidInput`. It holds the last record's sorted values, so treat it like the
+  record. `paginate({ page: 3 })` jumps to a
+  numbered page, where a record can be skipped or repeated as others come and go.
+  Each field you sort pages by counts as two of the 90 values.
+- **Streams.** `open.stream()` is an Effect `Stream` of every match, however many.
+  It reads 250 at a time as you take them, and checks access each time, so a revoked
+  grant ends it with `AccessDenied`. It is not a snapshot: it reads on from its place,
+  like pages do.
 - **IDs.** Each model has its own ID type, `Id<typeof Contact>`, written
   `contact_…`. A deal's ID passed to `Contact.find` is a type error. Check text
   from outside, such as a URL, with `Contact.isId(text)`.
@@ -172,7 +194,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
 Custom action results, soft deletion and restore, clearing an `.optional()` field
 that is not `.nullable()`, erasure, filters on related records, text search, bulk
-writes, pagination, loading related records,
+writes, loading related records,
 cascading deletes, links from a model to itself, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`
 returns at most 1000 records. `createTables` fills an empty database for tests

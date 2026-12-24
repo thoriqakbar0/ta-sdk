@@ -4,6 +4,7 @@ import { type ActionChanges, type ErrorClass, ownErrors, strict, tagOf } from '.
 import { InvalidInput, StillReferenced } from './errors.ts'
 import { type AnyField, type Fields, isNumeric, startOf } from './fields.ts'
 import type { AnyModel } from './model.ts'
+import { maxPage } from './page.ts'
 
 /** What values a field takes. `min` and `max` count characters, or bound the value of a number. */
 interface FieldRules {
@@ -223,8 +224,13 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
     return { grant, ...facts, failures: failures.map(inspectFailure) }
   }
   const fromInput = Object.keys(editable)
-  const read = (also?: ReadonlyArray<ErrorClass>) =>
-    operation(`List${name}`, { onRecord: false, filters: [...query.keys] }, also)
+  const read = (also?: ReadonlyArray<ErrorClass>, input?: InspectedOperation['input']) =>
+    operation(
+      `List${name}`,
+      { onRecord: false, filters: [...query.keys], ...(input ? { input } : {}) },
+      also,
+    )
+  const choice = { nullable: false, required: false }
 
   const inspection: Inspection = {
     model: name,
@@ -246,6 +252,12 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
         input: { id: { type: 'id', nullable: false, of: name, required: true } },
       }),
       list: read(),
+      paginate: read([], {
+        limit: { ...choice, type: 'integer', min: 1, max: maxPage },
+        after: { ...choice, type: 'text' },
+        page: { ...choice, type: 'integer', min: 1 },
+      }),
+      stream: read(),
       first: read([NotFound]),
       count: read(),
       exists: read(),

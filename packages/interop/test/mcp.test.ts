@@ -114,7 +114,7 @@ for (const [database, layer] of databases) {
           expect(refused).toBe(false)
           expect(made).toMatchObject({ ...sam, met, revision: 1, archived: false })
           expect(yield* call('FindContact', { id: made.id })).toMatchObject({ data: made })
-          expect((yield* call('ListContact')).data).toEqual({ records: [made] })
+          expect((yield* call('ListContact')).data).toEqual({ items: [made], hasMore: false, nextCursor: null })
 
           const { id } = made
           const updated = yield* call('UpdateContact', { id, revision: 1, changes: { name: 'Sue' } })
@@ -152,7 +152,7 @@ for (const [database, layer] of databases) {
           expect((yield* call('RenameContact', { id })).data.detail).toBe(
             'revision: Missing key\ninput: Missing key',
           )
-          expect((yield* call('ListContact', { limit: 5 })).data.detail).toBe('limit: Not accepted here')
+          expect((yield* call('ListContact', { page: 5 })).data.detail).toBe('page: Not accepted here')
 
           expect((yield* call('FindContact', { id: 'contact_none' })).data).toMatchObject({
             code: 'NotFound',
