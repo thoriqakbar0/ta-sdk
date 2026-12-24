@@ -1,5 +1,5 @@
 import type { InputField } from '@ta-sdk/react'
-import { hintOf, typedFrom } from '../lib/form.ts'
+import { hintOf, needsLines, typedFrom } from '../lib/form.ts'
 import { capital, labelOf } from '../lib/words.ts'
 import { Choice } from './choice.tsx'
 import { Field, type InputProps } from './field.tsx'
@@ -13,7 +13,6 @@ const inputTypes: Readonly<Record<string, string>> = {
   datetime: 'datetime-local',
 }
 const mostSideBySide = 4
-const longText = 200
 
 interface Props {
   field: InputField
@@ -25,13 +24,16 @@ interface Props {
 
 /** The right input for one field of a model. */
 export function FieldInput({ field, value, isNew, mistake }: Props) {
-  const { name, type, nullable, max = 0 } = field
+  const { name, type, nullable, required } = field
   const start = typedFrom(field, value)
   const about = { name, label: labelOf(field), hint: hintOf(field, isNew), mistake }
   const options = optionsOf(field)
 
   if (options && options.length <= mostSideBySide) {
-    return <Choice {...about} start={start} options={nullable ? [...options, ['', 'None']] : options} />
+    const all: typeof options = nullable ? [...options, ['', 'None']] : options
+    // The app may fill this in by itself, and only it knows with what. `None` would say it stays empty.
+    const isLeftToApp = isNew && !required
+    return <Choice {...about} start={isLeftToApp ? undefined : start} options={all} />
   }
   const draw = (input: InputProps) => {
     if (type === 'id') return <LinkSelect field={field} none="Choose" input={input} start={start} />
@@ -47,7 +49,7 @@ export function FieldInput({ field, value, isNew, mistake }: Props) {
         </select>
       )
     }
-    if (type === 'text' && max > longText) return <textarea rows={4} {...input} defaultValue={start} />
+    if (needsLines(field, value)) return <textarea rows={4} {...input} defaultValue={start} />
     const isNumber = type === 'integer' || type === 'number'
     return (
       <input

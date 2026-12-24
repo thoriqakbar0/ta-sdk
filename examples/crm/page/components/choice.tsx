@@ -5,7 +5,8 @@ interface Props {
   name: string
   label: string
   options: ReadonlyArray<readonly [value: string, label: string]>
-  start: string
+  /** What is chosen already. Leave it out when nothing is. */
+  start?: string | undefined
   hint?: string | undefined
   mistake?: string | undefined
 }

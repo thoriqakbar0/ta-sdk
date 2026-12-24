@@ -1,10 +1,10 @@
 import { client } from '@ta-sdk/interop/client'
 import { type InputField, readModels, type Saved } from '@ta-sdk/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Api } from '../crm.ts'
 import { linkTo, readAddress } from '../page/lib/address.ts'
 import { matching, pagesAndActions } from '../page/lib/find.ts'
-import { hintOf, readTyped } from '../page/lib/form.ts'
+import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
 import { readQuery, withSort, withValue } from '../page/lib/list-query.ts'
 import { nameOf, sayAgo, textOf } from '../page/lib/values.ts'
 import { labelOf, manyOf, verbOf } from '../page/lib/words.ts'
@@ -12,6 +12,11 @@ import { labelOf, manyOf, verbOf } from '../page/lib/words.ts'
 const models = readModels(Api.outline, client('http://crm.example'))
 const deal = models.find(({ name }) => name === 'Deal')!
 const booking: Saved = { id: 'deal_1', revision: 1, title: 'Booking system', stage: 'proposal' }
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
 
 describe('words', () => {
   it('never shows a name from the code', () => {
@@ -44,7 +49,25 @@ describe('values', () => {
 
   it('say how long ago something was', () => {
     const before = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
-    expect([0, 5, 60 * 25].map(before).map(sayAgo)).toEqual(['Just now', '5 minutes ago', 'Yesterday'])
+    expect([0, 5].map(before).map(sayAgo)).toEqual(['Just now', '5 minutes ago'])
+  })
+
+  it('count days by the calendar of the person, not by the one of the server', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.useFakeTimers({ now: new Date('2026-05-10T00:30:00-04:00') })
+    expect(sayAgo('2026-03-01T22:00:00-05:00')).toBe('Sun, Mar 1')
+    expect(sayAgo('2026-05-08T23:00:00-04:00')).toBe('2 days ago')
+    expect(sayAgo('2026-05-09T00:10:00-04:00')).toBe('Yesterday')
+  })
+
+  it('never round a number away', () => {
+    const say = (value: number) => textOf(value, { type: 'number' })
+    expect([0.0004, 1e-25, 1.1, 12345.6789].map(say)).toEqual([
+      '0.0004',
+      '0.0000000000000000000000001',
+      '1.1',
+      '12,345.6789',
+    ])
   })
 })
 
@@ -83,6 +106,14 @@ describe('a form', () => {
     ...rest,
   })
 
+  const edit = (name: string, type: string, rest = {}) => field(name, type, { required: false, ...rest })
+  const filled = (inputs: ReadonlyArray<InputField>, now: Typed, atFirst: Typed = {}, record?: Saved) =>
+    readForm(inputs, { atFirst, now, unfinished: new Set() }, record)
+  const typedAs = (type: string, text: string) => {
+    const { values, mistakes } = filled([field('x', type)], { x: text })
+    return values['x'] ?? mistakes['x']
+  }
+
   it('reads what was typed as the values the app takes', () => {
     const inputs = [
       field('title', 'text'),
@@ -90,10 +121,15 @@ describe('a form', () => {
       field('isUrgent', 'boolean'),
       field('at', 'datetime'),
       field('website', 'url', { nullable: true }),
-      field('source', 'oneOf', { required: false }),
     ]
-    const typed = { title: ' Shop ', amount: '12,000', isUrgent: 'false', at: '2027-01-02T10:00', website: '' }
-    expect(readTyped(inputs, typed)).toEqual({
+    const now = {
+      title: ' Shop ',
+      amount: '12,000',
+      isUrgent: 'false',
+      at: '2027-01-02T10:00',
+      website: '',
+    }
+    expect(filled(inputs, now)).toEqual({
       values: {
         title: 'Shop',
         amount: 12000,
@@ -103,37 +139,87 @@ describe('a form', () => {
       },
       mistakes: {},
     })
-    expect(readTyped([field('amount', 'integer')], { amount: 'ten' }).values).toEqual({ amount: NaN })
+  })
+
+  it('reads a number as it was meant, or says what is wrong with it', () => {
+    const numbers = ['1,500', '1 234 567.5', '-0.5', '.5', '1e3']
+    expect(numbers.map((text) => typedAs('number', text))).toEqual([1500, 1234567.5, -0.5, 0.5, 1000])
+    const wrong = 'Enter a number, such as 1,500 or 1.5.'
+    for (const text of ['1,5', '1,50', '1,5000', '1 5', '12,34,567', '1.500,00', 'ten', 'Infinity']) {
+      expect([text, typedAs('number', text)]).toEqual([text, wrong])
+    }
+    expect(typedAs('integer', '1.5')).toBe('Enter a whole number.')
+    expect(typedAs('integer', '9007199254740993')).toBe('This number is too large.')
+  })
+
+  it('says at the field when a date is not real or not finished', () => {
+    expect(typedAs('datetime', '12026-01-02T10:00')).toBe('Enter a real date and time.')
+    expect(typedAs('date', '12026-01-02')).toBe('Enter a real date.')
+    vi.stubEnv('TZ', 'America/New_York')
+    // That night the clock went from 2:00 to 3:00.
+    expect(typedAs('datetime', '2026-03-08T02:30')).toBe('Enter a real date and time.')
+    const due = edit('due', 'date', { nullable: true })
+    const record: Saved = { id: 'x', revision: 1, due: '2027-01-02' }
+    const content = { atFirst: { due: '2027-01-02' }, now: { due: '' } }
+    expect(readForm([due], { ...content, unfinished: new Set(['due']) }, record)).toEqual({
+      values: {},
+      mistakes: { due: 'Enter a real date.' },
+    })
+    expect(readForm([due], { ...content, unfinished: new Set() }, record).values).toEqual({ due: null })
   })
 
   it('says what is missing', () => {
-    const inputs = [field('title', 'text'), field('stage', 'oneOf')]
-    const missing = 'Fill this in.'
-    expect(readTyped(inputs, { title: '  ' }).mistakes).toEqual({ title: missing, stage: missing })
+    const inputs = [field('title', 'text'), field('stage', 'oneOf'), field('companyId', 'id')]
+    expect(filled(inputs, { title: '  ' }).mistakes).toEqual({
+      title: 'Fill this in.',
+      stage: 'Fill this in.',
+      companyId: 'Ask somebody who may see these to choose one.',
+    })
   })
 
-  it('sends only what changed, and never drops a value in silence', () => {
-    const edit = (name: string, type: string, rest = {}) => field(name, type, { required: false, ...rest })
+  it('sends only what the person changed, however the browser shows the rest', () => {
     const inputs = [
       edit('title', 'text'),
+      edit('amount', 'integer'),
       edit('at', 'datetime'),
-      edit('source', 'text'),
-      edit('site', 'url', { nullable: true }),
+      edit('companyId', 'id', { nullable: true }),
     ]
-    // The browser shows no seconds, so an untouched moment must not be sent back without them.
-    const at = '2027-01-02T10:00'
     const record: Saved = {
       id: 'x',
       revision: 1,
-      title: 'Shop',
-      at: new Date(`${at}:42`).toISOString(),
-      source: 'web',
-      site: 'https://a.example',
+      title: 'Winter\ncampaign ',
+      amount: 5,
+      at: '2027-01-02T10:00:42.000Z',
+      companyId: 'company_1',
     }
-    expect(readTyped(inputs, { title: 'Shop', at, source: '', site: '' }, record)).toEqual({
-      values: { site: null },
-      mistakes: { source: 'Fill this in.' },
-    })
+    // One line shows no line break, a clock no seconds, and the company is not theirs to see.
+    const atFirst = { title: 'Wintercampaign ', amount: '5', at: '2027-01-02T10:00' }
+    expect(filled(inputs, { ...atFirst, amount: '6' }, atFirst, record).values).toEqual({ amount: 6 })
+    expect(filled(inputs, { ...atFirst, amount: '5.0' }, atFirst, record).values).toEqual({})
+    const emptied = filled(inputs, { ...atFirst, title: '' }, atFirst, record)
+    expect(emptied.mistakes).toEqual({ title: 'Fill this in.' })
+  })
+
+  it('sends an untouched value as it is saved when the operation needs it', () => {
+    const record: Saved = { id: 'x', revision: 1, title: 'Winter\ncampaign ' }
+    const shown = { title: 'Wintercampaign ' }
+    const { values } = filled([field('title', 'text')], shown, shown, record)
+    expect(values).toEqual({ title: record['title'] })
+  })
+
+  it('leaves a blank to the app when it is new, and sends None when it was chosen', () => {
+    const source = edit('source', 'oneOf', { nullable: true, choices: ['a', 'b'] })
+    const note = edit('note', 'text', { nullable: true })
+    const blank = { note: '' }
+    expect(filled([source, note], blank, blank)).toEqual({ values: {}, mistakes: {} })
+    expect(filled([source], { source: '' }).values).toEqual({ source: null })
+  })
+
+  it('keeps the lines of a text that has them', () => {
+    const title = edit('title', 'text')
+    expect([needsLines(title, 'one'), needsLines(title, 'one\ntwo')]).toEqual([false, true])
+    expect(needsLines({ ...title, max: 2000 }, '')).toBe(true)
+    expect(filled([title], { title: 'one\ntwo ' }).values).toEqual({ title: 'one\ntwo ' })
   })
 
   it('hints only at what helps before typing', () => {

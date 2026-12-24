@@ -1,6 +1,6 @@
 import { type Change, type InputField, type Saved, useOperation, useRefresh } from '@ta-sdk/react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { readTyped, typedFrom } from '../lib/form.ts'
+import { type FormContent, readForm, type Typed, typedFrom } from '../lib/form.ts'
 import { textOf } from '../lib/values.ts'
 import { Button } from './button.tsx'
 import { FieldInput } from './field-input.tsx'
@@ -17,6 +17,14 @@ export interface RecordFormProps {
   onDone: (saved: Saved) => void
 }
 
+const typedIn = (form: HTMLFormElement) => Object.fromEntries(new FormData(form)) as Typed
+
+const contentOf = (form: HTMLFormElement, atFirst: Typed): FormContent => {
+  const inputs = [...form.elements].filter((one) => one instanceof HTMLInputElement)
+  const unfinished = inputs.filter(({ validity }) => validity.badInput).map(({ name }) => name)
+  return { atFirst, now: typedIn(form), unfinished: new Set(unfinished) }
+}
+
 /** A form for anything that needs something filled in, drawn from what the operation takes. */
 export function RecordForm({ change, record, submit, onDone }: RecordFormProps) {
   const { run, isBusy, problem, clearProblem } = useOperation(change.operation)
@@ -24,27 +32,31 @@ export function RecordForm({ change, record, submit, onDone }: RecordFormProps) 
   const form = useRef<HTMLFormElement>(null)
   /** The record as this person saw it when they began to type. */
   const [opened] = useState(record)
+  const atFirst = useRef<Typed>({})
   /** Whether they were shown what somebody else changed since. Until then, a save must be refused. */
   const [sawLatest, setSawLatest] = useState(false)
-  const [missing, setMissing] = useState<Readonly<Record<string, string>>>({})
+  const [mistakes, setMistakes] = useState<Readonly<Record<string, string>>>({})
   /** What was typed in since the last try. Its old mistake no longer says anything true. */
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set())
 
   useEffect(() => {
+    atFirst.current = typedIn(form.current!)
+  }, [])
+  useEffect(() => {
     form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()
-  }, [missing, problem])
+  }, [mistakes, problem])
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isBusy) return
-    const typed = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>
-    const { values, mistakes } = readTyped(change.inputs, typed, opened)
+    const base = sawLatest ? record : opened
+    const filled = readForm(change.inputs, contentOf(event.currentTarget, atFirst.current), base)
     setTouched(new Set())
-    setMissing(mistakes)
+    setMistakes(filled.mistakes)
     clearProblem()
-    if (Object.keys(mistakes).length > 0) return
-    if (opened && Object.keys(values).length === 0) return onDone(opened)
-    const saved = await run(change.inputFrom(values, sawLatest ? record : opened))
+    if (Object.keys(filled.mistakes).length > 0) return
+    if (base && Object.keys(filled.values).length === 0) return onDone(base)
+    const saved = await run(change.inputFrom(filled.values, base))
     if (saved) onDone(saved)
   }
   const showLatest = async () => {
@@ -54,7 +66,7 @@ export function RecordForm({ change, record, submit, onDone }: RecordFormProps) 
   }
 
   const mistakeIn = ({ name }: InputField) =>
-    touched.has(name) ? undefined : (missing[name] ?? problem?.fields[name])
+    touched.has(name) ? undefined : (mistakes[name] ?? problem?.fields[name])
   const isAtFields = change.inputs.some(({ name }) => problem?.fields[name])
   return (
     <form

@@ -27,6 +27,16 @@ const sayMoment = (moment: string) => {
   })
 }
 
+/** `moment` as the clock of this person shows it, such as `2027-01-02T22:00`. */
+export const onClock = (moment: string): string => {
+  const at = new Date(moment)
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
+/** Every digit it has. Without the option, a small number such as 0.0004 reads as 0. */
+export const sayNumber = (value: number): string =>
+  value.toLocaleString('en-US', { maximumSignificantDigits: 17 })
+
 const sayAddress = (address: string) => address.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
 
 const isNothing = (value: unknown) => value === null || value === undefined || value === ''
@@ -39,7 +49,7 @@ export const textOf = (value: unknown, { type }: Pick<Field, 'type'>): string =>
       return value ? 'Yes' : 'No'
     case 'integer':
     case 'number':
-      return Number(value).toLocaleString('en-US')
+      return sayNumber(Number(value))
     case 'date':
       return sayDay(String(value))
     case 'datetime':
@@ -60,7 +70,6 @@ export const nameOf = (model: Model, record: Saved): string => {
 }
 
 const steps = [
-  ['day', dayLong],
   ['hour', 3_600_000],
   ['minute', 60_000],
 ] as const
@@ -71,7 +80,12 @@ const ago = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' })
 export const sayAgo = (moment: unknown): string => {
   const at = new Date(String(moment))
   const passed = Date.now() - at.getTime()
-  if (passed > 30 * dayLong) return sayDay(at.toISOString().slice(0, 10))
+  const day = onClock(at.toISOString()).slice(0, 10)
+  if (passed > 30 * dayLong) return sayDay(day)
+  // Yesterday is the day before today, and not any moment 24 to 48 hours ago.
+  const today = onClock(new Date().toISOString()).slice(0, 10)
+  const days = (Date.parse(today) - Date.parse(day)) / dayLong
+  if (passed >= dayLong) return capital(ago.format(-days, 'day'))
   const [unit, long] = steps.find(([, size]) => passed >= size) ?? []
   return unit ? capital(ago.format(-Math.floor(passed / long!), unit)) : 'Just now'
 }

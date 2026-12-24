@@ -50,6 +50,9 @@ const pages = {
   yet, so a list has filters and no search box.
 - **Labels** come from the names in the model: `closesOn` reads "Closes on".
   [page/lib/words.ts](page/lib/words.ts) makes them.
+- **Forms** send only what the person changed. What they may not see stays as it is, and a new
+  record leaves a blank to the default of the model. A number or date that is not clear is
+  marked, and never guessed.
 - **Two people, one deal.** Who saves last is told that the deal changed, and keeps what they
   typed.
 

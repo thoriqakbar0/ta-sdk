@@ -5,6 +5,7 @@ import { nameOf } from '../lib/values.ts'
 import { manyOf } from '../lib/words.ts'
 import { Button } from './button.tsx'
 import type { InputProps } from './field.tsx'
+import { TryAgain } from './refusal.tsx'
 
 interface Props {
   field: Field
@@ -57,6 +58,7 @@ function SelectFrom({ model, none, input, start, onChange }: Omit<Props, 'field'
           Show more {manyOf(model)} to choose from
         </Button>
       )}
+      {problem && <TryAgain />}
     </>
   )
 }
