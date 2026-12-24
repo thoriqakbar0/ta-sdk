@@ -317,16 +317,23 @@ it('offers only what can work', () => {
   Deal.where({ companyId: 'deal_1' })
   // @ts-expect-error private
   Deal.orderBy({ secret: 'asc' })
-  expectTypeOf<Effect.Error<ReturnType<typeof Deal.list>>['_tag']>().toEqualTypeOf<'AccessDenied'>()
+  expectTypeOf<Effect.Error<ReturnType<typeof Deal.list>>['_tag']>().toEqualTypeOf<
+    'AccessDenied' | 'InvalidRecord'
+  >()
   const query = Deal.where({ closes: { min: '2026-01-01' }, owner: null })
   expectTypeOf<Effect.Error<ReturnType<typeof query.first>>['_tag']>().toEqualTypeOf<
-    'AccessDenied' | 'InvalidInput' | 'NotFound'
+    'AccessDenied' | 'InvalidInput' | 'NotFound' | 'InvalidRecord'
   >()
 
   const { operations } = inspect(Deal)
   expect(operations['first']).toMatchObject({ grant: 'ListDeal', onRecord: false })
   expect(operations['first']?.filters).not.toContain('secret')
-  expect(operations['first']?.failures.map(({ code }) => code)).toEqual(['AccessDenied', 'InvalidInput', 'NotFound'])
+  expect(operations['first']?.failures.map(({ code }) => code)).toEqual([
+    'AccessDenied',
+    'InvalidInput',
+    'NotFound',
+    'InvalidRecord',
+  ])
   expect(String(inspect(Company))).toContain(`count needs the grant ListCompany
   takes    where and orderBy on id, revision, createdAt, updatedAt, name
   fails    AccessDenied, InvalidInput`)

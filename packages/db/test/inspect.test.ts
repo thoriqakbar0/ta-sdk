@@ -72,23 +72,23 @@ delete needs the grant DeleteContact
 
 find needs the grant FindContact
   takes    id (Contact ID)
-  fails    AccessDenied, NotFound
+  fails    AccessDenied, NotFound, InvalidRecord
 
 list needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
-  fails    AccessDenied, InvalidInput
+  fails    AccessDenied, InvalidInput, InvalidRecord
 
 paginate needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived, limit (integer of 1 to 250, optional), after (text, optional), page (integer of at least 1, optional)
-  fails    AccessDenied, InvalidInput
+  fails    AccessDenied, InvalidInput, InvalidRecord
 
 stream needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
-  fails    AccessDenied, InvalidInput
+  fails    AccessDenied, InvalidInput, InvalidRecord
 
 first needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived
-  fails    AccessDenied, InvalidInput, NotFound
+  fails    AccessDenied, InvalidInput, NotFound, InvalidRecord
 
 count needs the grant ListContact
   takes    where and orderBy on id, revision, createdAt, updatedAt, name, email, archived

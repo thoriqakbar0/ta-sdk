@@ -1,7 +1,7 @@
 import { AccessDenied, NotFound, publicMessageOf } from '@ta-sdk/core'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ErrorClass, ownErrors, strict, tagOf } from './action.ts'
-import { InvalidInput, StillReferenced, SumTooLarge } from './errors.ts'
+import { InvalidInput, InvalidRecord, StillReferenced, SumTooLarge } from './errors.ts'
 import { type AnyField, type Fields, isNumeric, startOf, treeOf } from './fields.ts'
 import type { Definition } from './definition.ts'
 import type { AnyModel } from './model.ts'
@@ -273,14 +273,14 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
         runs,
       )
     return {
-      list: read(),
-      paginate: read([], {
+      list: read([InvalidRecord]),
+      paginate: read([InvalidRecord], {
         limit: { ...choice, type: 'integer', min: 1, max: maxPage },
         after: { ...choice, type: 'text' },
         page: { ...choice, type: 'integer', min: 1 },
       }),
-      stream: read(),
-      first: read([NotFound]),
+      stream: read([InvalidRecord]),
+      first: read([NotFound, InvalidRecord]),
       count: read(),
       exists: read(),
       aggregate: { ...read([SumTooLarge]), aggregates: structuredClone(fields) },
@@ -289,7 +289,7 @@ export const inspect = ({ definition }: AnyModel): Inspection => {
   const onRecord = { onRecord: true, input: {} }
   const recovery = (from: NonNullable<typeof deleted>) => {
     const reads = {
-      find: operation(`Restore${name}`, { onRecord: false, input: oneId }, [NotFound], from.operation),
+      find: operation(`Restore${name}`, { onRecord: false, input: oneId }, [NotFound, InvalidRecord], from.operation),
       ...readsOf(`Restore${name}`, from.query.keys, from.aggregates, from.operation),
     }
     return {

@@ -34,10 +34,10 @@ type NameOf<M> = Facts<M> extends { readonly name: infer Name extends string } ?
 type FieldsOf<M> = Facts<M> extends { readonly fields: infer F extends Fields } ? F : never
 type RecordOf<M> = Facts<M>['record']
 
-/** The codes of everything a method of the model can fail with. */
+/** The codes a method of the model can be refused with. `InvalidRecord` has no public form, so no caller gets it. */
 type CodeOf<Method> = Method extends (...input: any) => Effect.Effect<any, infer E, any>
   ? E extends { readonly _tag: infer Code extends string }
-    ? Code
+    ? Exclude<Code, 'InvalidRecord'>
     : never
   : never
 

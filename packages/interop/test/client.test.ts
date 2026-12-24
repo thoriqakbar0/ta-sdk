@@ -257,7 +257,6 @@ describe('a refusal', () => {
     if (!crm.WinDeal.refused(again)) throw again
     expectTypeOf(again.code).toEqualTypeOf<
       | 'AccessDenied' | 'BodyTooLarge' | 'Conflict' | 'DealNotOpen' | 'InvalidChange' | 'InvalidInput'
-      | 'InvalidRecord'
       | 'MissingReference' | 'NotFound' | 'NotUnique' | 'UnknownOperation' | undefined
     >()
     // @ts-expect-error No refusal of WinDeal has this code.

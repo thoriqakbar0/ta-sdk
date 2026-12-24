@@ -69,7 +69,7 @@ const scopeOf = (actor: typeof CurrentActor.Service) =>
   actor.scope === undefined ? `owner:${actor.id}` : `workspace:${actor.scope}`
 
 interface ListInput {
-  readonly read: 'all' | 'first' | 'count' | 'page' | 'aggregate'
+  readonly read: 'all' | 'first' | 'count' | 'exists' | 'page' | 'aggregate'
   readonly where: ReadonlyArray<readonly [string, unknown]>
   readonly orderBy: ReadonlyArray<readonly [string, 'asc' | 'desc']>
   readonly page: PageRequest
@@ -93,6 +93,8 @@ const inRecord = ({ schema, settings }: AnyField) =>
 
 /** Numbers the rows of each parent. The space keeps it apart from every field name. */
 const itsPlace = 'its place'
+/** How many rows one line in the log names. A read can meet thousands. */
+const maxLogged = 50
 
 /** Whether a command works on a record that is there, on a deleted one, or on both. */
 type WorksOn = 'live' | 'deleted' | 'both'
@@ -219,6 +221,28 @@ export const define = (
         .map((key) => [key, row[key] ?? null] as const)
         .filter(([key, value]) => value !== null || showsEmpty(key)),
     ) as never
+  const encodeRecord = Schema.encodeUnknownResult(Schema.toCodecJson(record as unknown as Schema.Codec<unknown>), {
+    errors: 'all',
+  })
+  /** The caller learns the fields of rows that break the model's rules, and only the log which rows they are. */
+  const invalidRecord = Effect.fnUntraced(function* (ids: ReadonlyArray<string>, fields: ReadonlyArray<string>) {
+    const more = ids.length > maxLogged ? ` and ${ids.length - maxLogged} more` : ''
+    const named = ids.slice(0, maxLogged).join(', ') + more
+    yield* Effect.logError(`Rows that do not fit the model ${name} in ${fields.join(', ')}: ${named}`)
+    return yield* new InvalidRecord({ model: name, fields })
+  })
+  /** One row that does not fit fails the whole read. Without it, nobody would notice what is missing. */
+  const checkRows = (rows: ReadonlyArray<Record<string, unknown>>) => {
+    const misfits = rows.flatMap((row) => {
+      const encoded = encodeRecord(toRecord(row))
+      return encoded._tag === 'Success' ? [] : [{ id: String(row['id']), fields: fieldsOf(encoded.failure) }]
+    })
+    if (misfits.length === 0) return Effect.void
+    return invalidRecord(
+      misfits.map(({ id }) => id),
+      [...new Set(misfits.flatMap(({ fields }) => fields))],
+    )
+  }
 
   const Created = Domain.Event(`${name}Created`, {
     id: Schema.String,
@@ -324,11 +348,7 @@ export const define = (
     const scope = scopeOf(yield* CurrentActor)
     // A record in another scope looks the same as one that does not exist.
     if (state.scope !== scope) return yield* new NotFound({ model: name })
-    if (state.misfits) {
-      const { misfits } = state
-      yield* Effect.logError(`${command.id} no longer fits the model ${name}: ${misfits.join(', ')}`)
-      return yield* new InvalidRecord({ model: name, fields: misfits })
-    }
+    if (state.misfits) return yield* invalidRecord([command.id], state.misfits)
     if (state.record === null) return yield* new NotFound({ model: name })
     if (recoverable && worksOn !== 'both') {
       const found: WorksOn = state.record.deletedAt === null ? 'live' : 'deleted'
@@ -429,7 +449,7 @@ export const define = (
 
   /** Hides deleted records. A model that is not recoverable has none. */
   const isLive = recoverable ? isNull(table['deletedAt']) : undefined
-  const findRejects = [NotFound]
+  const findRejects = [NotFound, InvalidRecord]
   const Find = Domain.Query(`Find${name}`, {
     input: { id: Schema.String },
     success: record,
@@ -457,7 +477,7 @@ export const define = (
     const aggregates = prepareAggregates(named, table, query)
     class List extends Domain.Query(tag, {
       input: {
-        read: Schema.Literals(['all', 'first', 'count', 'page', 'aggregate']),
+        read: Schema.Literals(['all', 'first', 'count', 'exists', 'page', 'aggregate']),
         where: query.conditions,
         orderBy: query.order,
         page: PageRequest,
@@ -478,7 +498,7 @@ export const define = (
         Schema.Struct({ values: Schema.Array(Schema.Union([Schema.Finite, Schema.String, Schema.Null])) }),
       ]),
       middleware: [Access],
-      rejects: [...listRejects, SumTooLarge],
+      rejects: [...listRejects, InvalidRecord, SumTooLarge],
     }) {
       static override readonly rpc = (super.rpc as Rpc.Rpc<string>)
         .annotate(SharedGrant, grant)
@@ -528,6 +548,7 @@ export const define = (
               .where(lte(ranked[itsPlace], limit + 1))
               .orderBy(asc(ranked[itsPlace]))
               .pipe(Effect.orDie)
+            yield* checkRows(rows.filter((row) => row[itsPlace] <= limit))
             const found = Map.groupBy(rows as Array<Record<string, unknown>>, (row) => String(row[field]))
             return yield* Effect.forEach(found, ([id, rows]) =>
               Effect.map(pageOf(rows, limit, [...where, [field, id]]), (page) => ({ of: id, page })),
@@ -547,6 +568,11 @@ export const define = (
             const counted = drizzle.select({ total: count() }).from(table).where(matching)
             return (yield* counted.pipe(Effect.orDie))[0]?.total ?? 0
           }
+          if (read === 'exists') {
+            // Reads no more than an ID, so it answers whatever else is in the row.
+            const found = yield* drizzle.select({ id: table['id'] }).from(table).where(matching).limit(1).pipe(Effect.orDie)
+            return found.length
+          }
           const rows = (from: SQL | undefined, limit: number, skip = 0) =>
             drizzle
               .select()
@@ -558,7 +584,9 @@ export const define = (
               .offset(skip)
               .pipe(Effect.orDie)
           if (read !== 'page') {
-            return (yield* rows(undefined, read === 'first' ? 1 : maxList)).map(toRecord)
+            const found = yield* rows(undefined, read === 'first' ? 1 : maxList)
+            yield* checkRows(found)
+            return found.map(toRecord)
           }
 
           const { limit = defaultPage, after, page: number = 1 } = page
@@ -572,6 +600,7 @@ export const define = (
           const from = after === undefined ? undefined : past(table, keys, at)
           // One more than asked tells whether there is a next page.
           const found = yield* rows(from, limit + 1, (number - 1) * limit)
+          yield* checkRows(found.slice(0, limit))
           return yield* pageOf(found, limit, where)
         })
       }),
@@ -590,6 +619,7 @@ export const define = (
           .pipe(Effect.orDie)
         // A record in another scope, or a deleted one, looks the same as one that does not exist.
         if (!row) return yield* new NotFound({ model: name })
+        yield* checkRows([row])
         return toRecord(row)
       })
     }),
@@ -643,10 +673,6 @@ export const define = (
       const isUnderItself = and(eq(table['id'], recordId), inArray(table['id'], andAbove(table, field, to)))
       return [drizzle.update(table).set({ [field]: nowhere }).where(isUnderItself).toSQL()]
     })
-
-  const encodeRecord = Schema.encodeUnknownResult(Schema.toCodecJson(record as unknown as Schema.Codec<unknown>), {
-    errors: 'all',
-  })
 
   const mapping: RowMapping = {
     stateOf: (row) => {
@@ -724,7 +750,7 @@ export const define = (
     aggregates: live.aggregates,
     /** Reads the deleted records of a recoverable model. */
     deleted: deleted && { operation: deleted.tag, query: deleted.query, aggregates: deleted.aggregates },
-    /** What the database side of each operation can fail with, by grant. Only `aggregate` adds to it. */
+    /** What the database side of each operation can fail with, by grant. The reads of many records add to it. */
     rejects: new Map<string, ReadonlyArray<Domain.Rejection.Any>>([
       ...commands.map(
         ({ tag, rejects }) => [tag, rejects.filter((error) => error !== Exists)] as const,

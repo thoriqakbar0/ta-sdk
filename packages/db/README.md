@@ -293,11 +293,13 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 - **Deletion.** `delete` removes the record for good and frees its unique
   values, unless the model is [recoverable](#delete-and-bring-back). Its past values stay
   in the event log and in stored receipts, so this is not erasure of personal data.
-- **Rows that no longer fit.** A command decides on the record's row, which is the only copy. When a model
-  changed and its rows did not, such as after removing a choice, every command on such a record fails with
-  `InvalidRecord`, and nothing changes. It names the model and the readable fields, never a value, and the server
-  log also names the record. Fix the rows or loosen the model. Callers over HTTP and MCP only see
-  `Something went wrong.` `find` and lists stop on an unexpected error for now.
+- **Rows that no longer fit.** A record's row is its only copy. When a model changed and its rows did not,
+  such as after removing a choice, anything that reads such a record fails with `InvalidRecord`: `find`, a
+  list, page or stream, a record loaded with `with`, and every command on it. One such record fails the whole
+  read, so that none goes missing unnoticed, and a command changes nothing. The error names the model and the
+  readable fields, never a value. Only the server log names the records, up to 50 for each read. Fix the rows or
+  loosen the model. `count`, `exists` and `aggregate` read no records, so they still answer. Callers over HTTP
+  and MCP only see `Something went wrong.`
 - **Storage.** A command's events, receipt and row commit in one write.
   Alchemy Domain runs every command.
 

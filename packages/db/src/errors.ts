@@ -78,8 +78,9 @@ disclose(Conflict, {
 
 /**
  * A stored record breaks its model's rules, because the model changed and its rows did not.
- * Nothing was written. `fields` names what does not fit, and never a value. Fix the rows, or
- * let the model allow them. It has no public form, so callers outside the app only learn
+ * Every read that meets it fails as a whole, and every command on it, and nothing was written.
+ * `fields` names what does not fit, and never a value. The log names the records. Fix the rows,
+ * or let the model allow them. It has no public form, so callers outside the app only learn
  * that something went wrong.
  */
 export class InvalidRecord extends Schema.TaggedError<InvalidRecord>()('InvalidRecord', {
