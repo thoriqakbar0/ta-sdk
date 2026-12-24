@@ -128,6 +128,13 @@ const Auth = auth({
 Whoever signs up owns a new workspace, and sees only the deals in it. A role is the list
 of operations it may run, so Ben, a member, can't win a deal.
 
+A role can also hold in one branch of a tree. Greta sees and changes Berlin and all below it, and
+for her [there is nothing else](packages/auth/README.md#a-role-in-one-branch):
+
+```ts
+await Auth.addMember({ personId, workspaceId, role: 'manager', within: berlin.id })
+```
+
 ## What works today
 
 This is early. You can't build a whole app with it yet, nothing is published to
@@ -135,8 +142,8 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, text search, sorting and pages, counts and sums, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model: lists, a board, a calendar, charts and settings. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
-| **Not yet** | Migrations, the `ta` command line, running on Cloudflare Workers, a role for one branch only, password reset, invitations, emails, scheduled jobs, files, billing. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, text search, sorting and pages, counts and sums, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model: lists, a board, a calendar, charts and settings. Sign-up, log in, workspaces and roles, also for one branch only, on SQLite. AI agents over MCP on the same machine. |
+| **Not yet** | Migrations, the `ta` command line, running on Cloudflare Workers, password reset, invitations, emails, scheduled jobs, files, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
 

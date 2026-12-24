@@ -378,7 +378,8 @@ const Project = model('Project', {
 }).access({ within: 'unit' })
 ```
 
-Your `AccessEvidence` says who has which branch. `@ta-sdk/auth` cannot give one yet.
+With [@ta-sdk/auth](../auth/README.md#a-role-in-one-branch), `Auth.addMember({ …, role: 'manager', within: berlin.id })` gives
+somebody that branch. Without it, your own `AccessEvidence` says who has which:
 
 ```ts
 { actor, grants: new Set(), branches: [{ within: berlin.id, grants: new Set(['ListUnit', 'ListProject', 'FindProject', 'UpdateProject']) }] }

@@ -30,6 +30,46 @@ win the deals she adds. Ben, a `member` of Ana's workspace, sees Ana's deals and
 
 To click through it, run `pnpm crm` from the root of this repository.
 
+## A role in one branch
+
+A role can hold at one record of a tree and everything below it, such as one office of a company:
+
+```ts
+// roles: { owner: everything, manager: ['ListUnit', 'ListProject', 'UpdateProject'] }
+await Auth.addMember({ personId: greta.id, workspaceId: aster.id, role: 'manager', within: berlin.id })
+await Auth.removeMember({ personId: greta.id, workspaceId: aster.id, within: berlin.id })
+```
+
+After the first line Greta sees and changes the projects of Berlin, and for her there are no others. The model says which link
+decides that, with [`.access({ within: 'unit' })`](../db/README.md#work-in-one-branch). After the second line she may
+do nothing there. Both count from her next call on, also for a list she is paging through. Somebody new in the
+workspace enters it at their next log in.
+
+| You call | What changes |
+| --- | --- |
+| `addMember` with `within` | Her role in that branch. Her other roles stay. Somebody new becomes a member with only this role |
+| `addMember` without it | Her role in the whole workspace. Her roles in a branch stay |
+| `removeMember` with `within` | She loses her role in that branch. She stays a member, even when it was her only role |
+| `removeMember` without it | She leaves the workspace and loses every role in it |
+
+- **One role for each place.** A second call for the same place changes the role. Two branches are two roles, and a right in
+  one is none in the other.
+- **To turn a member into a manager of only Berlin**, call `removeMember` without `within` first. With `addMember` alone, Ben
+  keeps his role for the whole workspace, and sees all he saw before.
+- **`within` that is there but empty is an error**, such as `within: berlin?.id` when nobody found Berlin. It would
+  otherwise mean the whole workspace.
+- **An ID is not looked up**, because this package knows no models. An unknown ID, or one of another workspace, gives
+  a role that covers nothing.
+- **Nothing protects the last owner.** `removeMember` takes out anybody, so check that yourself.
+
+`WhoAmI` and `LogIn` tell a page about it:
+
+```ts
+me.role // undefined, because Greta has no role for the whole workspace
+me.grants // []
+me.branches // [{ role: 'manager', within: 'unit_…', grants: ['ListUnit', 'ListProject', 'UpdateProject'] }]
+```
+
 ## The four operations
 
 Send every request under `/api/auth/` to `Auth.fetch`, a web standard
@@ -67,12 +107,12 @@ outside. Its own object is `Auth.native`, for your server's code.
 - **When it ends.** 24 hours after log in, or after about an hour without a call. A page that
   asks for news by itself counts as calling, so it keeps the session alive until those
   24 hours are over.
-- **Roles.** A role is a list of grants, named like the operations. TypeScript does not
+- **Roles.** `role` and `grants` are about the whole workspace, and `branches` about [one branch each](#a-role-in-one-branch). A role is a list of grants, named like the operations. TypeScript does not
   check those names: a misspelled grant allows nothing. Neither does a role that is not
   in `roles`.
 - **More people.** `Auth.addMember({ personId, workspaceId, role })` adds somebody to a
-  workspace, or changes their role. A misspelled role does not compile. It checks no
-  grant itself, so call it only from code you trust.
+  workspace, or changes their role. `Auth.removeMember({ personId, workspaceId })` takes them out. A misspelled
+  role does not compile. Neither checks a grant, so call them only from code you trust.
 - **More workspaces.** Log in opens the workspace the person joined last. They cannot
   switch to another one yet. Somebody removed from the workspace they have open is logged
   out at the next call. If it was their only one, the next log in makes them a new one.
@@ -85,10 +125,10 @@ outside. Its own object is `Auth.native`, for your server's code.
   `X-Forwarded-For` header. When it finds none, everybody shares one count, so a few
   wrong passwords can make others wait. Set a limit in front of the app as well.
 - **Tables.** `Auth.createTables()` creates the ones that are missing, for local use
-  until migrations exist.
+  until migrations exist. A database made before roles in one branch gets the table `branchRole`, and keeps its people.
 
 ## Not built yet
 
 Checking that an email is real, resetting a forgotten password, invitations, switching
 workspaces, passkeys, and signing in with Google and others. It has run on Node with
-SQLite, not yet on Cloudflare D1.
+SQLite, and its roles on a local Cloudflare D1. It has not run on Cloudflare itself.

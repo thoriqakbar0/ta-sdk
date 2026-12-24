@@ -229,7 +229,7 @@ work. The implementation plan at the end tracks delivery separately.
   - [x] Workspace ownership
   - [x] Personal ownership
   - [~] Model-defined child scopes. Built with `.access({ within })`, a tree of any depth.
-  - [~] Branch isolation. Built for reading and changing. `@ta-sdk/auth` cannot give such a role yet.
+  - [~] Branch isolation. Built for reading and changing, and `@ta-sdk/auth` gives such a role. The pages do not fit it yet.
   - [x] Scoped role assignments
   - [x] Use core permission references for workspace grants (PKG-01.4)
   - [~] Memberships
@@ -237,7 +237,7 @@ work. The implementation plan at the end tracks delivery separately.
   - [ ] Workspace lifecycle
   - [~] Workspace switching (discard stale results and detach old watches)
   - [~] Scoped context services (verified actor and workspace through Effect)
-  - [ ] Role assignment API
+  - [~] Role assignment API. `Auth.addMember` and `Auth.removeMember` on the server, not yet from a page.
   - [~] Permission resolution (current membership and scoped grants)
   - [~] Membership revocation (SEC-05)
   - [ ] Cross-scope operations

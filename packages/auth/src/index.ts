@@ -93,7 +93,8 @@ const everyBranch = 1_000_000
 /** `within: berlin?.id` must not reach the whole workspace when there is no Berlin. */
 const checkWithin = (place: Place) => {
   if ('within' in place && (typeof place.within !== 'string' || place.within === '')) {
-    throw new TypeError('`within` is empty. Give the ID of a record, or leave `within` out for the whole workspace.')
+    const way = 'Give the ID of a record, or leave `within` out for the whole workspace.'
+    throw new TypeError(`\`within\` is empty. ${way}`)
   }
 }
 
