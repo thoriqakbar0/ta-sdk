@@ -1,6 +1,6 @@
 import * as Domain from '@alchemy.run/domain'
 import { Access, CurrentActor, NotFound } from '@ta-sdk/core'
-import { and, count, eq, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, getTableColumns, lte, type SQL, sql } from 'drizzle-orm'
 import {
   foreignKey,
   index,
@@ -28,6 +28,7 @@ import { type AnyField, type Fields, isIdOf, startOf, type Target } from './fiel
 import type { RowMapping } from './host.ts'
 import { defaultPage, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
 import { prepareQuery } from './query.ts'
+import { maxRelated } from './related.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
 
@@ -51,6 +52,8 @@ interface ListInput {
   readonly where: ReadonlyArray<readonly [string, unknown]>
   readonly orderBy: ReadonlyArray<readonly [string, 'asc' | 'desc']>
   readonly page: PageRequest
+  /** Reads a page of the records whose `field` holds each of these IDs. */
+  readonly each?: { readonly field: string; readonly of: ReadonlyArray<string>; readonly limit: number }
 }
 
 /** A field that points to another model. */
@@ -152,6 +155,7 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
     Object.fromEntries(entries.map(([key, field]) => [key, inRecord(field)])),
   )
   const readable = entries.filter(([, { settings }]) => settings.access !== 'private')
+  const isReadable = (key: string) => readable.some(([field]) => field === key)
   const record = Schema.Struct({
     id: Schema.String,
     revision: Schema.Int,
@@ -326,6 +330,11 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   })
   const query = prepareQuery(readable, Schema.String.check(Schema.isPattern(isIdOf(prefix))), table)
   const listRejects = [InvalidInput]
+  const page = Schema.Struct({
+    items: Schema.Array(record),
+    hasMore: Schema.Boolean,
+    nextCursor: Schema.NullOr(Schema.String),
+  })
   /** One query, and so one grant, for every read of many records. A count tells no more than the list. */
   const List = Domain.Query(`List${name}`, {
     input: {
@@ -333,15 +342,19 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
       where: query.conditions,
       orderBy: query.order,
       page: PageRequest,
+      each: Schema.optionalKey(
+        Schema.Struct({
+          field: Schema.Literals(['id', ...links.map(({ field }) => field).filter(isReadable)]),
+          of: Schema.Array(Schema.String),
+          limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxRelated })),
+        }),
+      ),
     },
     success: Schema.Union([
       Schema.Array(record),
+      Schema.Array(Schema.Struct({ of: Schema.String, page })),
       Schema.Int,
-      Schema.Struct({
-        items: Schema.Array(record),
-        hasMore: Schema.Boolean,
-        nextCursor: Schema.NullOr(Schema.String),
-      }),
+      page,
     ]),
     middleware: [Access],
     rejects: listRejects,
@@ -365,9 +378,49 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
   const ListLive = List.toLayer(
     Effect.gen(function* () {
       const { drizzle } = yield* Database
-      return Effect.fn(function* ({ read, where, orderBy, page }: ListInput) {
+      return Effect.fn(function* ({ read, where, orderBy, page, each }: ListInput) {
         const scope = scopeOf(yield* CurrentActor)
         const refuse = (issue: string) => new InvalidInput({ model: name, issue })
+        const keys = sortKeys(orderBy)
+        /** The first `limit` of the rows found, with a cursor when there are more. */
+        const pageOf = Effect.fnUntraced(function* (
+          found: ReadonlyArray<Record<string, unknown>>,
+          limit: number,
+          conditions: ListInput['where'],
+        ) {
+          const items = found.slice(0, limit)
+          const last = items.at(-1)
+          const hasMore = found.length > limit
+          const source = { model: name, scope, where: conditions, keys }
+          return {
+            items: items.map(toRecord),
+            hasMore,
+            nextCursor: hasMore && last ? yield* writeCursor(query.values, source, last) : null,
+          }
+        })
+        if (each) {
+          const { field, of, limit } = each
+          // Counted like the query that reads on from here, so that one is never refused.
+          const filter = query.matching([...where, [field, { oneOf: of }]], orderBy.length)
+          if (typeof filter === 'string') return yield* refuse(filter)
+          const place = sql<number>`row_number() over (partition by ${table[field]} order by ${sql.join(query.sorting(orderBy), sql`, `)})`
+          const ranked = drizzle
+            .select({ ...getTableColumns(table), place: place.as('place') })
+            .from(table)
+            .where(and(eq(table['scope'], scope), filter))
+            .as('ranked')
+          const rows = yield* drizzle
+            .select()
+            .from(ranked)
+            // One more than asked tells whether there is a next page.
+            .where(lte(ranked.place, limit + 1))
+            .orderBy(asc(ranked.place))
+            .pipe(Effect.orDie)
+          const found = Map.groupBy(rows as Array<Record<string, unknown>>, (row) => String(row[field]))
+          return yield* Effect.forEach(found, ([id, rows]) =>
+            Effect.map(pageOf(rows, limit, [...where, [field, id]]), (page) => ({ of: id, page })),
+          )
+        }
         const filter = query.matching(where, read === 'page' ? orderBy.length : 0)
         if (typeof filter === 'string') return yield* refuse(filter)
         const matching = and(eq(table['scope'], scope), filter)
@@ -390,7 +443,6 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         }
 
         const { limit = defaultPage, after, page: number = 1 } = page
-        const keys = sortKeys(orderBy)
         const source = { model: name, scope, where, keys }
         const at = after === undefined ? [] : yield* readCursor(query.values, source, after)
         if (at === undefined) {
@@ -401,19 +453,11 @@ export const define = (name: string, fields: Fields, actions: Actions<any> = {})
         const from = after === undefined ? undefined : past(table, keys, at)
         // One more than asked tells whether there is a next page.
         const found = yield* rows(from, limit + 1, (number - 1) * limit)
-        const items = found.slice(0, limit)
-        const last = items.at(-1)
-        const hasMore = found.length > limit
-        return {
-          items: items.map(toRecord),
-          hasMore,
-          nextCursor: hasMore && last ? yield* writeCursor(query.values, source, last) : null,
-        }
+        return yield* pageOf(found, limit, where)
       })
     }),
   )
 
-  const isReadable = (key: string) => readable.some(([field]) => field === key)
   const mapping: RowMapping = {
     links,
     isReadable,

@@ -86,7 +86,7 @@ export type ActionHandlers<Name extends string, F extends Fields, Inputs> = {
 }
 
 /** Shown by the compiler in place of the value that is wrong. */
-type Mistake<Message extends string> = { readonly mistake: Message }
+export type Mistake<Message extends string> = { readonly mistake: Message }
 
 type KeyOf<T> = T extends unknown ? keyof T : never
 

@@ -15,10 +15,10 @@ import {
   type PreparedAction,
   strict,
 } from './action.ts'
-import { define, type Definition, systemFields, Version } from './definition.ts'
+import { define, type Definition, maxList, systemFields, Version } from './definition.ts'
 import {
   type Conflict,
-  type InvalidInput,
+  InvalidInput,
   invalidInput,
   type MissingReference,
   type NotUnique,
@@ -34,8 +34,23 @@ import {
   type Stored,
   stored,
 } from './fields.ts'
-import { maxPage, type Page, PageRequest } from './page.ts'
+import { defaultPage, maxPage, type Page, PageRequest } from './page.ts'
 import type { Filter, Order } from './query.ts'
+import {
+  type AnyRelated,
+  attach,
+  Changed,
+  type CheckedLoads,
+  type LinkTo,
+  type Loaded,
+  maxLoaded,
+  prepareLoad,
+  type Related,
+  recordsWith,
+  type Source,
+  source,
+  sourceOf,
+} from './related.ts'
 
 /** Runs a named operation through the app's Domain Api, so every call is checked for access. */
 export class Operations extends Context.Service<
@@ -71,14 +86,27 @@ type DeleteResult = Effect.Effect<void, WriteError | StillReferenced, Operations
  * `List<Model>`. `where` and `orderBy` return a new query, so a query can be
  * kept and reused. Nothing runs until one of the others is yielded, or its stream is run.
  */
-interface Reads<Name extends string, F extends Fields, A, Invalid> {
+interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole>
+  extends Related<Name, F, ModelRecord<Name, F, A> & L, By, Whole> {
   /** Keeps records that meet every condition. A second `where` narrows further. */
-  readonly where: (filter: Filter<Name, F>) => Query<Name, F, A>
+  readonly where: (filter: Filter<Name, F>) => Query<Name, F, A, L, By>
   /** Sorts by the fields named, first one first. A second `orderBy` only sorts what is still equal. */
-  readonly orderBy: (order: Order<F>) => Query<Name, F, A>
+  readonly orderBy: (order: Order<F>) => Query<Name, F, A, L, By, Whole>
+  /**
+   * Loads related records with each record, under the names you give. A name such as
+   * `company` that is a link of this model loads the one record it points to. Any other
+   * name loads a page of the records that link to this one. Pass a model, or a query to
+   * choose, sort or load further. Needs the grant `List<Model>` of each model loaded.
+   */
+  readonly with: <const W extends Readonly<Record<string, AnyRelated>>>(
+    related: W & CheckedLoads<Name, F, keyof F | keyof A | keyof L | SystemField, W>,
+    options?: LoadOptions,
+  ) => Query<Name, F, A, L & Loaded<F, W>, By, Whole>
+  /** Says which link another model's `with` follows, when this one links to it more than once. */
+  readonly by: <Key extends LinkTo<F, string>>(link: Key) => Query<Name, F, A, L, Key, Whole>
   /** At most 1000 records, oldest first unless `orderBy` says otherwise. */
   readonly list: () => Effect.Effect<
-    ReadonlyArray<ModelRecord<Name, F, A>>,
+    ReadonlyArray<ModelRecord<Name, F, A> & L>,
     AccessDenied | Invalid,
     Operations
   >
@@ -88,12 +116,12 @@ interface Reads<Name extends string, F extends Fields, A, Invalid> {
    */
   readonly paginate: (
     request?: PageRequest,
-  ) => Effect.Effect<Page<ModelRecord<Name, F, A>>, AccessDenied | InvalidInput, Operations>
+  ) => Effect.Effect<Page<ModelRecord<Name, F, A> & L>, AccessDenied | InvalidInput, Operations>
   /** Every record that matches, read in batches of 250 as you take them. Access is checked on each. */
-  readonly stream: () => Stream.Stream<ModelRecord<Name, F, A>, AccessDenied | Invalid, Operations>
+  readonly stream: () => Stream.Stream<ModelRecord<Name, F, A> & L, AccessDenied | Invalid, Operations>
   /** The record `list` would give first. Fails with `NotFound` when there is none. */
   readonly first: () => Effect.Effect<
-    ModelRecord<Name, F, A>,
+    ModelRecord<Name, F, A> & L,
     AccessDenied | NotFound | Invalid,
     Operations
   >
@@ -103,10 +131,29 @@ interface Reads<Name extends string, F extends Fields, A, Invalid> {
 }
 
 /** Records chosen with `where` or sorted with `orderBy`, not read yet. */
-export interface Query<Name extends string, F extends Fields, A = {}>
-  extends Reads<Name, F, A, InvalidInput> {}
+export interface Query<
+  Name extends string,
+  F extends Fields,
+  A = {},
+  L = {},
+  By = unknown,
+  Whole = boolean,
+> extends Reads<Name, F, A, InvalidInput, L, By, Whole> {
+  /** Finds one record that the query holds. Needs the grant `List<Model>`, as all of a query does. */
+  readonly find: (
+    id: IdOf<Name>,
+  ) => Effect.Effect<ModelRecord<Name, F, A> & L, AccessDenied | NotFound | InvalidInput, Operations>
+}
 
-interface ModelMembers<Name extends string, F extends Fields, A> extends Reads<Name, F, A, never> {
+type SystemField = (typeof systemFields)[number]
+
+interface LoadOptions {
+  /** 1 to 50 records of each to-many relationship per record. 5 when left out. */
+  readonly limit?: number
+}
+
+interface ModelMembers<Name extends string, F extends Fields, A>
+  extends Reads<Name, F, A, never, {}, unknown, true> {
   readonly fields: F
   readonly definition: Definition
   /** Creates a record in the caller's scope. Needs the grant `Create<Model>`. */
@@ -226,31 +273,74 @@ const build = <Name extends string, F extends Fields, A>(
   const withMethods = (data: object): ModelRecord<Name, F, A> =>
     Object.assign(Object.create(methods), data)
 
+  const steady = <T, E>(read: Effect.Effect<T, E, Operations>) =>
+    read.pipe(
+      Effect.retry({ while: (error) => error instanceof Changed, times: 5 }),
+      Effect.catchIf((error) => error instanceof Changed, Effect.die),
+    )
+  const orNotFound = <T, E>(read: Effect.Effect<ReadonlyArray<T>, E, Operations>) =>
+    Effect.flatMap(read, ([record]) =>
+      record ? Effect.succeed(record) : Effect.fail(new NotFound({ model: name })),
+    )
   const decodeFilter = Schema.decodeUnknownExit(definition.query.where, strict)
   const decodePage = Schema.decodeUnknownEffect(PageRequest, strict)
   const decodeOrder = Schema.decodeUnknownExit(definition.query.orderBy, strict)
-  const reads = (chosen: Effect.Effect<Selection, any>): Reads<Name, F, A, any> => {
-    const run = (read: 'all' | 'first' | 'count' | 'page', page: PageRequest = {}) =>
-      Effect.flatMap(chosen, (query) => call(`List${name}`, { read, ...query, page }))
-    const readPage = (request: PageRequest) =>
-      Effect.map(run('page', request), (page: Page<object>) => ({
-        ...page,
-        items: page.items.map(withMethods),
-      }))
-    const add = (added: Exit.Exit<object, Schema.SchemaError>) =>
-      reads(
-        Effect.zipWith(chosen, checked(added), ({ where, orderBy }, more: Partial<Selection>) => ({
-          where: [...where, ...(more.where ?? [])],
-          orderBy: [...orderBy, ...(more.orderBy ?? [])],
-        })),
+  const reads = (
+    chosen: Effect.Effect<Selection, any>,
+    { loads = [], whole = false, by }: Partial<Pick<Source, 'loads' | 'whole' | 'by'>> = {},
+  ): Query<Name, F, A, any, any, any> & { readonly [source]: Source } => {
+    const run = (read: 'all' | 'first' | 'count' | 'page', page: PageRequest = {}, each?: object) =>
+      Effect.flatMap(chosen, (query) =>
+        call(`List${name}`, { read, ...query, page, ...(each ? { each } : {}) }),
       )
-    return {
+    /** Refused before anything is read, so it depends on the query and not on the data. */
+    const withinLimit = (atMost: number) => {
+      const total = atMost * recordsWith(loads)
+      if (loads.length === 0 || total <= maxLoaded) return Effect.void
+      const issue =
+        `This could load ${total} records, more than the ${maxLoaded} allowed. ` +
+        'Read smaller pages, or give with() a lower limit.'
+      return Effect.fail(new InvalidInput({ model: name, issue }))
+    }
+    const complete = (records: ReadonlyArray<object>): Effect.Effect<ReadonlyArray<any>, any, Operations> =>
+      attach(records.map(withMethods), loads)
+    const readUpTo = (atMost: number, read: 'all' | 'first') =>
+      steady(Effect.andThen(withinLimit(atMost), Effect.flatMap(run(read), complete)))
+    const readPage = Effect.fnUntraced(function* ({ limit = defaultPage, ...place }: PageRequest) {
+      yield* withinLimit(limit)
+      const page: Page<object> = yield* run('page', { ...place, limit })
+      return { ...page, items: yield* complete(page.items) }
+    }, steady)
+    const readEach: Source['readEach'] = (field, of, limit) =>
+      Effect.gen(function* () {
+        const pages: ReadonlyArray<{ of: string; page: Page<object> }> = yield* run('all', {}, { field, of, limit })
+        // Loaded for all of them at once, then given back to the page each came from.
+        const loaded = yield* complete(pages.flatMap(({ page }) => page.items))
+        let start = 0
+        return new Map(
+          pages.map(({ of, page }) => [
+            of,
+            { ...page, items: loaded.slice(start, (start += page.items.length)) },
+          ]),
+        )
+      })
+    const kept = { loads, whole, ...(by === undefined ? {} : { by }) }
+    const add = (added: Exit.Exit<object, Schema.SchemaError>, isWhole = whole) =>
+      reads(
+        Effect.zipWith(chosen, checked(added), ({ where, orderBy }, further: Partial<Selection>) => ({
+          where: [...where, ...(further.where ?? [])],
+          orderBy: [...orderBy, ...(further.orderBy ?? [])],
+        })),
+        { ...kept, whole: isWhole },
+      )
+    const query: Query<Name, F, A, any, any, any> & { readonly [source]: Source } = {
       // Checked and copied here, so later changes to the caller's object do not count.
       where: (filter) =>
         add(
           Exit.map(decodeFilter(filter), (valid) => ({
             where: Object.entries(structuredClone(valid)),
           })),
+          false,
         ),
       orderBy: (order) => {
         // Checking puts the fields in the model's order, but the caller's order decides.
@@ -260,8 +350,25 @@ const build = <Name extends string, F extends Fields, A>(
         })
         return add(Exit.map(decodeOrder(order), inOrder))
       },
-      list: () =>
-        Effect.map(run('all'), (records: ReadonlyArray<object>) => records.map(withMethods)),
+      with: (related, options) => {
+        const isTaken = (key: string) =>
+          key in fields ||
+          key in actions ||
+          systemFields.some((field) => field === key) ||
+          loads.some((load) => load.key === key)
+        const added = Object.entries(related).map(([key, from]) =>
+          prepareLoad(definition, key, sourceOf(from), isTaken, options?.limit),
+        )
+        return reads(chosen, { ...kept, loads: [...loads, ...added] }) as never
+      },
+      by: (link) => {
+        if (!definition.links.some(({ field }) => field === `${link}Id`)) {
+          throw new TypeError(`${name}.by('${link}'): ${name} has no link of that name.`)
+        }
+        return reads(chosen, { ...kept, by: link }) as never
+      },
+      [source]: { definition, ...kept, readEach },
+      list: () => readUpTo(maxList, 'all'),
       paginate: (request = {}) => Effect.flatMap(checked(decodePage(request)), readPage),
       stream: () =>
         Stream.paginate({}, (request: PageRequest) =>
@@ -270,17 +377,20 @@ const build = <Name extends string, F extends Fields, A>(
             Option.map(Option.fromNullOr(nextCursor), (after) => ({ after })),
           ]),
         ),
-      first: () =>
-        Effect.flatMap(run('first'), ([record]: ReadonlyArray<object>) =>
-          record ? Effect.succeed(withMethods(record)) : Effect.fail(new NotFound({ model: name })),
-        ),
+      first: () => orNotFound(readUpTo(1, 'first')),
+      find: (id) =>
+        orNotFound(
+          steady(Effect.map(readEach('id', [id], 1), (found) => found.get(id)?.items ?? [])),
+        ) as never,
       count: () => run('count'),
       exists: () => Effect.map(run('first'), (records: ReadonlyArray<object>) => records.length > 0),
     }
+    return query
   }
 
+  const all = reads(Effect.succeed({ where: [], orderBy: [] }), { whole: true })
   const members: ModelMembers<Name, F, A> = {
-    ...reads(Effect.succeed({ where: [], orderBy: [] })),
+    ...(all as Reads<Name, F, A, never, {}, unknown, true>),
     fields,
     definition,
     create: (input) =>

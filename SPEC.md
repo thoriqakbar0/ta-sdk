@@ -663,10 +663,13 @@ as `belongsTo(Company).inverse('purchases')` for the buyer on a deal and
 the same name is written, stored and read. The database verifies that the
 company exists in the same scope.
 
-**04.3 — Loading.** Use `.with('company', 'deals.activities')` for explicit,
-batched loading. Check paths at compile time and reflect loaded relationships
-in result types. Enforce scope and authorization at each step. Avoid a separate
-query per parent.
+**04.3 — Loading.** Use `.with({ company: Company, deals: Deal })` for explicit,
+batched loading. The related model is passed in, so both directions are checked at
+compile time with no generated code and no registry. A name that is a link loads one
+record. Any other name loads a page of the records that link back, and
+`Deal.by('seller')` says which link when there are two. Pass a query to filter, sort
+or load further, as in `Company.with({ deals: Deal.where({ stage: 'open' }) })`.
+Enforce scope and authorization at each step. Avoid a separate query per parent.
 
 **04.4 — Many-to-many links.** Manage the intermediate table automatically,
 including scoped keys and uniqueness. Use
