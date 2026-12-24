@@ -140,7 +140,9 @@ values. Restoring deleted records is not read yet.
 - **Problems.** A `problem` has a `message`, often a `next`, a `code`, and `fields` with one
   message for each wrong field, such as `{ title: 'Use at least 2 characters.' }`. An update
   and an action name a field like a create does: `title`, not `changes.title`. The words are
-  English. `problemFrom(error)` makes the same from an error you caught yourself.
+  English. `problemFrom(error)` makes the same from an error you caught yourself. A change
+  without an answer may have gone through, and the words say so. A list never says that, and
+  `problemFrom(error, 'read')` does not either.
 - **Mistakes in the page.** An error that is no answer of the app is never shown as a problem.
   `run` rejects with it, `problemFrom` throws it, and a failed list or `whoAmI` throws it
   while drawing, so an error boundary catches it.
@@ -150,7 +152,6 @@ values. Restoring deleted records is not read yet.
 ## Not built yet
 
 Live updates, showing a change before the server confirms it, noticing a log in from another
-tab before the next change, words for a read that failed that differ from those for a change,
-and words in other languages. A board, a calendar and charts are files in the
+tab before the next change, and words in other languages. A board, a calendar and charts are files in the
 [example CRM](../../examples/crm/README.md#look-at-records-another-way), not in this package. It needs React 19 and the typed client of
 [@ta-sdk/interop](../interop/README.md#typed-client). It needs no `@ta-sdk/auth`.

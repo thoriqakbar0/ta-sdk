@@ -104,7 +104,7 @@ export class SessionReader {
     } catch (error) {
       const isNobody = error instanceof Refused && error.code === 'NotLoggedIn'
       if (isNobody) return { session: { status: 'loggedOut' } }
-      const problem = knownProblem(error)
+      const problem = knownProblem(error, 'read')
       return problem ? { session: { status: 'unknown', problem } } : { thrown: { error } }
     }
   }

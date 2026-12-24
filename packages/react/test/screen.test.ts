@@ -68,6 +68,29 @@ describe('a list', () => {
     expect(back.titles()).toEqual(['new'])
   })
 
+  it('does not speak of a change when only a reading failed', async () => {
+    const { calls, show, win } = open()
+    const list = show()
+    await settle()
+    await calls[0]!.refuse(500, { message: 'Something went wrong.' })
+    expect(list.get().problem).toEqual({
+      code: undefined,
+      message: 'Something went wrong.',
+      next: 'If it keeps happening, tell whoever runs this app.',
+      fields: {},
+    })
+    void win.run(deal)
+    await settle()
+    await calls[1]!.refuse(500, { message: 'Something went wrong.' })
+    expect(win.state.get().problem?.next).toMatch(/may have gone through/)
+
+    const other = open()
+    const lost = other.show()
+    await settle()
+    await other.calls[0]!.fail(new TypeError('offline'))
+    expect(lost.get().problem?.next).toBe('Check your connection.')
+  })
+
   it('lets a late answer lose from a newer one', async () => {
     const { calls, screen, show } = open()
     const list = show()

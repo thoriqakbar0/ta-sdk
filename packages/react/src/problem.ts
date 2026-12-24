@@ -92,12 +92,22 @@ const fieldsOf = ({ code = '', detail = '' }: Refused): Readonly<Record<string, 
   return fields
 }
 
-const problemOfRefusal = (refusal: Refused): Problem => {
+/** Whether something was changed or only read. Only a change can have gone through without an answer. */
+type Tried = 'change' | 'read'
+
+const afterFault: Readonly<Record<Tried, string>> = {
+  change: 'It may have gone through. Look before you try it again.',
+  read: 'If it keeps happening, tell whoever runs this app.',
+}
+const afterSilence: Readonly<Record<Tried, string>> = {
+  change: 'Check your connection. If you changed something, look whether it went through.',
+  read: 'Check your connection.',
+}
+
+const problemOfRefusal = (refusal: Refused, tried: Tried): Problem => {
   const { code, message, next, detail } = refusal
   const fields = fieldsOf(refusal)
-  if (code === undefined) {
-    return { code, message, next: 'It may have gone through. Look before you try it again.', fields }
-  }
+  if (code === undefined) return { code, message, next: afterFault[tried], fields }
   // Without a `detail` the record is behind a private field, which this person cannot choose.
   const isTheirs = code !== 'MissingReference' || Boolean(detail)
   const words = isTheirs && Object.hasOwn(forPeople, code) ? forPeople[code]! : { message, next }
@@ -107,27 +117,23 @@ const problemOfRefusal = (refusal: Refused): Problem => {
 }
 
 /** The problem to show, or `undefined` for an error that is no answer of the app. */
-export const knownProblem = (error: unknown): Problem | undefined => {
-  if (error instanceof Refused) return problemOfRefusal(error)
+export const knownProblem = (error: unknown, tried: Tried): Problem | undefined => {
+  if (error instanceof Refused) return problemOfRefusal(error, tried)
   if (error instanceof NoAnswer) {
-    return {
-      code: 'NoAnswer',
-      message: error.message,
-      next: 'Check your connection. If you changed something, look whether it went through.',
-      fields: {},
-    }
+    return { code: 'NoAnswer', message: error.message, next: afterSilence[tried], fields: {} }
   }
   return undefined
 }
 
 /**
  * Turns a refusal of the typed client into words for a person. Any other error is a
- * mistake in the page, so it is thrown again and never shown as a problem.
+ * mistake in the page, so it is thrown again and never shown as a problem. Say `'read'` when the
+ * call changes nothing, so that nobody is told that it may have gone through.
  *
  * @experimental
  */
-export const problemFrom = (error: unknown): Problem => {
-  const problem = knownProblem(error)
+export const problemFrom = (error: unknown, tried: Tried = 'change'): Problem => {
+  const problem = knownProblem(error, tried)
   if (!problem) throw error
   return problem
 }
