@@ -9,7 +9,8 @@
     "@ta-sdk/interop/mcp": "packages/interop/src/mcp.ts",
     "@ta-sdk/core": "packages/core/src/index.ts",
     "@ta-sdk/db": "packages/db/src/index.ts",
-    "@ta-sdk/auth": "packages/auth/src/index.ts"
+    "@ta-sdk/auth": "packages/auth/src/index.ts",
+    "@ta-sdk/react": "packages/react/src/index.ts"
   },
   "same_layer": "acyclic",
   "layers": [
@@ -48,6 +49,7 @@
       ]
     },
     { "name": "Databases", "packages": ["packages/db/src/sqlite", "packages/db/src/d1"] },
+    { "name": "Pages, which know no models", "packages": ["packages/react/src"] },
     { "name": "Examples", "packages": ["packages/interop/example"] }
   ]
 }

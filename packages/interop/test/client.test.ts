@@ -343,4 +343,13 @@ describe('client', () => {
     expect(await Promise.resolve(crm)).toBe(crm)
     expect(crm.WinDeal).toBe(crm.WinDeal)
   })
+
+  it('has the name of each call on it, and its types for TypeScript alone', () => {
+    const { crm } = start()
+    expect([crm.WinDeal.operation, crm.ListDeal.operation]).toEqual(['WinDeal', 'ListDeal'])
+    expect('~types' in crm.WinDeal).toBe(false)
+    type Types = NonNullable<typeof crm.CountDeal['~types']>
+    expectTypeOf<Types['output']>().toEqualTypeOf<{ readonly count: number }>()
+    expectTypeOf<Types['code']>().toEqualTypeOf<'AccessDenied' | 'InvalidInput'>()
+  })
 })

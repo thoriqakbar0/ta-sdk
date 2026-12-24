@@ -1,0 +1,133 @@
+import {
+  createContext,
+  createElement,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import type { InputOf, ItemOf, ListOperation, Only, Operation, OutputOf, QueryOf } from './operation.ts'
+import type { Problem } from './problem.ts'
+import { Runner } from './run.ts'
+import { Screen } from './screen.ts'
+import type { Session, SignedIn, WhoAmI } from './session.ts'
+import type { State } from './state.ts'
+
+const ScreenContext = createContext<Screen | undefined>(undefined)
+
+const useScreen = () => {
+  const screen = useContext(ScreenContext)
+  if (!screen) throw new Error('Put your pages inside <OperationsProvider>.')
+  return screen
+}
+
+/** The same value on the server, where nothing has been read yet. */
+const useWatched = <T>({ watch, get }: Pick<State<T>, 'watch' | 'get'>) =>
+  useSyncExternalStore(watch, get, get)
+
+export interface OperationsProviderProps {
+  /** Who is logged in, such as `account.WhoAmI`. Leave it out in an app without log in. */
+  readonly whoAmI?: WhoAmI
+  /** What needs no grant, such as `[account.LogIn, account.LogOut]`. */
+  readonly alwaysAllowed?: ReadonlyArray<Pick<Operation, 'operation'>>
+  readonly children?: ReactNode
+}
+
+/**
+ * Goes around your pages, once. It knows who is logged in and what is on the screen.
+ * `whoAmI` and `alwaysAllowed` are read when it first appears, and not again.
+ *
+ * @experimental
+ */
+export const OperationsProvider = ({ whoAmI, alwaysAllowed, children }: OperationsProviderProps) => {
+  const [screen] = useState(() => new Screen({ whoAmI, alwaysAllowed }))
+  const { thrown } = useWatched(screen.session.state)
+  useEffect(screen.session.start, [screen])
+  if (thrown) throw thrown.error
+  return createElement(ScreenContext, { value: screen }, children)
+}
+
+/**
+ * Who is logged in. Name the type of your `whoAmI` to read more than its grants:
+ * `useSession<OutputOf<typeof account.WhoAmI>>()`.
+ *
+ * @experimental
+ */
+export const useSession = <Me extends SignedIn = SignedIn>(): Session<Me> =>
+  // Nobody checks an answer against its type, just as the typed client does not.
+  useWatched(useScreen().session.state).session as Session<Me>
+
+/**
+ * Reads who is logged in and everything on the screen again, for a button such as
+ * "Show the latest". A change through `useOperation` does it by itself.
+ *
+ * @experimental
+ */
+export const useRefresh = (): (() => Promise<void>) => useScreen().refresh
+
+export interface UsedOperation<Op extends Operation> {
+  /**
+   * Resolves with the result once the screen shows the change, or with `undefined` when it
+   * was refused, got no answer, or was busy already. It rejects only on a mistake in the page.
+   */
+  readonly run: <const Sent extends InputOf<Op>>(
+    ...input: Only<Sent, InputOf<Op>>
+  ) => Promise<OutputOf<Op> | undefined>
+  readonly isBusy: boolean
+  /** Why the last run did not work. The next run clears it. */
+  readonly problem: Problem | undefined
+  readonly clearProblem: () => void
+  /** Only for hiding or disabling a button. `run` does not look at it, because the server decides. */
+  readonly isAllowed: boolean
+}
+
+/**
+ * Runs an operation that changes something, such as `useOperation(crm.WinDeal)`. After it,
+ * everything on the screen is read again.
+ *
+ * @experimental
+ */
+export const useOperation = <Op extends Operation>(operation: Op): UsedOperation<Op> => {
+  const screen = useScreen()
+  const runner = useMemo(() => new Runner(screen, operation), [screen, operation])
+  const { isBusy, problem } = useWatched(runner.state)
+  useWatched(screen.session.state)
+  return {
+    run: runner.run as UsedOperation<Op>['run'],
+    isBusy,
+    problem,
+    clearProblem: runner.clearProblem,
+    isAllowed: screen.isAllowed(operation),
+  }
+}
+
+export interface UsedList<Item> {
+  /** `undefined` until the first answer. They stay when a later reading fails. */
+  readonly items: ReadonlyArray<Item> | undefined
+  /** Why the last reading did not work. */
+  readonly problem: Problem | undefined
+  readonly hasMore: boolean
+  /** Adds the next page to `items`. */
+  readonly more: () => void
+}
+
+/**
+ * Reads a list, and reads it again after every change through `useOperation`. Components
+ * that ask the same question share one request.
+ *
+ * @experimental
+ */
+export const useList = <Op extends ListOperation, const Sent extends QueryOf<Op> = QueryOf<Op>>(
+  operation: Op,
+  ...[query = {} as never]: Only<Sent, QueryOf<Op>>
+): UsedList<ItemOf<Op>> => {
+  const screen = useScreen()
+  const asked = screen.question(operation, query)
+  // The query is a new object on every render, so its text tells whether the question changed.
+  const question = useMemo(() => asked, [screen, operation, asked.text])
+  const { items, problem, hasMore, thrown } = useWatched(question)
+  if (thrown) throw thrown.error
+  return { items, problem, hasMore, more: question.more }
+}

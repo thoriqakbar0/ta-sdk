@@ -1,0 +1,104 @@
+# @ta-sdk/react
+
+The part of a page that is the same in every app: calling an operation, reading lists again
+after a change, saying why something was refused, and knowing what to offer. It draws
+nothing. The components are files in your app, and you change them freely.
+
+Not published, and still experimental: names and signatures may change.
+
+```tsx
+import { client } from '@ta-sdk/interop/client'
+import { type ItemOf, OperationsProvider, useList, useOperation } from '@ta-sdk/react'
+import type { Api, Auth } from './crm.ts'
+
+const crm = client<typeof Api>('/api')
+const account = client<typeof Auth>('/api/auth')
+
+const Win = ({ deal }: { deal: ItemOf<typeof crm.ListDeal> }) => {
+  const win = useOperation(crm.WinDeal)
+  return (
+    <>
+      <button
+        disabled={win.isBusy || !win.isAllowed}
+        onClick={() => win.run({ id: deal.id, revision: deal.revision })}
+      >
+        Win
+      </button>
+      {win.problem && <p role="alert">{win.problem.message} {win.problem.next}</p>}
+    </>
+  )
+}
+
+const OpenDeals = () => {
+  const { items, problem, hasMore, more } = useList(crm.ListDeal, { where: { stage: 'open' } })
+  if (!items) return <p>{problem ? problem.message : 'Loading'}</p>
+  return (
+    <>
+      {items.map((deal) => <p key={deal.id}>{deal.title} <Win deal={deal} /></p>)}
+      {hasMore && <button onClick={more}>Show more</button>}
+    </>
+  )
+}
+
+export const Page = () => (
+  <OperationsProvider whoAmI={account.WhoAmI} alwaysAllowed={[account.LogIn, account.LogOut]}>
+    <OpenDeals />
+  </OperationsProvider>
+)
+```
+
+Now guess: Ana clicks Win twice, fast. What is sent, and what does she see?
+
+One `WinDeal`. The button stays busy until every list on the screen has been read again,
+so the deal is gone from the open ones before she can click anything old. Ben, a member,
+sees the button disabled.
+
+## `isAllowed` protects nothing
+
+It only hides or disables a button. The server decides, on every call. `run` does not look
+at `isAllowed` either: run something you may not, and the server refuses it with
+`AccessDenied`, which you get as `problem`.
+
+`isAllowed` is true when `grants` holds the operation's own name, when the operation is in
+`alwaysAllowed`, or when the app has no log in. It is false until the page knows who is
+logged in. Some reads share the grant of another operation: `CountDeal` needs `ListDeal`.
+For those it always says false, so ask about the other one: `useOperation(crm.ListDeal).isAllowed`.
+
+## What to expect
+
+- **Who is logged in.** `whoAmI` is any function that gives `{ grants }`, and whatever else
+  your pages show. For nobody it gives `null`, or is refused with `NotLoggedIn`, as the
+  `WhoAmI` of [@ta-sdk/auth](../auth/README.md) is. `useSession()` tells which it is:
+  `checking`, `loggedIn` with `me`, `loggedOut`, `unknown` when the first question got no
+  answer, or `noLogin`. It is asked again after every change, and when an operation or a
+  list is refused with `AccessDenied` or `NotLoggedIn`. A lost connection logs nobody out.
+- **Without log in.** Leave `whoAmI` out, and everything is offered.
+- **Somebody else.** When anything in what `whoAmI` gives changes, the lists drop what they
+  hold and read again. So leave out values that differ each time, such as the hour.
+- **After a change.** `run` resolves with the result once the lists are read again. It
+  resolves with `undefined` when it was refused, got no answer, or was busy. When nobody
+  knows whether a change went through, the lists are read again too. Use `useOperation` for
+  changes, and call `crm.CountDeal()` directly when you only want an answer.
+- **Lists.** `items` is `undefined` until the first answer, also after the query changes. If
+  reading again fails, the old items stay and `problem` says why. After an `AccessDenied` or
+  `NotLoggedIn` they go, because this person may no longer see them. An answer to an older
+  question never replaces a newer one. Equal queries share one request. Nothing is kept once no
+  component shows the list. After three pages, a change reads those three pages again.
+- **"Show the latest".** `useRefresh()` gives a function that reads everything again. Offer
+  it after a `Conflict`.
+- **Problems.** A `problem` has a `message`, often a `next`, a `code`, and `fields` with one
+  message for each wrong field, such as `{ title: 'Use at least 2 characters.' }`. An update
+  and an action name a field like a create does: `title`, not `changes.title`. The words are
+  English. `problemFrom(error)` makes the same from an error you caught yourself.
+- **Mistakes in the page.** An error that is no answer of the app is never shown as a problem.
+  `run` rejects with it, `problemFrom` throws it, and a failed list or `whoAmI` throws it
+  while drawing, so an error boundary catches it.
+- **Clients.** Make each client once, outside your components. A new client on every render
+  is a new question every time.
+
+## Not built yet
+
+Forms and charts drawn from a model, ready-made components, live updates, showing a change
+before the server confirms it, noticing a log in from another tab before the next change, and
+words in other languages. It needs React 19 and the typed client of
+[@ta-sdk/interop](../interop/README.md#typed-client). It needs no `@ta-sdk/auth`.

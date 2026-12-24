@@ -63,7 +63,7 @@ export interface CallOptions {
  * The app refuses what an operation does not take. TypeScript alone would let a whole
  * record through where only its `id` and `revision` fit, so this names what is too much.
  */
-type NothingElse<Sent, Input> = unknown extends Input
+export type NothingElse<Sent, Input> = unknown extends Input
   ? unknown
   : Sent extends Date | ReadonlyArray<unknown>
     ? unknown
@@ -89,6 +89,10 @@ export interface Call<Input, Output, Code extends string> {
   ): Promise<Output>
   /** Whether this operation was refused. The type then knows every `code` it can have. */
   readonly refused: (error: unknown) => error is Refused<Code | CommonCode>
+  /** Its name, such as `WinDeal`. */
+  readonly operation: string
+  /** Only for TypeScript: what this call takes and gives. */
+  readonly '~types'?: CallTypes<Input, Output, Code>
 }
 
 /** Every operation of one API, under the name of its route. */
@@ -191,7 +195,7 @@ export const client = <Api extends Served>(
       return unlessAborted(send(JSON.stringify(input), signal), signal)
     }
     const refused = (error: unknown) => error instanceof Refused && error.operation === operation
-    return Object.assign(run, { refused })
+    return Object.assign(run, { refused, operation })
   }
 
   const calls = new Map<string, ReturnType<typeof callTo>>()

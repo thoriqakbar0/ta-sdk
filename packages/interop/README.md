@@ -130,6 +130,8 @@ every call to it stops compiling.
 - **Stopping.** `crm.ListDeal(input, { signal })` takes an `AbortSignal`. The
   promise rejects with the signal's own reason. If nothing was sent yet, nothing is.
   Otherwise the app may still finish what it started.
+- **Its name.** `crm.WinDeal.operation` is `'WinDeal'`, for code that takes any operation,
+  such as the hooks of [@ta-sdk/react](../react/README.md).
 - **In one process.** `client<typeof Api>('http://localhost/api', { fetch })` with the
   `fetch` of `Api.serve(App)` runs the same checks with no network, which suits tests.
 
