@@ -130,8 +130,8 @@ amounts are shown. Choosing another one converts nothing.
 - **The outline.** `Api.outline` says what the API offers, and the page reads it from
   `/outline`. The API gives it to nobody by itself. [server.ts](../page/server.ts) gives it to
   everybody, and says why.
-- **Find** looks through the newest 250 records of each model. The API has no text search
-  yet, so a list has filters and no search box.
+- **Find** looks through the newest 250 records of each model. The pages do
+  not use the API's `contains` filter yet, so a list has filters and no search box.
 - **Labels** come from the names in the model: `closesOn` reads "Closes on".
   [words.ts](../page/lib/words.ts) makes them.
 - **Forms** send only what the person changed. What they may not see stays as it is, and a new
