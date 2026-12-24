@@ -126,9 +126,12 @@ export const AccessLive = Layer.effect(
       const { input } = payload as { readonly input?: unknown }
       const needed = [own, ...Context.get(rpc.annotations, InputGrants)(input)]
       if (!found) return yield* new AccessDenied({ operation: own })
-      const { grants, branches = [] } = found
-      // Only this decides where a call may work, whatever the evidence says about it.
-      const { within: _, ...actor }: typeof Actor.Type = found.actor
+      const { actor, grants, branches = [] } = found
+      // Dropping it would give the whole scope to somebody the app meant to keep to a branch.
+      if ('within' in actor) {
+        const wrong = 'AccessEvidence gave an actor with `within`, which only Access sets.'
+        return yield* Effect.die(new TypeError(`${wrong} Give them in \`branches\`, each with its grants.`))
+      }
       const missing = needed.find((grant) => !grants.has(grant))
       if (missing === undefined) return yield* Effect.provideService(handler, CurrentActor, actor)
 

@@ -1,5 +1,6 @@
 import * as Domain from '@alchemy.run/domain'
 import { expect, expectTypeOf, it } from '@effect/vitest'
+import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import type * as Rpc from 'effect/rpc/Rpc'
@@ -284,14 +285,22 @@ it.live('never narrows an operation whose own grant is for everything, and names
   }),
 )
 
-it.live('takes no branch from the actor the evidence gives', () =>
+it.live('stops with the reason when the evidence puts branches on the actor', () =>
   Effect.gen(function* () {
-    const claimed = { ...actor, within: ['paris'] }
-    expect(yield* inBranches({ actor: claimed, grants: new Set(['ListUnit']) })('ListUnit')).toEqual(actor)
+    const claimed = { ...actor, within: ['berlin'] }
     const branches = [{ within: 'berlin', grants: new Set(['ListUnit']) }]
-    const run = inBranches({ actor: claimed, grants: none, branches })
-    expect(yield* run('ListUnit')).toEqual({ ...actor, within: ['berlin'] })
-  }),
+    const handled = Effect.succeed('ran')
+    for (const found of [{ actor: claimed, grants: new Set(['ListUnit']) }, { actor: claimed, grants: none, branches }]) {
+      const run = inBranches(found)
+      expect((yield* Effect.exit(run('ListUnit')))._tag).toBe('Failure')
+      const check = yield* Access.pipe(
+        Effect.provide(AccessLive.pipe(Layer.provide(Layer.succeed(AccessEvidence, { resolve: () => Effect.succeed(found) })))),
+      )
+      const call = { headers: {}, payload: {}, rpc: { _tag: 'ListUnit', annotations: Context.empty() } }
+      const exit = yield* Effect.exit((check as any)(handled, call))
+      expect(String((exit as any).cause)).toContain('Give them in `branches`')
+    }
+  }).pipe(Effect.scoped) as Effect.Effect<void>,
 )
 
 it('does not compile into an app until evidence is supplied', () => {

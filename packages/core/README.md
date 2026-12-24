@@ -21,7 +21,7 @@ not published, and names marked `@experimental` may change.
   branch counts when its grants, together with those for the whole scope, cover all that the call
   needs. Two branches never add up. An operation whose own grant is held for the whole scope is never
   narrowed: when another grant it needs is held only in a branch, it fails with `AccessDenied` for that one.
-  A `within` that the evidence puts on the actor is dropped.
+  Evidence that puts `within` on the actor stops the call with an error, because it belongs in `branches`.
 - `optional` turns `NotFound` into `null` and keeps every other failure.
 - `error` declares a business failure. `publicError` gives the view of any
   failure that is safe to send to a caller.
