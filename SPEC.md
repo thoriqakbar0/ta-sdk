@@ -682,9 +682,11 @@ company exists in the same scope.
 **04.2.1 — Trees.** `parent: belongsTo(itself).nullable()` links a model to itself, because its
 own name does not exist yet while it is declared. The database refuses a change that would put a
 record under itself, in the same transaction as the change, with `UnderItself`.
-`Unit.where({ parentId: { within: id } })` finds every record below `id`. Filtering another
-model by a branch, as in all projects of a region, is open: it tells the caller about the tree,
-so decide first which grant it needs.
+`Unit.where({ parentId: { within: id } })` finds every record below `id`.
+`Project.where({ unitId: { within: id } })` finds the projects of that unit and of every unit below
+it, in one query, also in a count. The answer tells the caller about the tree, so it needs the grant
+`ListUnit` beside `ListProject`, as loading the units would. An ID of another scope finds nothing.
+It needs exactly one readable link of `Unit` to itself. With two, naming the tree to follow is open.
 
 **04.3 — Loading.** Use `.with({ company: Company, deals: Deal })` for explicit,
 batched loading. The related model is passed in, so both directions are checked at

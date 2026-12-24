@@ -4,7 +4,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import type * as Rpc from 'effect/rpc/Rpc'
 import * as Schema from 'effect/Schema'
-import { Access, AccessEvidence, AccessLive, CurrentActor, SharedGrant } from '@ta-sdk/core'
+import { Access, AccessEvidence, AccessLive, CurrentActor, InputGrants, SharedGrant } from '@ta-sdk/core'
 
 // A server-only app: one action, no auth, tenancy or db package.
 class ReportSent extends Domain.Event('ReportSent', {
@@ -142,6 +142,45 @@ it.live('checks the grant an operation shares, and not the one it is named after
       AccessLive.pipe(
         Layer.provide(evidence),
         Layer.provideMerge(Counted.layer(CountReports.toLayer(Effect.succeed(() => Effect.succeed(3))))),
+        Layer.provide(Domain.InMemory),
+      ),
+    ),
+  )
+})
+
+it.live('also checks the grants that the input asks for, before the handler runs', () => {
+  let ran = 0
+  class ReadReports extends Domain.Query('ReadReports', {
+    middleware: [Access],
+    input: { by: Schema.optionalKey(Schema.String) },
+    success: Schema.Int,
+  }) {
+    static override readonly rpc = (super.rpc as Rpc.Rpc<string>).annotate(InputGrants, ({ by }) =>
+      by === undefined ? [] : [`Read${by}`],
+    )
+  }
+  class Read extends Domain.Model('Read', { aggregates: [], queries: [ReadReports] }) {}
+  class ReadApi extends Domain.Api('ReadApi', { model: Read }) {}
+  const evidence = Layer.succeed(AccessEvidence, {
+    resolve: (headers) =>
+      Effect.succeed({ actor: { id: 'ana' }, grants: new Set((headers['x-actor'] ?? '').split(' ')) }),
+  })
+  const handler = ReadReports.toLayer(Effect.succeed(() => Effect.sync(() => (ran += 1))))
+  return Effect.gen(function* () {
+    const read = yield* ReadApi.clientInProcess
+    expect(yield* read.ReadReports({}, as('ReadReports'))).toBe(1)
+    expect(yield* read.ReadReports({ by: 'People' }, as('ReadReports ReadPeople'))).toBe(2)
+    const refused = yield* Effect.flip(read.ReadReports({ by: 'People' }, as('ReadReports')))
+    expect(refused).toMatchObject({ _tag: 'AccessDenied', operation: 'ReadPeople' })
+    const neither = yield* Effect.flip(read.ReadReports({ by: 'People' }, as('ReadPeople')))
+    expect(neither).toMatchObject({ _tag: 'AccessDenied', operation: 'ReadReports' })
+    expect(ran).toBe(2)
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      AccessLive.pipe(
+        Layer.provide(evidence),
+        Layer.provideMerge(Read.layer(handler)),
         Layer.provide(Domain.InMemory),
       ),
     ),

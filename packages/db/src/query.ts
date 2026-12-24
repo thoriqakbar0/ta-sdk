@@ -6,15 +6,15 @@ import {
   type AnyField,
   type Fields,
   isOrdered,
-  isOwnLink,
   type OwnLink,
   type PublicRecord,
+  treeOf,
 } from './fields.ts'
 import { sortKeys } from './page.ts'
 import { andBelow } from './tree.ts'
 
 /** Tests beside plain equality. All that are given must hold. */
-type Tests<Value, Ordered, Own> = {
+type Tests<Value, Ordered, Tree> = {
   /** Anything but this value. A record with an empty field matches too, unless this is `null`. */
   readonly not?: Value
   /** Any one of these values. */
@@ -27,14 +27,18 @@ type Tests<Value, Ordered, Own> = {
       readonly max?: NonNullable<Value>
     }
   : {}) &
-  (Own extends true
+  (Tree extends true
     ? {
-        /** This record or any below it. So `parentId: { within: id }` finds everything below `id`. */
+        /**
+         * This record or any below it. So `parentId: { within: id }` finds everything below `id`, and
+         * `unitId: { within: id }` what belongs to that unit or to any below it. A link to another
+         * model also needs the grant `List<Model>` of that model.
+         */
         readonly within?: NonNullable<Value>
       }
     : {})
 
-type Condition<Value, Ordered, Own = false> = Value | Tests<Value, Ordered, Own>
+type Condition<Value, Ordered, Tree = false> = Value | Tests<Value, Ordered, Tree>
 
 type Types<F extends AnyField> = F['~types']
 type IsOrdered<F extends AnyField> = Types<F>['kind'] extends 'ordered'
@@ -51,13 +55,17 @@ type ReadableKey<F extends Fields> = {
   [K in keyof F]: Types<F[K]>['access'] extends 'private' ? never : K
 }[keyof F]
 
+/** Whether this field is a link along which one record can be below another. */
+type HasTree<Name extends string, F extends Fields, K extends keyof F> =
+  K extends OwnLink<Name, F> ? true : Types<F[K]>['kind'] extends 'treeLink' ? true : false
+
 /** What `where` takes: any field a caller may read, and every condition must hold. */
 export type Filter<Name extends string, F extends Fields> = {
   readonly id?: Condition<PublicRecord<F, Name>['id'], false>
   readonly revision?: Condition<number, true>
   readonly createdAt?: Condition<Date, true>
   readonly updatedAt?: Condition<Date, true>
-} & { readonly [K in ReadableKey<F>]?: Condition<Comparable<F[K]>, IsOrdered<F[K]>, K extends OwnLink<Name, F> ? true : false> }
+} & { readonly [K in ReadableKey<F>]?: Condition<Comparable<F[K]>, IsOrdered<F[K]>, HasTree<Name, F, K>> }
 
 /** What `orderBy` takes. The first field named counts most. */
 export type Order<F extends Fields> = {
@@ -73,27 +81,27 @@ const dialect = new SQLiteDialect()
 interface Filterable {
   readonly value: Schema.Codec<any>
   readonly ordered: boolean
-  /** Whether it points to its own model. */
-  readonly own?: boolean
+  /** Whether it points into a tree. */
+  readonly inTree?: boolean
 }
 
 const isGiven = Schema.makeFilter((tests: object) => Object.keys(tests).length > 0, {
   expected: 'a value, or at least one of not, oneOf, min and max',
 })
-const isGivenOwn = Schema.makeFilter((tests: object) => Object.keys(tests).length > 0, {
+const isGivenInTree = Schema.makeFilter((tests: object) => Object.keys(tests).length > 0, {
   expected: 'a value, or at least one of not, oneOf and within',
 })
 
-const condition = ({ value, ordered, own = false }: Filterable, canBeEmpty: boolean): Schema.Codec<any> => {
+const condition = ({ value, ordered, inTree = false }: Filterable, canBeEmpty: boolean): Schema.Codec<any> => {
   const comparable = canBeEmpty ? Schema.NullOr(value) : value
   const limit = Schema.optionalKey(value)
   const tests = Schema.Struct({
     not: Schema.optionalKey(comparable),
     oneOf: Schema.optionalKey(Schema.Array(comparable)),
     ...(ordered ? { min: limit, max: limit } : {}),
-    ...(own ? { within: limit } : {}),
+    ...(inTree ? { within: limit } : {}),
   })
-  return Schema.Union([comparable, tests.check(own ? isGivenOwn : isGiven)]) as never
+  return Schema.Union([comparable, tests.check(inTree ? isGivenInTree : isGiven)]) as never
 }
 
 /** Turns what callers pass to `where` and `orderBy` into SQL, for the fields they may read. */
@@ -102,6 +110,12 @@ export const prepareQuery = (
   id: Schema.Codec<any>,
   table: SQLiteTable & Record<string, any>,
 ) => {
+  const trees = new Map(
+    readable.flatMap(([key, field]) => {
+      const tree = treeOf(key, field, table)
+      return tree ? [[key, tree] as const] : []
+    }),
+  )
   const instant = { value: Schema.Date, ordered: true }
   const conditions = {
     id: condition({ value: id, ordered: false }, false),
@@ -112,7 +126,7 @@ export const prepareQuery = (
       readable.map(([key, field]) => [
         key,
         condition(
-          { value: field.type, ordered: isOrdered(field.settings.type), own: isOwnLink(field) },
+          { value: field.type, ordered: isOrdered(field.settings.type), inTree: trees.has(key) },
           field.settings.optional || field.settings.nullable,
         ),
       ]),
@@ -149,6 +163,7 @@ export const prepareQuery = (
 
   const matches = (key: string, given: any): ReadonlyArray<SQL | undefined> => {
     const column = table[key]
+    const tree = trees.get(key)
     const isTests = typeof given === 'object' && given !== null && !(given instanceof Date)
     if (!isTests) return [equals(column, given)]
     return [
@@ -156,11 +171,19 @@ export const prepareQuery = (
       'oneOf' in given ? oneOf(column, given.oneOf) : undefined,
       'min' in given ? gte(column, given.min) : undefined,
       'max' in given ? lte(column, given.max) : undefined,
-      'within' in given ? sql`${column} in ${andBelow(table, key, given.within)}` : undefined,
+      tree && 'within' in given
+        ? sql`${column} in ${andBelow(tree.table, tree.field, given.within)}`
+        : undefined,
     ]
   }
 
   return {
+    /** The other models whose tree these conditions follow. */
+    treesIn: (filters: ReadonlyArray<readonly [string, unknown]>) =>
+      filters.flatMap(([key, given]) => {
+        const of = trees.get(key)?.of
+        return of && typeof given === 'object' && given !== null && 'within' in given ? [of] : []
+      }),
     keys: Object.keys(conditions),
     where: optional(conditions),
     orderBy: optional(Object.fromEntries(Object.keys(conditions).map((key) => [key, direction]))),
