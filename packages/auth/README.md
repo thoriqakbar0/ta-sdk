@@ -78,8 +78,9 @@ outside. Its own object is `Auth.native`, for your server's code.
 - **Known emails.** `LogIn` does not tell whether an email is known. `SignUp` does,
   through `EmailTaken`.
 - **Many tries.** Better Auth limits tries only when `NODE_ENV` is `production`, and
-  counts them in the memory of one process. With several processes, put a limit in
-  front of it too.
+  counts them in the memory of one process. It counts by the caller's address, from the
+  `X-Forwarded-For` header. When it finds none, everybody shares one count, so a few
+  wrong passwords can make others wait. Set a limit in front of the app as well.
 - **Tables.** `Auth.createTables()` creates the ones that are missing, for local use
   until migrations exist.
 
