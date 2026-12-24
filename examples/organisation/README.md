@@ -48,6 +48,10 @@ Settings tab shows both, and the budgets use the same function for their currenc
   without deciding their settings.
 - The currency is only how budgets are shown. Choosing another one converts nothing.
 
+No page adds up budgets. Berlin may count in dollars and London in pounds, and pounds plus dollars is
+no amount of anything. Every number here counts records instead. The example CRM has one currency, so
+it [does add up](../crm/README.md#say-what-deals-are-worth).
+
 To add a setting, add it to `settings`, to the fields and to `configure` in `organisation.ts`, and
 write a note for it in [page/unit-settings.tsx](page/unit-settings.tsx).
 

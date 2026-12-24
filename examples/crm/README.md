@@ -26,6 +26,7 @@ const pages = {
     <ListScreen
       of={crm.ListDeal}
       values={{ amount: (deal) => <Money amount={deal.amount} /> }}
+      sum={worth}
       Form={DealForm}
       views={{ calendar: false }}
     />
@@ -36,13 +37,14 @@ const pages = {
 | To change | Do this |
 | --- | --- |
 | How a value looks, in its column and in the record | `values` |
+| What each column of the board adds up | `sum`: [see below](#say-what-deals-are-worth) |
 | When an action such as Win is offered | `applies` |
 | Where an action leads on the board | `leadsTo`, for actions with a `run` function: [see below](#look-at-records-another-way) |
 | The list, board or calendar | `views`: your own component, or `false` to leave it out |
 | What stands above the records | `top`, any component of yours |
 | The form to add and edit | `Form`, a component that takes the props of [record-form.tsx](../page/components/record-form.tsx) |
 | A whole page | Put your own component in `pages` instead of `<ListScreen>`, or `false` to leave it out, also of Find and of links. `Overview` and `Settings` are pages too |
-| The charts on the first page | `Overview: <Overview>…</Overview>` in `pages`, with your own charts inside |
+| The charts on the first page | `Overview: <Overview>…</Overview>` in `pages`, with your own charts inside. `sums` adds what a number adds up to |
 | Colors, the font and round corners, light and dark | [theme.css](../page/public/theme.css) |
 | Everything else | The component's own file in [examples/page/components](../page/components) |
 
@@ -65,6 +67,33 @@ the Back button brings you to the same one.
 
 An action with `set` says by itself where it leads. One with `run` decides in its code, so the
 app says it: `leadsTo={{ win: 'won' }}`, or `null` for no state. Leave one out, and no card can be moved by it.
+
+## Say what deals are worth
+
+The app names a number field once, in [page/money.tsx](page/money.tsx), and how to say its sum:
+
+```tsx
+export const worth: SumOf<typeof crm.ListDeal> = {
+  field: 'amount',
+  draw: (sum) => <Money amount={sum} unknown=", currency not known" />,
+}
+```
+
+Then each place asks for it in one line, and a place that does not ask has none:
+
+| Where | What to write |
+| --- | --- |
+| Beside each column of the board | `<ListScreen of={crm.ListDeal} sum={worth} />` |
+| A number and a chart by state on the first page | `<Overview sums={{ Deal: worth }} />` |
+| In a page of your own | `<ByState of={crm.ListDeal} sum={worth} />`, or `<Total model={model} sum={worth} />` |
+
+- **The database adds up**, so the sum covers every deal and not only those on the screen. The
+  board follows its filters. Expose `aggregate` on the model, as `Deal` does in [crm.ts](crm.ts).
+- **One call** for a number, a chart or a board, whatever the number of columns. It takes 39 states at most.
+- **Who may not list deals sees no sum of them.** It needs the same grant as the list.
+- **A sum that is refused or lost reads "Not added up"**, and never 0. The page says why.
+- **Never add up different currencies.** Here a workspace has one. In the
+  [example organisation](../organisation/README.md) each unit may have its own, so it shows no sums.
 
 ## Settings
 
@@ -92,5 +121,5 @@ amounts are shown. Choosing another one converts nothing.
   typed.
 
 Not built yet: restoring deleted records, saved views, and settings for one person. The API
-cannot do these yet: add up amounts, change your name or password, rename a workspace, invite
+cannot do these yet: change your name or password, rename a workspace, invite
 people, and switch workspace.
