@@ -55,6 +55,12 @@ export const readQuery = (model: Model, query: Query, trees = noTrees) => {
   }
 }
 
+/** Every filter of a query, for numbers and charts of some of the records. */
+export const filtersIn = (model: Model, query: Query, trees = noTrees) => {
+  const { filters, state } = readQuery(model, query, trees)
+  return { ...filters, ...state }
+}
+
 /** The same query with one value changed. Without a value, that one goes. */
 export const withValue = (query: Query, name: string, value: string | undefined): Query => {
   const { [name]: _, ...others } = query

@@ -8,17 +8,19 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Api } from '../crm.ts'
 import { linkTo, readAddress } from 'example-page/lib/address.ts'
+import { statesWithin } from 'example-page/lib/counts.ts'
 import { stateBars, ticksFor, weeksAround } from 'example-page/lib/chart.ts'
 import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from 'example-page/lib/days.ts'
 import { matching, pagesAndActions } from 'example-page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from 'example-page/lib/form.ts'
-import { readQuery, withSort, withValue } from 'example-page/lib/list-query.ts'
+import { filtersIn, readQuery, withSort, withValue } from 'example-page/lib/list-query.ts'
 import { ModelsContext, treesIn } from 'example-page/lib/models.ts'
 import { movesFor, movesOf } from 'example-page/lib/moves.ts'
 import { LeftOutContext, pageName, pageOf, SettingsContext, usePageModels } from 'example-page/lib/pages.ts'
 import { LinkNames } from 'example-page/components/link-names.tsx'
-import { Overview } from 'example-page/components/overview.tsx'
+import { Overview, saySummed } from 'example-page/components/overview.tsx'
 import { Value } from 'example-page/components/value.tsx'
+import { readSums, type SumOf, summedField } from 'example-page/lib/sums.ts'
 import { nameOf, sayAgo, textOf } from 'example-page/lib/values.ts'
 import { readView, viewsOf, withView } from 'example-page/lib/views.ts'
 import { labelOf, manyOf, verbOf } from 'example-page/lib/words.ts'
@@ -397,6 +399,86 @@ describe('the overview', () => {
     const ofOne = stateBars(deal, state, () => 1, true, { companyId: 'company_1' })
     expect(ofOne[0]!.link).toContain('companyId=company_1&')
     expect(stateBars(deal, state, () => 1, false).map(({ link }) => link)).toEqual([undefined, undefined])
+  })
+})
+
+describe('a sum', () => {
+  it('is one call for all the columns, with how many records it covers', async () => {
+    const calls: Array<unknown> = []
+    const answers: Record<string, number | null> = {
+      all: 3,
+      filled: 2,
+      'count 0': 2,
+      'sum 0': 700,
+      'count 1': 1,
+      'sum 1': 0,
+    }
+    const aggregate = async (input: unknown) => {
+      calls.push(input)
+      return answers
+    }
+    const read = readSums(Object.assign(aggregate, { operation: 'AggregateDeal' }))
+    const field = { name: 'amount', type: 'integer' }
+    const asked = { field, where: { companyId: 'company_1' }, parts: [{ stage: 'won' }, { stage: 'lost' }] }
+    const parts = [{ count: 2, sum: 700 }, { count: 1, sum: 0 }]
+    expect(await read(asked)).toEqual([{ all: 3, empty: 1, parts }])
+    expect(calls).toEqual([
+      {
+        where: { companyId: 'company_1' },
+        aggregates: {
+          all: { kind: 'count' },
+          filled: { kind: 'count', where: { amount: { min: Number.MIN_SAFE_INTEGER } } },
+          'count 0': { kind: 'count', where: { stage: 'won' } },
+          'sum 0': { kind: 'sum', field: 'amount', where: { stage: 'won' } },
+          'count 1': { kind: 'count', where: { stage: 'lost' } },
+          'sum 1': { kind: 'sum', field: 'amount', where: { stage: 'lost' } },
+        },
+      },
+    ])
+    // An answer that is no number never reads as 0.
+    await expect(read({ ...asked, parts: [{}, {}, {}] })).rejects.toThrow('came back as undefined.')
+  })
+
+  it('says how many records it leaves out because they hold no number', () => {
+    const amount = deal.fields.find(({ name }) => name === 'amount')!
+    const say = (all: number, empty: number, name = '') => saySummed({ all, empty }, deal, amount, { query: {}, name })
+    expect(say(3, 0)).toBe('All 3 deals, added up')
+    expect(say(3, 2)).toBe('1 of 3 deals, added up. 2 have no amount')
+    expect(say(3, 1, 'in Nordics')).toBe('2 of 3 deals in Nordics, added up. 1 has no amount')
+    expect(say(0, 0)).toBe('There are no deals yet')
+  })
+
+  it('of some states has only those', () => {
+    const state = deal.state!
+    expect(filtersIn(deal, { stage: 'won', companyId: 'company_1' })).toEqual({ stage: 'won', companyId: 'company_1' })
+    expect(statesWithin(state, {})).toEqual(['lead', 'proposal', 'won', 'lost'])
+    expect(statesWithin(state, { stage: 'won', companyId: 'company_1' })).toEqual(['won'])
+    const bars = stateBars(deal, state, (value) => (value === 'won' ? 5 : undefined), true)
+    expect(bars.map(({ name }) => name)).toEqual(['Won'])
+  })
+
+  it('takes a number of the model, and shows nothing where the app adds nothing up', () => {
+    expect(summedField(deal, { field: 'amount' })?.name).toBe('amount')
+    expect(summedField(deal, { field: 'title' })).toBeUndefined()
+    expect(summedField(deal, undefined)).toBeUndefined()
+    expect(summedField({ ...deal, aggregate: undefined }, { field: 'amount' })).toBeUndefined()
+    const crm = client<typeof Api>('http://crm.example')
+    const right: SumOf<typeof crm.ListDeal> = { field: 'amount' }
+    // @ts-expect-error A title holds no number.
+    const wrong: SumOf<typeof crm.ListDeal> = { field: 'title' }
+    expect([right, wrong]).toHaveLength(2)
+  })
+
+  it('has a place on the overview only where the app asks for it, and only for who may list', () => {
+    const waiting = (shown: ReadonlyArray<Model>, sums?: Readonly<Record<string, { field: string }>>) =>
+      drawn(shown, createElement(Overview, sums ? { sums } : {})).match(/overview-waiting/g)?.length ?? 0
+    const sums = { Deal: { field: 'amount' } }
+    expect(waiting(models, sums) - waiting(models)).toBe(1)
+    // Without a state there is one number, and no chart.
+    const stateless = models.map((model) => (model === deal ? { ...deal, state: undefined } : model))
+    expect(waiting(stateless, sums) - waiting(stateless)).toBe(1)
+    const others = models.filter(({ name }) => name !== 'Deal')
+    expect(waiting(others, sums)).toBe(waiting(others))
   })
 })
 

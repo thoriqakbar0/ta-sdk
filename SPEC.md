@@ -752,7 +752,8 @@ in any filter needs the same extra grant as in the query itself. It takes the fi
 `where` takes: `sum` and `avg` numbers, `min` and `max` also dates and datetimes. Empty
 fields are left out. Over nothing `count` and `sum` give 0, and the others `null`. A sum of an
 `integer` field is exact, or the call fails with `SumTooLarge`. One call takes 1 to 40
-aggregates. Paths through a link, such as `sum('deals.amount')`, and results beside each
+aggregates. The [example CRM](examples/crm/README.md#say-what-deals-are-worth) shows such sums on
+its board and first page. Paths through a link, such as `sum('deals.amount')`, and results beside each
 loaded record, as in the example under 04.8, are still open.
 
 **04.8 — Field selection.** Infer the result from `.select()` and nested

@@ -4,8 +4,10 @@ import { statesOf, useStateCounts } from '../lib/counts.ts'
 import type { ListQuery } from '../lib/list-query.ts'
 import { type Move, movesFor, movesOf } from '../lib/moves.ts'
 import { useMoving } from '../lib/moving.ts'
+import { toSay } from '../lib/problems.ts'
+import { drawSum, sayEmpty, type Sum, summedField, useStateSums } from '../lib/sums.ts'
 import { nameOf } from '../lib/values.ts'
-import { capital, labelOf, manyOf, verbOf } from '../lib/words.ts'
+import { capital, labelOf, manyOf, oneOf, verbOf } from '../lib/words.ts'
 import { BoardCard } from './board-card.tsx'
 import { BoardColumn } from './board-column.tsx'
 import { Dialog } from './dialog.tsx'
@@ -36,9 +38,29 @@ const useColumns = ({ list }: Model, state: Field, { filters, sort }: ListQuery)
     return { value, records: items as ReadonlyArray<Saved> | undefined, ...rest }
   })
 
+/**
+ * How many records each column has, and what they add up to if the app asks for it. Then both
+ * come from one call, so that a sum covers just the records counted beside it.
+ */
+const useColumnNumbers = (model: Model, sum: Sum | undefined, filters: ListQuery['filters']) => {
+  const field = summedField(model, sum)
+  const counts = useStateCounts(field ? { ...model, count: undefined } : model, filters)
+  const { sums, in: inState, problem } = useStateSums(model, sum, filters)
+  if (!sum || !field) {
+    return { countIn: counts.in, sumIn: () => undefined, note: '', problem: counts.problem }
+  }
+  const sumIn = (value: string | null) => {
+    if (problem) return 'Not added up'
+    const its = inState(value)
+    return its && drawSum(sum, its.sum)
+  }
+  const note = sums?.empty ? `Not every ${oneOf(model)} is in a sum: ${sayEmpty(sums.empty, field)}.` : ''
+  return { countIn: (value: string | null) => inState(value)?.count, sumIn, note, problem }
+}
+
 function Columns({ model, state, parts, place, query, opened, onShown }: ViewProps & { state: Field }) {
   const columns = useColumns(model, state, query)
-  const counts = useStateCounts(model, query.filters)
+  const numbers = useColumnNumbers(model, parts.sum, query.filters)
   const stateLabel = labelOf(state).toLowerCase()
   const nameOfState = (value: unknown) => (value ? capital(String(value)) : `No ${stateLabel}`)
   const [said, setSaid] = useState('')
@@ -69,17 +91,19 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
   }
 
   const problem = columns.find((column) => column.problem)?.problem
-  const refusal = problem && (
-    <Refusal problem={problem}>
-      <TryAgain />
-    </Refusal>
-  )
+  const refusals = (problems: Parameters<typeof toSay>[0]) =>
+    toSay(problems).map((one) => (
+      <Refusal key={`${one.message} ${one.next}`} problem={one}>
+        <TryAgain />
+      </Refusal>
+    ))
   if (columns.some((column) => !column.records && !column.problem)) {
     return <p className="list-note list-loading">Loading</p>
   }
   if (records.length === 0) {
+    if (problem) return refusals([problem])
     const isNarrowed = Object.keys(query.filters).length > 0
-    return refusal || <NoRecords model={model} place={place} isNarrowed={isNarrowed} />
+    return <NoRecords model={model} place={place} isNarrowed={isNarrowed} />
   }
 
   // A card that is gone cannot be dropped any more, also when nobody let go of it yet.
@@ -91,7 +115,7 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
   const homeless = Object.values(refused).filter(({ record }) => !onBoard.has(record.id))
   return (
     <LinkNames fields={facts} records={records}>
-      {refusal}
+      {refusals([problem, numbers.problem])}
       {homeless.map(({ record, problem }) => (
         <Refusal
           key={record.id}
@@ -102,6 +126,7 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
       <p className="only-heard" role="status">
         {said}
       </p>
+      {numbers.note && <p className="quiet">{numbers.note}</p>}
       <div className="board" role="group" aria-label={`${capital(manyOf(model))} by ${stateLabel}`}>
         {columns.map(({ value, records: its, hasMore, more }) => {
           const target = movesOfDragged.find(({ to }) => to === value)
@@ -110,7 +135,8 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
               key={value}
               name={nameOfState(value)}
               state={value}
-              count={counts.in(value)}
+              count={numbers.countIn(value)}
+              sum={numbers.sumIn(value)}
               isRead={its !== undefined}
               drag={dragged && (target ? 'here' : 'not here')}
               onDrop={() => {

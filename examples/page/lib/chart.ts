@@ -12,23 +12,23 @@ export interface Bar {
   readonly link?: string | undefined
 }
 
-/** A bar for each state. No list can show only the records without a state, so that bar has no link. */
+/** A bar for each state that has a value. No list can show only the records without a state, so that bar has no link. */
 export const stateBars = (
   model: Model,
   state: Field,
-  countIn: (value: string | null) => number | undefined,
+  valueIn: (value: string | null) => number | undefined,
   hasPage: boolean,
   /** What else narrows the records, as in the address. */
   query: Readonly<Record<string, string>> = {},
 ): ReadonlyArray<Bar> =>
-  statesOf(state).map((value) => ({
-    name: value === null ? `No ${labelOf(state).toLowerCase()}` : capital(value),
-    value: countIn(value) ?? 0,
-    link:
-      value === null || !hasPage
-        ? undefined
-        : linkTo({ page: pageOf(model), query: { ...query, [state.name]: value } }),
-  }))
+  statesOf(state).flatMap((one) => {
+    const value = valueIn(one)
+    if (value === undefined) return []
+    const name = one === null ? `No ${labelOf(state).toLowerCase()}` : capital(one)
+    const isListed = one !== null && hasPage
+    const itsQuery = { ...query, [state.name]: one ?? '' }
+    return [{ name, value, link: isListed ? linkTo({ page: pageOf(model), query: itsQuery }) : undefined }]
+  })
 
 const steps = [1, 2, 5]
 

@@ -22,6 +22,7 @@
   font-weight: 650;
   line-height: 1.25;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 .chart-number:hover > span {
   color: var(--ink);
@@ -57,7 +58,6 @@ a.chart-bar:hover > span:first-child {
 .chart-bars b {
   font-weight: 600;
   text-align: end;
-  font-variant-numeric: tabular-nums;
 }
 .chart-track::before {
   display: block;

@@ -80,6 +80,14 @@ it('lets a member add a deal, and only the owner win and delete it', async () =>
   expect((await run(ana, 'DeleteDeal', { id, revision: 2 })).body).toEqual({ deleted: id })
 })
 
+it('adds up what deals are worth, for whoever may list them', async () => {
+  const sums = { aggregates: { proposed: { kind: 'sum', field: 'amount', where: { stage: 'proposal' } } } }
+  // Booking system, Course platform, Staff training and Gift vouchers.
+  const worth = 28_500 + 41_000 + 6_700 + 2_100
+  expect((await run(await enter('Ben'), 'AggregateDeal', sums)).body).toEqual({ proposed: worth })
+  expect((await run('', 'AggregateDeal', sums)).status).toBe(403)
+})
+
 it('has one currency for a workspace, which only the owner chooses', async () => {
   const [ana, ben] = [await enter('Ana'), await enter('Ben')]
   const { items } = (await run(ben, 'ListMoney')).body

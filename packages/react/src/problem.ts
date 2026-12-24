@@ -25,6 +25,10 @@ const forPeople: Readonly<Record<string, Words>> = {
     message: 'This points to something that is not there, or that you may not see.',
     next: 'Choose another one, then try again.',
   },
+  SumTooLarge: {
+    message: 'These numbers add up to more than the app can say exactly.',
+    next: 'Look at fewer of them at once.',
+  },
 }
 
 /** What to say at the field, for codes whose `detail` only names fields. */
