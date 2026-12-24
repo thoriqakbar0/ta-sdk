@@ -241,8 +241,8 @@ yield* Deal.forceDelete(back) // for good
   and restoring each raise `revision` by one and set `updatedAt`. An older revision fails with
   `Conflict`. To undo a delete, read the record from `Deal.deleted`, because that one has the new
   revision.
-- **The wrong kind of record gives `NotFound`.** So do `find`, `update`, `delete` and every action on
-  a deleted record, and `restore` on one that is not deleted. When two people delete or restore the
+- **The wrong kind of record gives `NotFound`.** `find`, `update`, `delete` and every action say so for
+  a deleted record, and `restore` for one that is not deleted. When two people delete or restore the
   same record at once, one succeeds and the other gets `NotFound`.
 - **Reading.** Ordinary reads never give a deleted record, by ID or in a list, count, page, stream or
   `with`. `Deal.deleted` takes everything a query does, also `find(id)`, and its `where` and `orderBy`
@@ -253,8 +253,8 @@ yield* Deal.forceDelete(back) // for good
 - **Links.** A record can be deleted while others point to it. They keep their link, and `with` gives
   `null` for it until the record is back. That is why the type of a link to a recoverable model always
   includes `null`. `Deal.with({ company: Company.deleted })` loads the deleted one instead, and
-  needs the grant `RestoreCompany`. A new link to a deleted record fails with `MissingReference`, but an update may send along a link the record
-  already has. A restored record keeps its own links, also to records deleted meanwhile.
+  needs the grant `RestoreCompany`. A new link to a deleted record fails with `MissingReference`, but an
+  update may send along a link the record already has. A restored record keeps its own links, also to records deleted meanwhile.
 - **For good.** `forceDelete` fails with `StillReferenced` while anything points to the record, and
   deleted records count too. Force delete those first.
 - **Unique values.** A deleted record frees its values, so someone else can take them. `restore` then
