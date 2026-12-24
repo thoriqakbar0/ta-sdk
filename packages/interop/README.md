@@ -11,6 +11,11 @@ Not published, and still experimental: names and signatures may change.
 
 ## HTTP
 
+To see it in a browser, run `pnpm crm` from the root of this repository. The whole app
+is [example/open-crm/crm.ts](example/open-crm/crm.ts). Its
+[server.ts](example/open-crm/server.ts) shows how to put `api` behind Node's own
+HTTP server.
+
 ```ts
 const Api = api('Crm', [expose(Deal, ['create', 'list', 'win'])])
 

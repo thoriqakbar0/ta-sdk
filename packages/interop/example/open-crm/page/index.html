@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deals</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/page.css" />
+    <script type="module" src="/page.js"></script>
+  </head>
+  <body>
+    <section class="demo" aria-label="Demo sign-in">
+      <fieldset id="people">
+        <legend>Demo sign-in. You are</legend>
+      </fieldset>
+      <p id="grants"></p>
+    </section>
+
+    <main>
+      <h1 id="summary" tabindex="-1">Deals</h1>
+
+      <form id="add" novalidate>
+        <p class="field">
+          <label for="title">New deal</label>
+          <input id="title" name="title" autocomplete="off" aria-describedby="title-hint" />
+          <span class="hint" id="title-hint">2 to 80 characters</span>
+        </p>
+        <p class="field amount">
+          <label for="amount">Amount in dollars</label>
+          <input id="amount" name="amount" inputmode="numeric" autocomplete="off" aria-describedby="amount-hint" />
+          <span class="hint" id="amount-hint">Whole dollars, 0 or more</span>
+        </p>
+        <button>Add deal</button>
+        <div class="answer"></div>
+      </form>
+
+      <div id="deals" aria-busy="true"><p class="quiet">Loading deals…</p></div>
+
+      <section class="tries" aria-labelledby="tries-title">
+        <h2 id="tries-title">See the app say no</h2>
+        <ul>
+          <li>
+            <p><strong>Without permission.</strong> Switch to Ben at the top, then win any deal.</p>
+          </li>
+          <li>
+            <p>
+              <strong>From an old copy.</strong>
+              <a href="/" target="_blank">Open a second tab</a>, win a deal there, then come back
+              and win the same deal here.
+            </p>
+          </li>
+          <li>
+            <p><strong>Twice.</strong> Win a deal that is already won.</p>
+            <button type="button" id="win-twice" hidden>Win it again</button>
+            <div class="answer"></div>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <p id="news" class="unseen" role="status"></p>
+
+    <template id="deal">
+      <li class="deal" tabindex="-1">
+        <span class="title"></span>
+        <span class="money"></span>
+        <span class="end"></span>
+        <span class="bar" aria-hidden="true"></span>
+        <div class="answer"></div>
+      </li>
+    </template>
+
+    <template id="refusal">
+      <div class="refusal" role="alert">
+        <p class="message"></p>
+        <p class="next"></p>
+        <p class="source"></p>
+      </div>
+    </template>
+  </body>
+</html>
