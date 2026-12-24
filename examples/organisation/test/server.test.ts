@@ -102,6 +102,48 @@ it('refuses in words to move a unit under itself, or to delete one with somethin
   expect(deleted.body).toMatchObject({ code: 'StillReferenced', message: expect.stringMatching(/\w+ \w+/) })
 })
 
+it('lets Ana move Greta from Berlin to one shop, and nobody else decide about roles', async () => {
+  const [ana, greta] = [await enter('Ana'), await enter('Greta')]
+  const [berlin, shop, london] = [await unitNamed(ana, 'Berlin'), await unitNamed(ana, 'Berlin Shop'), await unitNamed(ana, 'London')]
+  const members = async (cookie: string) => (await run(cookie, 'auth/ListMembers')).body.members as ReadonlyArray<any>
+  const branchesOf = (all: ReadonlyArray<any>, name: string) => all.find(({ person }) => person.name === name).branches
+  const before = await members(ana)
+  expect(before.map(({ person, role }) => [person.name, role])).toEqual([
+    ['Ana', 'owner'],
+    ['Ben', 'member'],
+    ['Cleo', 'guest'],
+    ['Greta', undefined],
+  ])
+  const personId = before.find(({ person }) => person.name === 'Greta').person.id
+
+  // Greta may do everything in Berlin, except decide who else may.
+  for (const [cookie, within] of [[greta, berlin.id], [await enter('Ben'), berlin.id], [await enter('Cleo'), london.id]]) {
+    expect((await run(cookie, 'auth/ListMembers')).status).toBe(403)
+    expect((await run(cookie, 'auth/AddMember', { personId, role: 'manager', within })).status).toBe(403)
+    expect((await run(cookie, 'auth/RemoveMember', { personId, within })).status).toBe(403)
+  }
+
+  const manager = { personId, role: 'manager' }
+  const given = await run(ana, 'auth/AddMember', { ...manager, within: shop.id })
+  expect(branchesOf(given.body.members, 'Greta')).toHaveLength(2)
+  const taken = await run(ana, 'auth/RemoveMember', { personId, within: berlin.id })
+  expect(branchesOf(taken.body.members, 'Greta')).toEqual([{ role: 'manager', within: shop.id }])
+  const seen = (await run(greta, 'ListUnit', { orderBy: { name: 'asc' } })).body.items
+  expect(seen.map(({ name }: any) => name)).toEqual(['Berlin Shop', 'Checkout', 'Window Display'])
+  expect((await run(greta, 'ListUnit', { where: { id: berlin.id } })).body.items).toEqual([])
+
+  // Different roles in different places do not add up: she only looks at London.
+  await run(ana, 'auth/AddMember', { personId, role: 'guest', within: london.id })
+  const rename = ({ id, revision, name }: any) => run(greta, 'UpdateUnit', { id, revision, changes: { name } })
+  expect((await rename(shop)).status).toBe(200)
+  expect((await rename(london)).status).toBe(404)
+  await run(ana, 'auth/RemoveMember', { personId, within: london.id })
+
+  await run(ana, 'auth/AddMember', { ...manager, within: berlin.id })
+  const back = await run(ana, 'auth/RemoveMember', { personId, within: shop.id })
+  expect(back.body.members).toEqual(before)
+})
+
 it('gives somebody new an empty workspace', async () => {
   const person = { name: 'Zoe', email: 'zoe@example.com', password: 'zoe-has-a-password' }
   const { cookie } = await run('', 'auth/SignUp', person)

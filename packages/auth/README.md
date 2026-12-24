@@ -58,11 +58,12 @@ workspace enters it at their next log in.
   keeps his role for the whole workspace, and sees all he saw before.
 - **`within` that is there but empty is an error**, such as `within: berlin?.id` when nobody found Berlin. It would
   otherwise mean the whole workspace.
-- **An ID is not looked up**, because this package knows no models. An unknown ID, or one of another workspace, gives
+- **A branch ID is not looked up**, because this package knows no models. An unknown ID, or one of another workspace, gives
   a role that covers nothing.
 - **Keep foreign keys on.** SQLite in `node:sqlite` and D1 have them on by default. Without them, a role in a branch can outlive
   a membership that `Auth.native` ended, or that ended while the role was given, and it comes back with the next one.
-- **Nothing protects the last owner.** `removeMember` takes out anybody, so check that yourself.
+- **Nothing protects the last owner here.** These two run in your server's code, check no grant and take out
+  anybody, so check that yourself. The [operations a page calls](#let-an-owner-give-roles) do protect them.
 
 `WhoAmI` and `LogIn` tell a page about it:
 
@@ -72,7 +73,50 @@ me.grants // []
 me.branches // [{ role: 'manager', within: 'unit_…', grants: ['ListUnit', 'ListProject', 'UpdateProject'] }]
 ```
 
-## The four operations
+## Let an owner give roles
+
+Three more operations show and change who has which role, so a page can do it. Nobody may run them until a
+role lists them:
+
+```ts
+import { auth, memberOperations } from '@ta-sdk/auth'
+
+// memberOperations: ['ListMembers', 'AddMember', 'RemoveMember']
+roles: { owner: [...everything, ...memberOperations], manager: everything }
+```
+
+```ts
+const { members } = await account.ListMembers()
+// [{ person: { id, name, email }, role: 'owner', branches: [] },
+//  { person: { id, name, email }, branches: [{ role: 'manager', within: 'unit_…' }] }]
+
+await account.AddMember({ personId: greta.id, role: 'manager', within: london.id })
+await account.RemoveMember({ personId: greta.id, within: berlin.id })
+```
+
+Now guess: Ana and Ben are the only owners, and remove each other at the same moment. Who is left?
+
+One of them. The other is out, and gets `AccessDenied` or `NotLoggedIn` for their own click. Each change asks in the same
+statement that makes it whether the caller may still do it.
+
+**Give the `AddMember` grant only to people you trust with everything.** Whoever holds it can give any role to
+anybody else, also the one of an owner.
+
+- **Held for the whole workspace.** Each operation needs the grant of its own name there. In a branch it counts for nothing,
+  so a manager of Berlin gets `AccessDenied`, also for Berlin itself.
+- **Your own workspace.** It comes from the session, and no input can name another. Somebody of another workspace
+  gets the same `UnknownPerson` as an ID that never existed.
+- **Only people who are in it already.** `AddMember` gives them a role, or changes the one they have in that place. To let
+  somebody in, call `Auth.addMember` on the server.
+- **Not your own role.** Nobody can change or take back the role they hold themselves for the whole workspace. That gives `OwnRole`.
+- **Somebody can always give roles.** The last person who holds `AddMember` for the whole workspace cannot be
+  removed. That gives `LastToGiveRoles`.
+- **`RemoveMember` without `within` ends the membership**, with every role in a branch. They come back only through
+  `Auth.addMember` on the server. To give another role instead, call `AddMember`.
+- **Every answer is the new list**, by name, with the email of everybody in the workspace. So `AddMember` and `RemoveMember`
+  show it too, also to a role without `ListMembers`.
+
+## The operations
 
 Send every request under `/api/auth/` to `Auth.fetch`, a web standard
 `(request: Request) => Promise<Response>`. A page then calls it with the
@@ -92,6 +136,9 @@ me.grants // ['ListDeal', 'CreateDeal', 'WinDeal']
 | `LogIn` | `email`, `password` | who you are now | `WrongEmailOrPassword`, `AccessDenied`, `TooManyTries` |
 | `LogOut` | nothing | `{ loggedOut: true }`, also when nobody was logged in | `AccessDenied`, `TooManyTries` |
 | `WhoAmI` | nothing | the same as `LogIn` | `NotLoggedIn` |
+| `ListMembers` | nothing | `{ members }` | `NotLoggedIn`, `AccessDenied`, `TooManyTries` |
+| `AddMember` | `personId`, `role`, `within` if in one branch | `{ members }` | the same, `UnknownPerson`, `OwnRole` |
+| `RemoveMember` | `personId`, `within` if in one branch | `{ members }` | the same, `UnknownPerson`, `OwnRole`, `LastToGiveRoles` |
 
 Input that does not fit gets `InvalidInput`, with a line in `detail` for each field. A
 password has 8 to 128 characters. A body above 16 KiB gets `BodyTooLarge`. Nothing else of Better Auth can be reached from
@@ -114,12 +161,13 @@ outside. Its own object is `Auth.native`, for your server's code.
   in `roles`.
 - **More people.** `Auth.addMember({ personId, workspaceId, role })` adds somebody to a
   workspace, or changes their role. `Auth.removeMember({ personId, workspaceId })` takes them out. A misspelled
-  role does not compile. Neither checks a grant, so call them only from code you trust.
+  role does not compile. Neither checks a grant, so call them only from code you trust. A page calls
+  [`AddMember` and `RemoveMember`](#let-an-owner-give-roles).
 - **More workspaces.** Log in opens the workspace the person joined last. They cannot
   switch to another one yet. Somebody removed from the workspace they have open gets
   `NotLoggedIn` from the next call on. If it was their only one, the next log in makes them a new one. Add them
   again before their session ends, and it works again, with only the new role.
-- **Other sites.** `SignUp`, `LogIn` and `LogOut` answer only a page at `address`.
+- **Other sites.** Every operation but `WhoAmI` answers only a page at `address`.
   Another site gets `AccessDenied`. A program that sends cookies has to send `Origin` too.
 - **Known emails.** `LogIn` does not tell whether an email is known. `SignUp` does,
   through `EmailTaken`.

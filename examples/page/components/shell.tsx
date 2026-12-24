@@ -1,8 +1,10 @@
+import type { Operation } from '@ta-sdk/react'
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { linkTo, useAddress } from '../lib/address.ts'
 import type { Me } from '../lib/me.ts'
 import {
   LeftOutContext,
+  NoticeContext,
   overviewPage,
   pageName,
   pageOf,
@@ -29,6 +31,8 @@ export interface ShellProps {
    * page out, and nothing leads there any more. Every other model gets a list screen.
    */
   pages: Readonly<Record<string, ReactNode>>
+  /** Pages that belong to no model. They stand before Settings. */
+  morePages?: ReadonlyArray<OwnPage> | undefined
   /** What to say about each model that is a setting, by its name. */
   settings?: SettingNotes
 }
@@ -44,7 +48,13 @@ export interface AppPage {
   readonly content: ReactNode
 }
 
-const useAppPages = ({ me, pages }: Props): ReadonlyArray<AppPage> => {
+/** A page that belongs to no model, such as one to give roles. */
+export interface OwnPage extends AppPage {
+  /** Only for somebody who may run this in the whole workspace. A role in a branch is not enough. */
+  readonly needs: Pick<Operation, 'operation'>
+}
+
+const useAppPages = ({ me, pages, morePages = [] }: Props): ReadonlyArray<AppPage> => {
   const { pages: models } = usePageModels()
   const own = (name: string, usual: ReactNode) => (Object.hasOwn(pages, name) ? pages[name] : usual)
   // Somebody who may see no records has nothing to look over.
@@ -57,6 +67,7 @@ const useAppPages = ({ me, pages }: Props): ReadonlyArray<AppPage> => {
       icon: iconOf(model.name),
       content: own(model.name, <ListScreen of={model.list} />),
     })),
+    ...morePages.filter(({ needs }) => me.grants.includes(needs.operation)),
     {
       name: 'Settings',
       address: settingsPage,
@@ -70,7 +81,7 @@ const useAppPages = ({ me, pages }: Props): ReadonlyArray<AppPage> => {
 const noSettings: SettingNotes = {}
 
 /** The frame of the app: a sidebar with every page this person may see, and the open page. */
-export function Shell({ me, pages, settings = noSettings }: ShellProps) {
+export function Shell({ me, pages, morePages, settings = noSettings }: ShellProps) {
   const leftOut = useMemo(
     () => new Set(Object.keys(pages).filter((name) => pages[name] === false)),
     [pages],
@@ -78,19 +89,21 @@ export function Shell({ me, pages, settings = noSettings }: ShellProps) {
   return (
     <LeftOutContext value={leftOut}>
       <SettingsContext value={settings}>
-        <Frame me={me} pages={pages} />
+        <Frame me={me} pages={pages} morePages={morePages} />
       </SettingsContext>
     </LeftOutContext>
   )
 }
 
-function Frame({ me, pages }: Props) {
-  const all = useAppPages({ me, pages })
+function Frame({ me, pages, morePages }: Props) {
+  const all = useAppPages({ me, pages, morePages })
   const { pages: models } = usePageModels()
   const { page } = useAddress()
   const [isFinding, setFinding] = useState(false)
   const hasRoom = useMedia('(min-width: 64rem)')
   const open = all.find(({ address }) => address === page) ?? all[0]
+  const closed = open?.address === page ? undefined : morePages?.find(({ address }) => address === page)
+  const notice = closed && `Your role doesn't open ${closed.name}. Anything you had not saved there is gone.`
 
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
@@ -120,7 +133,9 @@ function Frame({ me, pages }: Props) {
   return (
     <div className="shell">
       {hasRoom ? <aside className="sidebar">{menu}</aside> : <SlidingSidebar>{menu}</SlidingSidebar>}
-      <main key={open?.address}>{open?.content}</main>
+      <NoticeContext value={notice}>
+        <main key={open?.address}>{open?.content}</main>
+      </NoticeContext>
       {isFinding && <Find pages={all} models={models} onClose={() => setFinding(false)} />}
     </div>
   )
