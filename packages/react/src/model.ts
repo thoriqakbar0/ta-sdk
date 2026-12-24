@@ -30,6 +30,8 @@ export interface Change {
   readonly operation: Operation
   /** What a person fills in. Empty when one click is enough. */
   readonly inputs: ReadonlyArray<InputField>
+  /** The values it always sets, such as `{ stage: 'won' }`. Empty when its own code decides. */
+  readonly sets: Readonly<Record<string, unknown>>
   /** Whether the record already has every value this always sets, so a button would do nothing. */
   readonly isDone: (record: Saved) => boolean
   /** What `operation` takes: the filled in values, and the record as this person saw it. */
@@ -85,6 +87,7 @@ const changeFrom = (
     kind,
     operation: operations[name]!,
     inputs: named(input),
+    sets,
     isDone: (record) => values.length > 0 && values.every(([field, value]) => record[field] === value),
     inputFrom: inputFrom(key, input !== undefined),
   }

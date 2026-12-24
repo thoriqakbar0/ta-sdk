@@ -81,6 +81,7 @@ it('draws a form for an Effect Schema, and offers nothing it could not run', () 
 })
 
 it('knows when an action would change nothing, but only when it always sets the same', () => {
+  expect(deal!.actions.map(({ sets }) => sets)).toEqual([{ stage: 'won' }, {}])
   const won: Saved = { id: 'deal_1', revision: 1, stage: 'won' }
   expect(deal!.actions.map(({ isDone }) => isDone(won))).toEqual([true, false])
   expect(deal!.actions.map(({ isDone }) => isDone({ ...won, stage: 'lost' }))).toEqual([false, false])

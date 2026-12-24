@@ -99,6 +99,9 @@ It takes everything from the outline, by these rules:
   the other actions are under `forms`.
 - **Running it:** `change.inputFrom(values, record)` builds the input for `change.operation`.
   `change.isDone(record)` is true when the record already has what the action always sets.
+- **What it leads to:** `change.sets` holds what the action always sets, such as
+  `{ stage: 'won' }`, so a board knows where a card may go. It is `{}` for an action with a
+  `run` function, because only that code knows.
 
 An action whose input is an Effect Schema gets a form too, when that schema is a struct of
 texts, numbers, dates, choices and yes or no. When it takes anything else, such as a list, it is
@@ -146,7 +149,8 @@ values. Restoring deleted records is not read yet.
 
 ## Not built yet
 
-Charts drawn from a model, live updates, showing a change
-before the server confirms it, noticing a log in from another tab before the next change, and
-words in other languages. It needs React 19 and the typed client of
+Live updates, showing a change before the server confirms it, noticing a log in from another
+tab before the next change, words for a read that failed that differ from those for a change,
+and words in other languages. A board, a calendar and charts are files in the
+[example CRM](../../examples/crm/README.md#look-at-records-another-way), not in this package. It needs React 19 and the typed client of
 [@ta-sdk/interop](../interop/README.md#typed-client). It needs no `@ta-sdk/auth`.
