@@ -44,6 +44,12 @@ export interface Target {
   readonly recoverable: boolean
 }
 
+/** A field that points to another model. */
+export interface Link {
+  readonly field: string
+  readonly target: Target
+}
+
 /**
  * `limited` fields take `.min()` and `.max()`. `ordered` ones have a before and an
  * after. A `link` is stored under its name with `Id` added.

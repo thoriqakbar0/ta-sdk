@@ -17,6 +17,10 @@ export interface Page<T> {
 export const defaultPage = 50
 /** The most records one page can hold. */
 export const maxPage = 250
+/** How many records of each to-many relationship come with one record when you do not say. */
+export const defaultRelated = 5
+/** The most records of one to-many relationship that come with one record. */
+export const maxRelated = 50
 
 /** Which page `paginate` reads. Give `after` or `page`, not both. Without either it is the first. */
 export interface PageRequest {

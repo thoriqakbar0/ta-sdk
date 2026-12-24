@@ -1,0 +1,52 @@
+{
+  "roots": ["packages"],
+  "exclude": ["packages/*/test/*"],
+  "aliases": {
+    "@ta-sdk/db/sqlite": "packages/db/src/sqlite/index.ts",
+    "@ta-sdk/db/d1": "packages/db/src/d1/index.ts",
+    "@ta-sdk/interop/client": "packages/interop/src/client.ts",
+    "@ta-sdk/interop/http": "packages/interop/src/http.ts",
+    "@ta-sdk/interop/mcp": "packages/interop/src/mcp.ts",
+    "@ta-sdk/core": "packages/core/src/index.ts",
+    "@ta-sdk/db": "packages/db/src/index.ts",
+    "@ta-sdk/auth": "packages/auth/src/index.ts"
+  },
+  "same_layer": "acyclic",
+  "layers": [
+    { "name": "Who may do what, and how it fails", "packages": ["packages/core/src"] },
+    { "name": "Ways in, which know no models", "packages": ["packages/interop/src", "packages/auth/src"] },
+    {
+      "name": "What a model is made of",
+      "packages": [
+        "packages/db/src/errors.ts",
+        "packages/db/src/fields.ts",
+        "packages/db/src/action.ts",
+        "packages/db/src/page.ts",
+        "packages/db/src/query.ts",
+        "packages/db/src/database.ts",
+        "packages/db/src/operations.ts"
+      ]
+    },
+    {
+      "name": "The model",
+      "packages": [
+        "packages/db/src/host.ts",
+        "packages/db/src/definition.ts",
+        "packages/db/src/related.ts",
+        "packages/db/src/model.ts"
+      ]
+    },
+    {
+      "name": "The model in an app",
+      "packages": [
+        "packages/db/src/app.ts",
+        "packages/db/src/inspect.ts",
+        "packages/db/src/exposed-types.ts",
+        "packages/db/src/expose.ts",
+        "packages/db/src/index.ts"
+      ]
+    },
+    { "name": "Databases", "packages": ["packages/db/src/sqlite", "packages/db/src/d1"] },
+    { "name": "Examples", "packages": ["packages/interop/example"] }
+  ]
+}

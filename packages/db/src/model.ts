@@ -1,5 +1,4 @@
 import { type AccessDenied, NotFound } from '@ta-sdk/core'
-import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Option from 'effect/Option'
@@ -36,6 +35,7 @@ import {
   type Stored,
   stored,
 } from './fields.ts'
+import { Operations } from './operations.ts'
 import { defaultPage, maxPage, type Page, PageRequest } from './page.ts'
 import type { Filter, Order } from './query.ts'
 import {
@@ -53,12 +53,6 @@ import {
   source,
   sourceOf,
 } from './related.ts'
-
-/** Runs a named operation through the app's Domain Api, so every call is checked for access. */
-export class Operations extends Context.Service<
-  Operations,
-  { readonly call: (operation: string, input: unknown) => Effect.Effect<any, any> }
->()('@ta-sdk/db/Operations') {}
 
 type WriteError = AccessDenied | InvalidInput | NotFound | Conflict
 

@@ -6,7 +6,8 @@ import type { ExposedModelOperation, RecoverableModel, RecoveryCalls } from './e
 import { isMoment, isNumeric } from './fields.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, jsonForm } from './inspect.ts'
-import { type AnyModel, type Operations, runAction } from './model.ts'
+import { type AnyModel, runAction } from './model.ts'
+import type { Operations } from './operations.ts'
 import { CursorRequest, defaultPage } from './page.ts'
 
 /** The operations of one model that can be exposed: the built-in ones and its actions. */

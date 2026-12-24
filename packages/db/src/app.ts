@@ -8,7 +8,8 @@ import * as Layer from 'effect/Layer'
 import { Database } from './database.ts'
 import type { Definition } from './definition.ts'
 import { databaseHost, hostTables } from './host.ts'
-import { type AnyModel, Operations } from './model.ts'
+import type { AnyModel } from './model.ts'
+import { Operations } from './operations.ts'
 
 /** The models as the database needs them. Throws for one that says what only recovery gives a meaning. */
 const definitionsOf = (list: ReadonlyArray<AnyModel>): ReadonlyArray<Definition> =>
