@@ -149,7 +149,8 @@ it('outlines each operation as facts a page can draw from, and nothing private',
 
 it('outlines the simple fields of an Effect Schema, and says when there is more to it', () => {
   const outlineOf = (input: Schema.Codec<any, any>) => {
-    const Visit = model('Visit', { note: text.editable() }).actions({ plan: { input, set: () => ({ note: 'x' }) } })
+    const actions = { plan: { input, set: () => ({ note: 'x' }) } }
+    const Visit = model('Visit', { note: text.editable() }).actions(actions)
     const [plan] = expose(Visit, ['plan'])
     // As a page gets it: through JSON.
     const { input: outlined, undescribed } = JSON.parse(JSON.stringify(plan!.outline))

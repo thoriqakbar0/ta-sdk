@@ -8,7 +8,8 @@ type Limits = Pick<OutlinedField, 'min' | 'max'>
 const rulesOf = ({ checks }: AST.AST): ReadonlyArray<Readonly<Record<string, unknown>>> => {
   const each = (check: AST.Check<any>): ReadonlyArray<AST.Filter<any>> =>
     check._tag === 'Filter' ? [check] : check.checks.flatMap(each)
-  return (checks ?? []).flatMap(each).map(({ annotations }) => ({ ...annotations?.arbitraryConstraint }))
+  const all = (checks ?? []).flatMap(each)
+  return all.map(({ annotations }) => ({ ...annotations?.arbitraryConstraint }))
 }
 
 const limitsOf = (ast: AST.AST): Limits => {
@@ -39,7 +40,8 @@ const outlineValue = (ast: AST.AST): Omit<OutlinedField, 'nullable'> | undefined
 }
 
 /** Every kind of value a union allows, with the unions inside it opened up. */
-const kindsOf = (ast: AST.AST): ReadonlyArray<AST.AST> => (AST.isUnion(ast) ? ast.types.flatMap(kindsOf) : [ast])
+const kindsOf = (ast: AST.AST): ReadonlyArray<AST.AST> =>
+  AST.isUnion(ast) ? ast.types.flatMap(kindsOf) : [ast]
 
 const outlineInput = (ast: AST.AST) => {
   const kinds = kindsOf(ast)
