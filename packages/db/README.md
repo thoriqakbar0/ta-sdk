@@ -163,6 +163,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   | `datetime` | one moment, as a `Date` |
   | `oneOf('lead', 'customer')` | one of these texts |
   | `belongsTo(Company)` | the ID of a company |
+  | `belongsTo(itself)` | the ID of another record of the same model |
 
   `.min()` and `.max()` count characters in `text`, `email` and `url`. An emoji
   counts as one, except joined ones such as flags and families. In `integer` and
@@ -186,6 +187,26 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `MissingReference`. Deleting a record for good while others point to it fails with
   `StillReferenced`. The database enforces both. An action's own `input` keeps the
   names you give it, so `input: { company: belongsTo(Company) }` takes `company`.
+- **Trees.** `belongsTo(itself)` links a model to itself, for departments in departments or
+  replies to replies:
+
+  ```ts
+  const Unit = model('Unit', {
+    name: text.editable(),
+    parent: belongsTo(itself).nullable().default(null).editable(),
+  })
+
+  Unit.where({ parentId: { within: nordics.id } }) // everything below it, however deep
+  Unit.with({ parent: Unit, children: Unit.by('parent') })
+  ```
+
+  It works like any other link, and it needs `.nullable()` or `.optional()`, because the first
+  record has nothing to point to. A change that would put a record under itself, directly or
+  further down, fails with `UnderItself`, also when two people move records at the same time. A
+  model can have several such links, and each is a tree of its own. So do not use it for links
+  that may go in a circle, such as two people who are each other's partner. `within` leaves out the
+  record you name. On a recoverable model it goes past deleted records to what is below them.
+  In an action, name the model's own field, as in `input: ['parentId']`.
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
@@ -279,7 +300,7 @@ There are no migrations yet, so `.recoverable()` works only on a table that was 
 Custom action results, clearing an `.optional()` field
 that is not `.nullable()`, erasure, filters on related records, text search, bulk
 writes and restores, removing deleted records after a time, loading related records for agents and HTTP callers,
-cascading deletes, links from a model to itself, migrations, PostgreSQL, live
+cascading deletes, filtering other models by a whole branch, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`
 returns at most 1000 records. `createTables` fills an empty database for tests
 and local use.

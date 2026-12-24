@@ -20,8 +20,8 @@ interface Settings {
     | 'datetime'
     | 'oneOf'
     | 'id'
-  /** The model a `belongsTo` field points to. */
-  readonly target?: Target
+  /** The model a `belongsTo` field points to. Its own model has no table yet while it is declared. */
+  readonly target?: Target | OwnModel
   /** What `oneOf` allows. */
   readonly choices?: ReadonlyArray<string>
   /** Characters for text, the value itself for numbers. */
@@ -44,10 +44,18 @@ export interface Target {
   readonly recoverable: boolean
 }
 
-/** A field that points to another model. */
+/** The model a field belongs to, as the target of `belongsTo(itself)`. */
+type OwnModel = Pick<Target, 'name' | 'prefix'>
+
+/** Whether a field points to its own model, so that its records form a tree. */
+export const isOwnLink = ({ settings: { target } }: AnyField) => target !== undefined && !('table' in target)
+
+/** A field that points to a model. */
 export interface Link {
   readonly field: string
   readonly target: Target
+  /** Whether it points to its own model. */
+  readonly own: boolean
 }
 
 /**
@@ -278,21 +286,43 @@ export const oneOf = <const Choices extends readonly [string, ...Array<string>]>
 export const startOf = ({ settings }: AnyField): unknown =>
   settings.default === undefined && settings.optional && settings.nullable ? null : settings.default
 
+/** What the IDs of a model start with, before the underscore. */
+export const prefixOf = (model: string) => model.charAt(0).toLowerCase() + model.slice(1)
+
 /** What every ID of the model with this prefix looks like. */
 export const isIdOf = (prefix: string) => new RegExp(`^${prefix}_.`)
+
+const idOf = (prefix: string) => Schema.String.check(Schema.isPattern(isIdOf(prefix)))
+
+/** Stands for the ID of the model being declared, until `model` knows its name. */
+interface OwnId {
+  readonly '~itself': true
+}
+
+/** The model being declared, for a link to another record of the same model: `belongsTo(itself)`. */
+export const itself: { readonly isId: (value: any) => value is OwnId; readonly definition: 'itself' } =
+  Object.freeze({ isId: (_: unknown): _ is OwnId => false, definition: 'itself' })
 
 /**
  * Points to one record of another model in the same workspace. The field is
  * stored and read as an ID: `company: belongsTo(Company)` gives `companyId`.
  * The database refuses an ID that is not there or belongs to a deleted record, and
  * refuses to delete a record for good while others still point to it.
+ *
+ * `parent: belongsTo(itself).nullable()` points to another record of the same model. Those
+ * records form a tree, so one can never end up under itself.
  */
-export const belongsTo = <M extends { readonly isId: (value: any) => boolean; readonly definition: Target }>({
+export const belongsTo = <
+  M extends { readonly isId: (value: any) => boolean; readonly definition: Target | 'itself' },
+>({
   definition,
 }: M): Field<Id<M>, false, false, 'private', 'link'> => {
+  if (definition === 'itself') {
+    const target = { name: 'itself', prefix: 'itself' }
+    return new Field('text', idOf('itself') as never, { ...plain('id'), target })
+  }
   const { name, prefix, table, recoverable } = definition
-  const id = Schema.String.check(Schema.isPattern(isIdOf(prefix)))
-  return new Field('text', id as never, { ...plain('id'), target: { name, prefix, table, recoverable } })
+  return new Field('text', idOf(prefix) as never, { ...plain('id'), target: { name, prefix, table, recoverable } })
 }
 
 export type AnyField = Field<any, boolean, boolean, Access, Kind, boolean>
@@ -351,24 +381,49 @@ export type Id<M extends { readonly isId: (value: any) => boolean }> = M['isId']
   ? I
   : never
 
+/** A `belongsTo(itself)` field, now that the name of its model is known. */
+type Named<F extends AnyField, Name extends string> =
+  F extends Field<infer T, infer Optional, infer Defaulted, infer A, 'link', infer Keeps>
+    ? OwnId extends T
+      ? Field<IdOf<Name> | Exclude<T, OwnId>, Optional, Defaulted, A, 'link', Keeps>
+      : F
+    : F
+
 /** The fields as stored and read. A relationship named `company` becomes `companyId`. */
-export type Stored<Declared extends Fields> = {
+export type Stored<Declared extends Fields, Name extends string> = {
   readonly [K in keyof Declared as Of<Declared[K]>['kind'] extends 'link'
     ? `${K & string}Id`
-    : K]: Declared[K]
+    : K]: Named<Declared[K], Name>
 }
 
-export const stored = <const Declared extends Fields>(
-  model: string,
+/** The fields that point to their own model. */
+export type OwnLink<Name extends string, F extends Fields> = {
+  [K in keyof F]: Of<F[K]>['kind'] extends 'link'
+    ? NonNullable<Of<F[K]>['value']> extends IdOf<Name>
+      ? K
+      : never
+    : never
+}[keyof F]
+
+export const stored = <const Declared extends Fields, const Name extends string>(
+  model: Name,
   declared: Declared,
-): Stored<Declared> => {
-  const entries = Object.entries(declared).map(
-    ([key, field]) => [field.settings.target ? `${key}Id` : key, field] as const,
-  )
+): Stored<Declared, Name> => {
+  const entries = Object.entries(declared).map(([key, field]) => {
+    if (!isOwnLink(field)) return [field.settings.target ? `${key}Id` : key, field] as const
+    const { nullable, optional } = field.settings
+    if (!nullable && !optional) {
+      throw new TypeError(
+        `${model}.${key} must point to another ${model}, so the first one could never be created. Add .nullable().`,
+      )
+    }
+    const target = { name: model, prefix: prefixOf(model) }
+    return [`${key}Id`, new Field('text', idOf(target.prefix), { ...field.settings, target })] as const
+  })
   const names = entries.map(([key]) => key)
   const twice = names.find((key, index) => names.indexOf(key) !== index)
   if (twice) throw new TypeError(`${model} has two fields that are both stored as ${twice}.`)
-  return Object.fromEntries(entries) as Stored<Declared>
+  return Object.fromEntries(entries) as Stored<Declared, Name>
 }
 
 /** What a caller may read: system fields, and fields marked readonly or editable. */

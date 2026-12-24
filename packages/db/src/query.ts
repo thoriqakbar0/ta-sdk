@@ -2,11 +2,19 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, type 
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { SQLiteDialect } from 'drizzle-orm/sqlite-core/dialect'
 import * as Schema from 'effect/Schema'
-import { type AnyField, type Fields, isOrdered, type PublicRecord } from './fields.ts'
+import {
+  type AnyField,
+  type Fields,
+  isOrdered,
+  isOwnLink,
+  type OwnLink,
+  type PublicRecord,
+} from './fields.ts'
 import { sortKeys } from './page.ts'
+import { andBelow } from './tree.ts'
 
 /** Tests beside plain equality. All that are given must hold. */
-type Tests<Value, Ordered> = {
+type Tests<Value, Ordered, Own> = {
   /** Anything but this value. A record with an empty field matches too, unless this is `null`. */
   readonly not?: Value
   /** Any one of these values. */
@@ -18,9 +26,15 @@ type Tests<Value, Ordered> = {
       /** This value or lower. An empty field never matches. */
       readonly max?: NonNullable<Value>
     }
-  : {})
+  : {}) &
+  (Own extends true
+    ? {
+        /** This record or any below it. So `parentId: { within: id }` finds everything below `id`. */
+        readonly within?: NonNullable<Value>
+      }
+    : {})
 
-type Condition<Value, Ordered> = Value | Tests<Value, Ordered>
+type Condition<Value, Ordered, Own = false> = Value | Tests<Value, Ordered, Own>
 
 type Types<F extends AnyField> = F['~types']
 type IsOrdered<F extends AnyField> = Types<F>['kind'] extends 'ordered'
@@ -43,7 +57,7 @@ export type Filter<Name extends string, F extends Fields> = {
   readonly revision?: Condition<number, true>
   readonly createdAt?: Condition<Date, true>
   readonly updatedAt?: Condition<Date, true>
-} & { readonly [K in ReadableKey<F>]?: Condition<Comparable<F[K]>, IsOrdered<F[K]>> }
+} & { readonly [K in ReadableKey<F>]?: Condition<Comparable<F[K]>, IsOrdered<F[K]>, K extends OwnLink<Name, F> ? true : false> }
 
 /** What `orderBy` takes. The first field named counts most. */
 export type Order<F extends Fields> = {
@@ -59,21 +73,27 @@ const dialect = new SQLiteDialect()
 interface Filterable {
   readonly value: Schema.Codec<any>
   readonly ordered: boolean
+  /** Whether it points to its own model. */
+  readonly own?: boolean
 }
 
 const isGiven = Schema.makeFilter((tests: object) => Object.keys(tests).length > 0, {
   expected: 'a value, or at least one of not, oneOf, min and max',
 })
+const isGivenOwn = Schema.makeFilter((tests: object) => Object.keys(tests).length > 0, {
+  expected: 'a value, or at least one of not, oneOf and within',
+})
 
-const condition = ({ value, ordered }: Filterable, canBeEmpty: boolean): Schema.Codec<any> => {
+const condition = ({ value, ordered, own = false }: Filterable, canBeEmpty: boolean): Schema.Codec<any> => {
   const comparable = canBeEmpty ? Schema.NullOr(value) : value
   const limit = Schema.optionalKey(value)
   const tests = Schema.Struct({
     not: Schema.optionalKey(comparable),
     oneOf: Schema.optionalKey(Schema.Array(comparable)),
     ...(ordered ? { min: limit, max: limit } : {}),
+    ...(own ? { within: limit } : {}),
   })
-  return Schema.Union([comparable, tests.check(isGiven)]) as never
+  return Schema.Union([comparable, tests.check(own ? isGivenOwn : isGiven)]) as never
 }
 
 /** Turns what callers pass to `where` and `orderBy` into SQL, for the fields they may read. */
@@ -89,11 +109,11 @@ export const prepareQuery = (
     createdAt: condition(instant, false),
     updatedAt: condition(instant, false),
     ...Object.fromEntries(
-      readable.map(([key, { type, settings }]) => [
+      readable.map(([key, field]) => [
         key,
         condition(
-          { value: type, ordered: isOrdered(settings.type) },
-          settings.optional || settings.nullable,
+          { value: field.type, ordered: isOrdered(field.settings.type), own: isOwnLink(field) },
+          field.settings.optional || field.settings.nullable,
         ),
       ]),
     ),
@@ -136,6 +156,7 @@ export const prepareQuery = (
       'oneOf' in given ? oneOf(column, given.oneOf) : undefined,
       'min' in given ? gte(column, given.min) : undefined,
       'max' in given ? lte(column, given.max) : undefined,
+      'within' in given ? sql`${column} in ${andBelow(table, key, given.within)}` : undefined,
     ]
   }
 

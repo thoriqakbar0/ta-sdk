@@ -36,6 +36,21 @@ disclose(MissingReference, {
 })
 
 /**
+ * The new parent is the record itself or somewhere below it, and a record cannot be under
+ * itself. Nothing was written. `field` is left out when it is private.
+ */
+export class UnderItself extends Schema.TaggedError<UnderItself>()('UnderItself', {
+  model: Schema.String,
+  field: Schema.optionalKey(Schema.String),
+}) {}
+disclose(UnderItself, {
+  message: 'This would put the record under itself, directly or further down, so nothing changed.',
+  detail: ({ field }) => field,
+  instead: ({ field }) => (field === undefined ? privateRefusal : undefined),
+  next: 'Choose a record that is not below this one, or first move that one out.',
+})
+
+/**
  * Other records still point to this one, so it was not deleted. Deleted records that can
  * still be restored count too. `by` names their models, and leaves out any that this app
  * does not list.

@@ -23,6 +23,7 @@ import {
   type MissingReference,
   type NotUnique,
   type StillReferenced,
+  type UnderItself,
 } from './errors.ts'
 import {
   type Changes,
@@ -31,6 +32,7 @@ import {
   type Fields,
   type IdOf,
   isIdOf,
+  type OwnLink,
   type PublicRecord,
   type Stored,
   stored,
@@ -72,9 +74,12 @@ export type ModelRecord<Name extends string, F extends Fields, A = {}, Own = {}>
     >
   }
 
+/** Only a record that points to its own model can end up under itself. */
+type LoopError<Name extends string, F extends Fields> = [OwnLink<Name, F>] extends [never] ? never : UnderItself
+
 type UpdateResult<Name extends string, F extends Fields, A, Own, E = never> = Effect.Effect<
   ModelRecord<Name, F, A, Own>,
-  WriteError | NotUnique | MissingReference | E,
+  WriteError | NotUnique | MissingReference | LoopError<Name, F> | E,
   Operations
 >
 /** A record as the caller last read it. */
@@ -586,4 +591,4 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
 export const model = <const Name extends string, const F extends Fields>(
   name: Name,
   fields: F,
-): Model<Name, Stored<F>> => build(name, stored(name, fields), {}, false)
+): Model<Name, Stored<F, Name>> => build(name, stored(name, fields), {}, false)

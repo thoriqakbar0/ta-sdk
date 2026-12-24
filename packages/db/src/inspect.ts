@@ -112,7 +112,7 @@ const actionInput = (takes: Fields | Schema.Top) =>
 
 export const inspectFailure = (error: ErrorClass): InspectedFailure => {
   const message = publicMessageOf(error)
-  const onlyIf = error === StillReferenced ? { onlyIf: 'another model points here' } : {}
+  const onlyIf = error === StillReferenced ? { onlyIf: 'other records point here' } : {}
   return { code: tagOf(error), ...(message === undefined ? {} : { message }), ...onlyIf }
 }
 
