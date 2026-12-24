@@ -87,6 +87,7 @@ work. The implementation plan at the end tracks delivery separately.
     - [x] Relationship loading
     - [x] Many-to-many relationships
     - [x] Relationship filtering
+    - [x] Text search in one field with `contains`. Built, without an index or ranking.
     - [x] Trees with `belongsTo(itself)`. Built, also filtering another model by a branch.
     - [x] Constrained loading
     - [x] Named aggregates. Built for the model's own fields.

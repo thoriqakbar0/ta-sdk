@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
 import type { ExposedModelOperation, RecoverableModel, RecoveryCalls } from './exposed-types.ts'
-import { isMoment, isNumeric, treeOf } from './fields.ts'
+import { isMoment, isNumeric, isSearched, treeOf } from './fields.ts'
 import { maxAggregates } from './aggregate.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, type InspectedOperation, jsonForm } from './inspect.ts'
@@ -188,9 +188,15 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
     })
     .join('')
   const { sum: numbers, min: ordered } = definition.aggregates.fields
+  const searched = readable.filter((key) => isSearched(definition.fields[key]!.settings.type))
+  const inside =
+    searched.length === 0
+      ? ''
+      : ` \`contains\` finds a text of 1 to 100 characters anywhere in ${searched.join(', ')}. ` +
+        'It treats A to Z like a to z, and takes every other character exactly as it is.'
   const matching =
     'Every condition in `where` must hold, and without it all match. ' +
-    `In a condition \`null\` means empty, and \`min\` and \`max\` include both ends.${below}`
+    `In a condition \`null\` means empty, and \`min\` and \`max\` include both ends.${below}${inside}`
   const sorting = 'Oldest first, unless `orderBy` says otherwise.'
   // The order of the keys in `orderBy` decides, and only what was sent still has it.
   const chosen = (

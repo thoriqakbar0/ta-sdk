@@ -6,15 +6,17 @@ import {
   type AnyField,
   type Fields,
   isOrdered,
+  isSearched,
   type OwnLink,
   type PublicRecord,
   treeOf,
+  wholeText,
 } from './fields.ts'
 import { sortKeys } from './page.ts'
 import { andBelow } from './tree.ts'
 
 /** Tests beside plain equality. All that are given must hold. */
-type Tests<Value, Ordered, Tree> = {
+type Tests<Value, Ordered, Tree, Searched> = {
   /** Anything but this value. A record with an empty field matches too, unless this is `null`. */
   readonly not?: Value
   /** Any one of these values. */
@@ -36,9 +38,22 @@ type Tests<Value, Ordered, Tree> = {
          */
         readonly within?: NonNullable<Value>
       }
+    : {}) &
+  (Searched extends true
+    ? {
+        /**
+         * This text anywhere in the field, 1 to 100 characters. A to Z match a to z, and every other
+         * character only itself: `É` does not match `é`, and `%`, `_` and spaces mean themselves. An
+         * empty field never matches. No index helps, so the database reads every record that the other
+         * conditions leave.
+         */
+        readonly contains?: string
+      }
     : {})
 
-type Condition<Value, Ordered, Tree = false> = Value | Tests<Value, Ordered, Tree>
+type Condition<Value, Ordered, Tree = false, Searched = false> =
+  | Value
+  | Tests<Value, Ordered, Tree, Searched>
 
 type Types<F extends AnyField> = F['~types']
 export type IsOrdered<F extends AnyField> = Types<F>['kind'] extends 'ordered'
@@ -46,6 +61,7 @@ export type IsOrdered<F extends AnyField> = Types<F>['kind'] extends 'ordered'
   : NonNullable<Types<F>['value']> extends number
     ? true
     : false
+type IsSearched<F extends AnyField> = Types<F>['kind'] extends 'searched' ? true : false
 /** An optional field can be empty, and `null` stands for that. */
 type Comparable<F extends AnyField> =
   | Types<F>['value']
@@ -65,7 +81,14 @@ export type Filter<Name extends string, F extends Fields> = {
   readonly revision?: Condition<number, true>
   readonly createdAt?: Condition<Date, true>
   readonly updatedAt?: Condition<Date, true>
-} & { readonly [K in ReadableKey<F>]?: Condition<Comparable<F[K]>, IsOrdered<F[K]>, HasTree<Name, F, K>> }
+} & {
+  readonly [K in ReadableKey<F>]?: Condition<
+    Comparable<F[K]>,
+    IsOrdered<F[K]>,
+    HasTree<Name, F, K>,
+    IsSearched<F[K]>
+  >
+}
 
 /** What `orderBy` takes. The first field named counts most. */
 export type Order<F extends Fields> = {
@@ -87,25 +110,29 @@ interface Filterable {
   readonly ordered: boolean
   /** Whether it points into a tree. */
   readonly inTree?: boolean
+  /** Whether it is text to look inside. */
+  readonly searched?: boolean
 }
 
-const isGiven = Schema.makeFilter((tests: object) => Object.keys(tests).length > 0, {
-  expected: 'a value, or at least one of not, oneOf, min and max',
-})
-const isGivenInTree = Schema.makeFilter((tests: object) => Object.keys(tests).length > 0, {
-  expected: 'a value, or at least one of not, oneOf and within',
-})
+const searchText = wholeText.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(100))
 
-const condition = ({ value, ordered, inTree = false }: Filterable, canBeEmpty: boolean): Schema.Codec<any> => {
+const condition = (
+  { value, ordered, inTree = false, searched = false }: Filterable,
+  canBeEmpty: boolean,
+): Schema.Codec<any> => {
   const comparable = canBeEmpty ? Schema.NullOr(value) : value
   const limit = Schema.optionalKey(value)
-  const tests = Schema.Struct({
+  const tests = {
     not: Schema.optionalKey(comparable),
     oneOf: Schema.optionalKey(Schema.Array(comparable)),
     ...(ordered ? { min: limit, max: limit } : {}),
     ...(inTree ? { within: limit } : {}),
+    ...(searched ? { contains: Schema.optionalKey(searchText) } : {}),
+  }
+  const isGiven = Schema.makeFilter((given: object) => Object.keys(given).length > 0, {
+    expected: `a value, or at least one of ${Object.keys(tests).join(', ')}`,
   })
-  return Schema.Union([comparable, tests.check(inTree ? isGivenInTree : isGiven)]) as never
+  return Schema.Union([comparable, Schema.Struct(tests).check(isGiven)]) as never
 }
 
 /** Turns what callers pass to `where` and `orderBy` into SQL, for the fields they may read. */
@@ -130,7 +157,12 @@ export const prepareQuery = (
       readable.map(([key, field]) => [
         key,
         condition(
-          { value: field.type, ordered: isOrdered(field.settings.type), inTree: trees.has(key) },
+          {
+            value: field.type,
+            ordered: isOrdered(field.settings.type),
+            inTree: trees.has(key),
+            searched: isSearched(field.settings.type),
+          },
           field.settings.optional || field.settings.nullable,
         ),
       ]),
@@ -163,6 +195,10 @@ export const prepareQuery = (
   const differs = (column: any, value: unknown) =>
     value === null ? isNotNull(column) : or(ne(column, value), isNull(column))
 
+  // Not `like`, because D1 refuses a pattern over 50 bytes. `lower` changes only A to Z, so this must too.
+  const contains = (column: any, text: string) =>
+    sql`instr(lower(${column}), ${text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())}) > 0`
+
   const valuesIn = (part: SQL) => dialect.sqlToQuery(part).params.length
 
   const matches = (key: string, given: any): ReadonlyArray<SQL | undefined> => {
@@ -178,6 +214,7 @@ export const prepareQuery = (
       tree && 'within' in given
         ? sql`${column} in ${andBelow(tree.table, tree.field, given.within)}`
         : undefined,
+      'contains' in given ? contains(column, given.contains) : undefined,
     ]
   }
 
