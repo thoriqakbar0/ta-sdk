@@ -1,9 +1,13 @@
 import { AccessEvidence, type CallTypes, type PublicError } from '@ta-sdk/core'
 import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from 'better-auth'
+import { createAuthEndpoint } from 'better-auth/api'
 import { getMigrations } from 'better-auth/db/migration'
 import { organization } from 'better-auth/plugins'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import { type Change, type MemberRoles, memberRoles } from './members.ts'
+
+export type { MemberRoles } from './members.ts'
 
 const minute = 60
 const hour = 60 * minute
@@ -26,6 +30,23 @@ export interface Me {
 }
 
 type Credentials = { readonly email: string; readonly password: string }
+
+interface Members {
+  /** Everybody in the workspace of the caller, by name. */
+  readonly members: ReadonlyArray<MemberRoles>
+}
+
+type MemberCode = 'NotLoggedIn' | 'AccessDenied' | 'TooManyTries' | 'BodyTooLarge' | 'InvalidInput'
+type ChangeCode = MemberCode | 'UnknownPerson' | 'OwnRole'
+
+/**
+ * The operations that show and change who has which role. Each needs a grant of its own name, held for
+ * the whole workspace: `owner: [...everything, ...memberOperations]`. Who holds `AddMember` can give every
+ * role, also the one of the owner.
+ */
+export const memberOperations = ['ListMembers', 'AddMember', 'RemoveMember'] as const
+type MemberOperation = (typeof memberOperations)[number]
+
 type EntryCode = 'InvalidInput' | 'BodyTooLarge' | 'AccessDenied' | 'TooManyTries'
 
 /** What `client<typeof Auth>` from `@ta-sdk/interop/client` can call. */
@@ -34,6 +55,19 @@ type Calls = {
   readonly LogIn: CallTypes<Credentials, Me, EntryCode | 'WrongEmailOrPassword'>
   readonly LogOut: CallTypes<{}, { readonly loggedOut: true }, 'AccessDenied' | 'TooManyTries'>
   readonly WhoAmI: CallTypes<{}, Me, 'NotLoggedIn'>
+  readonly ListMembers: CallTypes<{}, Members, MemberCode>
+  /** Only for somebody who is in the workspace already. */
+  readonly AddMember: CallTypes<
+    { readonly personId: string; readonly role: string; readonly within?: string },
+    Members,
+    ChangeCode
+  >
+  /** Without `within` they leave the workspace, and lose every role in it. */
+  readonly RemoveMember: CallTypes<
+    { readonly personId: string; readonly within?: string },
+    Members,
+    ChangeCode | 'LastToGiveRoles'
+  >
 }
 
 type Roles = { readonly owner: ReadonlyArray<string> } & Readonly<Record<string, ReadonlyArray<string>>>
@@ -47,7 +81,7 @@ export interface AuthOptions<R extends Roles = Roles> {
   readonly address: string | { readonly hosts: ReadonlyArray<string> }
   /** The operations each role may run. Who signs up is the `owner` of a new workspace. */
   readonly roles: R
-  /** Where the four operations live. `/api/auth` when left out. */
+  /** Where the operations live. `/api/auth` when left out. */
   readonly path?: string
 }
 
@@ -67,9 +101,15 @@ interface Member {
   readonly role: string
 }
 
+/** The route that only says whether Better Auth lets a request through, which checks where it comes from. */
+const doorRoute = '/ta-door'
+
 /** Adds the table for roles in one branch. Better Auth's own `member` holds the role for the whole workspace. */
 const branchRoles = {
   id: 'ta-branch-roles',
+  endpoints: {
+    door: createAuthEndpoint(doorRoute, { method: 'POST' }, async ({ json }) => json({ isOpen: true })),
+  },
   schema: {
     branchRole: {
       fields: {
@@ -106,7 +146,14 @@ const refusals = {
   AccessDenied: [403, 'This page is not part of the app.', 'Open the app at its own address, then try again.'],
   BodyTooLarge: [413, 'The body is larger than 16 KiB.', 'Send only the fields this operation takes.'],
   InvalidInput: [400, 'The input does not fit this operation.', 'Fix what `detail` names, then call again.'],
-  UnknownOperation: [404, 'No operation is offered at this path.', 'Use POST and SignUp, LogIn, LogOut or WhoAmI.'],
+  UnknownOperation: [404, 'No operation is offered at this path.', 'Use POST and an operation such as LogIn or WhoAmI.'],
+  UnknownPerson: [404, 'This person is not in your workspace.', 'They may have left it. Choose somebody else.'],
+  OwnRole: [409, 'You cannot change or take back your own role.', 'Ask another owner to do it.'],
+  LastToGiveRoles: [
+    409,
+    'This is the only person who can give roles to others.',
+    'Let somebody else do that too, then take this role back.',
+  ],
 } as const satisfies Record<string, readonly [number, string, string]>
 
 const reply = (status: number, body: object, from?: Response) => {
@@ -121,6 +168,12 @@ const refuse = (code: keyof typeof refusals, detail?: string) => {
   return reply(status, body)
 }
 
+/** Not one of the refusals above, because `AccessDenied` there is about the page a call comes from. */
+const refuseGrant = () => {
+  const words = { message: 'Your role does not allow this.', next: 'Ask an owner to do it.' }
+  return reply(403, { code: 'AccessDenied', ...words } satisfies PublicError)
+}
+
 /** What to say when Better Auth says no. Anything else is a fault of the app. */
 const codes: Readonly<Record<string, keyof typeof refusals>> = {
   INVALID_EMAIL_OR_PASSWORD: 'WrongEmailOrPassword',
@@ -133,14 +186,18 @@ const codes: Readonly<Record<string, keyof typeof refusals>> = {
 
 const wantedEmail = 'an email address'
 
-const rules: Readonly<Record<string, readonly [fits: (text: string) => boolean, expected: string]>> = {
+type Rules = Readonly<Record<string, readonly [fits: (text: string) => boolean, expected: string]>>
+
+const isId = (text: string) => text !== '' && text.length <= 200
+
+const entryRules: Rules = {
   name: [(text) => text.trim() !== '' && text.length <= 100, '1 to 100 characters'],
   email: [(text) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) && text.length <= 254, wantedEmail],
   password: [(text) => text.length >= 8 && text.length <= 128, '8 to 128 characters'],
 }
 
 /** What is wrong with the input, one line for each field, or nothing. */
-const mistakesIn = (input: object, wanted: ReadonlyArray<string>): string =>
+const mistakesIn = (input: object, wanted: ReadonlyArray<string>, rules: Rules): string =>
   [
     ...Object.keys(input)
       .filter((key) => !wanted.includes(key))
@@ -192,9 +249,9 @@ const readAddress = (address: AuthOptions['address']) => {
 
 /**
  * Sign-up, log in and log out, built on Better Auth. `fetch` answers `SignUp`,
- * `LogIn`, `LogOut` and `WhoAmI`, and `evidence` tells the rest of the app who is
- * calling and what they may do. Both ask the database every time, so a session
- * that ended or a role that changed counts from the next call on.
+ * `LogIn`, `LogOut` and `WhoAmI`, and the `memberOperations` for whoever may give roles.
+ * `evidence` tells the rest of the app who is calling and what they may do. Both ask the
+ * database every time, so a session that ended or a role that changed counts from the next call on.
  *
  * A session ends 24 hours after log in, or after about an hour without a call.
  *
@@ -226,6 +283,12 @@ export const auth = <const R extends Roles>({
     plugins: [organization(), branchRoles],
   } satisfies BetterAuthOptions
   const native = betterAuth(options)
+
+  const roleRules: Rules = {
+    personId: [isId, 'the ID of a person'],
+    role: [(text) => Object.hasOwn(roles, text), Object.keys(roles).map((role) => `"${role}"`).join(' | ')],
+    within: [isId, 'the ID of a record, or leave it out for the whole workspace'],
+  }
 
   // The ID of a row is made of what it is about, so the database refuses a second row when two calls race.
   const memberIdOf = ({ personId, workspaceId }: Place) => `${workspaceId}:${personId}`
@@ -322,7 +385,8 @@ export const auth = <const R extends Roles>({
     await internalAdapter.updateSession(token, { activeOrganizationId })
   }
 
-  const grantsOf = (role: string) => (Object.hasOwn(roles, role) ? roles[role as keyof R]! : [])
+  const grantsOf = (role: string): ReadonlyArray<string> =>
+    Object.hasOwn(roles, role) ? roles[role as keyof R]! : []
 
   const branchesOf = async (memberId: string): Promise<Me['branches']> => {
     const { adapter } = await native.$context
@@ -368,6 +432,16 @@ export const auth = <const R extends Roles>({
     }
   }
 
+  /** Waits for a transaction of Better Auth to end, and keeps the next one out until `work` is done. */
+  const inTurn = async <T>(work: () => Promise<T>) => {
+    const { adapter } = await native.$context
+    return adapter.transaction(() => work())
+  }
+  const stored = memberRoles(database, inTurn)
+  /** The roles that allow an operation. */
+  const rolesWith = (operation: MemberOperation) =>
+    Object.keys(roles).filter((role) => grantsOf(role).includes(operation))
+
   /** Passes a call on to Better Auth, which also checks where it comes from. */
   const ask = (request: Request, route: string, body: object) => {
     const headers = new Headers(request.headers)
@@ -394,7 +468,7 @@ export const auth = <const R extends Roles>({
   }
 
   const enter = async (request: Request, route: string, wanted: ReadonlyArray<string>, input: object) => {
-    const mistakes = mistakesIn(input, wanted)
+    const mistakes = mistakesIn(input, wanted, entryRules)
     if (mistakes) return refuse('InvalidInput', mistakes)
     const answer = await ask(request, route, input)
     if (!answer.ok) return refusalOf(answer, (input as Credentials).email)
@@ -404,6 +478,47 @@ export const auth = <const R extends Roles>({
     const me = await current(cookies.join('; '))
     if (!me) throw new Error('A new session could not be read back')
     return reply(200, me, answer)
+  }
+
+  /** Who is calling, when they may run this in the whole workspace. A role in a branch is not enough. */
+  const callerOf = async (request: Request, operation: MemberOperation): Promise<Me | Response> => {
+    const me = await current(request.headers.get('cookie') ?? '')
+    if (!me) return refuse('NotLoggedIn')
+    return me.grants.includes(operation) ? me : refuseGrant()
+  }
+
+  /**
+   * One operation on the roles of a workspace. The workspace is the one of the session, never of the input.
+   * `change` gives a refusal, or nothing when it is done.
+   */
+  const onMembers =
+    (
+      operation: MemberOperation,
+      wanted: ReadonlyArray<string>,
+      change: (change: Change, input: Membership<R>, request: Request) => Promise<Response | undefined>,
+    ) =>
+    async (request: Request, input: object) => {
+      const door = await ask(request, doorRoute, {})
+      if (!door.ok) return refusalOf(door)
+      const me = await callerOf(request, operation)
+      if (me instanceof Response) return me
+      const isAboutPlace = wanted.length > 0 && 'within' in input
+      const mistakes = mistakesIn(input, isAboutPlace ? [...wanted, 'within'] : wanted, roleRules)
+      if (mistakes) return refuse('InvalidInput', mistakes)
+      const sent = { ...input, workspaceId: me.workspace.id } as Membership<R>
+      const isOwn = sent.personId === me.person.id && sent.within === undefined
+      const asked = { ...sent, callerId: me.person.id, allowedBy: rolesWith(operation) }
+      const refused = isOwn ? refuse('OwnRole') : await change(asked, sent, request)
+      if (refused) return refused
+      const body: Members = { members: await stored.list(me.workspace.id) }
+      return reply(200, body)
+    }
+
+  /** Why a change found nothing to do, or nothing when that is fine. */
+  const whyNot = async (request: Request, operation: MemberOperation, place: Place) => {
+    const me = await callerOf(request, operation)
+    if (me instanceof Response) return me
+    return (await memberAt(place)) ? undefined : refuse('UnknownPerson')
   }
 
   const operations: Readonly<Record<string, (request: Request, input: object) => Promise<Response>>> = {
@@ -425,6 +540,24 @@ export const auth = <const R extends Roles>({
       const me = await current(request.headers.get('cookie') ?? '')
       return me ? reply(200, me) : refuse('NotLoggedIn')
     },
+    ListMembers: onMembers('ListMembers', [], async () => undefined),
+    AddMember: onMembers('AddMember', ['personId', 'role'], async (change, sent, request) => {
+      const { role, within } = sent
+      const isGiven = await (within === undefined
+        ? stored.give(change, role)
+        : stored.giveWithin(change, role, within))
+      if (isGiven) return undefined
+      return (await whyNot(request, 'AddMember', sent)) ?? refuseGrant()
+    }),
+    RemoveMember: onMembers('RemoveMember', ['personId'], async (change, sent, request) => {
+      const { within } = sent
+      if (within !== undefined) {
+        // Nobody has it there any more, and saying so again is fine.
+        return (await stored.removeWithin(change, within)) ? undefined : whyNot(request, 'RemoveMember', sent)
+      }
+      if (await stored.remove(change, rolesWith('AddMember'))) return undefined
+      return (await whyNot(request, 'RemoveMember', sent)) ?? refuse('LastToGiveRoles')
+    }),
   }
 
   const answer = async (request: Request) => {
@@ -442,7 +575,7 @@ export const auth = <const R extends Roles>({
   }
 
   return {
-    /** Answers `POST /api/auth/LogIn` and the other three. Nothing else of Better Auth is reachable. */
+    /** Answers `POST /api/auth/LogIn` and the other operations. Nothing else of Better Auth is reachable. */
     fetch: (request: Request): Promise<Response> =>
       answer(request).catch((cause: unknown) =>
         Effect.runPromise(

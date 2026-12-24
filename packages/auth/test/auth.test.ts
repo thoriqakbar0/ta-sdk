@@ -58,7 +58,7 @@ describe('sign-up and log in', () => {
     })
   })
 
-  it('answers only its own page, and only four operations', async () => {
+  it('answers only its own page, and only its own operations', async () => {
     const { Auth, browser } = await start()
     const { call, cookie } = browser()
     await call('SignUp', ana)

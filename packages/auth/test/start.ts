@@ -6,15 +6,20 @@ export const ana = { name: 'Ana', email: 'ana@example.com', password: 'correct h
 export const login = { email: ana.email, password: ana.password }
 
 /** An app with log in on this database, and browsers to open it with. */
-export const start = async (
+export const start = (
   database: AuthOptions['database'],
   options: Partial<Pick<AuthOptions, 'address' | 'path'>> = {},
+) => startWith(database, { roles: { owner: ['ListDeal', 'WinDeal'], member: ['ListDeal'] }, ...options })
+
+/** The same with roles of its own. */
+export const startWith = async <const R extends AuthOptions['roles']>(
+  database: AuthOptions['database'],
+  options: Pick<AuthOptions<R>, 'roles'> & Partial<Pick<AuthOptions, 'address' | 'path'>>,
 ) => {
-  const Auth = auth({
+  const Auth = auth<R>({
     database,
     secret: 'a-secret-only-for-tests-0123456789-abcdef',
     address: 'https://crm.example',
-    roles: { owner: ['ListDeal', 'WinDeal'], member: ['ListDeal'] },
     ...options,
   })
   await Auth.createTables()
