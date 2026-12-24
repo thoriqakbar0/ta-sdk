@@ -153,8 +153,12 @@ const showEntry = (news = '') => {
   find('#entry-news').textContent = news
 }
 
+let shownPerson = ''
+
 /** Shows who is logged in, as the app has it now. Another tab may have changed that. */
 const showMe = ({ person, workspace, role, grants }: Me) => {
+  if (person.id !== shownPerson) form.reset()
+  shownPerson = person.id
   find('#workspace').textContent = workspace.name
   find('#person').textContent = `${person.name}, ${role}`
   find('#grants').textContent = `Grants: ${grants.join(', ')}`
@@ -175,6 +179,7 @@ const load = async (whenLoggedOut = 'You were logged out. Log in to go on.') => 
   } catch (error) {
     if (account.WhoAmI.refused(error) && error.code === 'NotLoggedIn') return showEntry(whenLoggedOut)
     const reason = reasonFor(error)
+    entry.hidden = true
     app.hidden = false
     find('#summary').textContent = 'Deals'
     const retry = makeButton('Try again', () => inTurn(retry, () => load()))
@@ -190,6 +195,20 @@ const endedSession = async (error: unknown) => {
   await load()
   return app.hidden
 }
+
+// Another tab may have logged in somebody else, and this tab shares their session.
+window.addEventListener('focus', () =>
+  inTurn(undefined, async () => {
+    if (app.hidden) return
+    try {
+      const { person } = await account.WhoAmI()
+      if (person.id !== shownPerson) await load()
+    } catch (error) {
+      if (error instanceof Refused) await load()
+      // Without an answer nothing is known to have changed, and the next click will tell.
+    }
+  }),
+)
 
 const rowOf = ({ id }: Pick<Deal, 'id'>) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)
 

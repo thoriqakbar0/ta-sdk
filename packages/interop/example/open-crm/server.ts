@@ -32,7 +32,7 @@ const addDemo = async () => {
 
   const crm = client<typeof Api>('http://localhost/api', {
     fetch,
-    headers: () => ({ cookie, host: 'localhost:1' }),
+    headers: () => ({ cookie }),
   })
   await crm.CreateDeal({ title: 'Website for Harbor Bakery', amount: 12000 })
   await crm.CreateDeal({ title: 'Booking app for Northside Clinic', amount: 28500 })

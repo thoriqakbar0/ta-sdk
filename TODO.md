@@ -212,6 +212,8 @@ work. The implementation plan at the end tracks delivery separately.
     - [ ] Tell background calls from activity
   - [ ] Switch workspaces, and invite people
   - [ ] Limit tries across several processes
+  - [ ] One first workspace when a sign-up fails halfway and two log ins then overlap.
+    Do not reuse an old workspace: its owner may have been removed from it.
   - [ ] Email verification
   - [ ] Password recovery
   - [ ] Account linking

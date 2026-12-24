@@ -46,23 +46,25 @@ me.grants // ['ListDeal', 'CreateDeal', 'WinDeal']
 
 | Operation | Takes | Gives | Refuses with |
 | --- | --- | --- | --- |
-| `SignUp` | `name`, `email`, `password` | who you are now | `EmailTaken` |
-| `LogIn` | `email`, `password` | who you are now | `WrongEmailOrPassword` |
-| `LogOut` | nothing | `{ loggedOut: true }`, also when nobody was logged in | |
+| `SignUp` | `name`, `email`, `password` | who you are now | `EmailTaken`, `AccessDenied`, `TooManyTries` |
+| `LogIn` | `email`, `password` | who you are now | `WrongEmailOrPassword`, `AccessDenied`, `TooManyTries` |
+| `LogOut` | nothing | `{ loggedOut: true }`, also when nobody was logged in | `AccessDenied`, `TooManyTries` |
 | `WhoAmI` | nothing | the same as `LogIn` | `NotLoggedIn` |
 
 Input that does not fit gets `InvalidInput`, with a line in `detail` for each field. A
-password has 8 to 128 characters. Nothing else of Better Auth can be reached from
+password has 8 to 128 characters. A body above 16 KiB gets `BodyTooLarge`. Nothing else of Better Auth can be reached from
 outside. Its own object is `Auth.native`, for your server's code.
 
 ## What to expect
 
 - **The cookie.** The session is in a cookie that scripts on the page cannot read. The
-  page keeps no token.
+  page keeps no token. It travels only over HTTPS, except when `address` is `http://` or
+  lists only this machine, such as `localhost:*`.
 - **Asked every time.** The session, the membership and the role are read from the
-  database on every call. After a log out, a copied cookie is worth nothing. A changed
-  role counts from the next call, also for people who are logged in.
-- **When it ends.** 24 hours after log in, or after an hour without a call. A page that
+  database on every call. After a log out, a copied cookie is worth nothing. If the
+  session cannot be ended, `LogOut` fails and does not say you are out. A changed role
+  counts from the next call, also for people who are logged in.
+- **When it ends.** 24 hours after log in, or after about an hour without a call. A page that
   asks for news by itself counts as calling, so it keeps the session alive until those
   24 hours are over.
 - **Roles.** A role is a list of grants, named like the operations. TypeScript does not
@@ -72,7 +74,8 @@ outside. Its own object is `Auth.native`, for your server's code.
   workspace, or changes their role. A misspelled role does not compile. It checks no
   grant itself, so call it only from code you trust.
 - **More workspaces.** Log in opens the workspace the person joined last. They cannot
-  switch to another one yet.
+  switch to another one yet. Somebody removed from the workspace they have open is logged
+  out at the next call. If it was their only one, the next log in makes them a new one.
 - **Other sites.** `SignUp`, `LogIn` and `LogOut` answer only a page at `address`.
   Another site gets `AccessDenied`. A program that sends cookies has to send `Origin` too.
 - **Known emails.** `LogIn` does not tell whether an email is known. `SignUp` does,
