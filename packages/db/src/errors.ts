@@ -47,7 +47,9 @@ export class StillReferenced extends Schema.TaggedError<StillReferenced>()('Stil
 disclose(StillReferenced, {
   message: 'Other records still point to this one, so it was not deleted.',
   detail: ({ by }) => by.join(', '),
-  next: 'Delete those records for good or point them elsewhere, then try again. Deleted records that can be restored count too.',
+  next:
+    'Delete those records for good or point them elsewhere, then try again. ' +
+    'Deleted records that can be restored count too.',
 })
 
 /** The record changed since the caller read it. Nothing was written. Read it again to retry. */

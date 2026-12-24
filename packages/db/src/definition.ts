@@ -204,11 +204,14 @@ export const define = (
       .map(([key, field]) => [key, startOf(field)])
       .filter(([, value]) => value !== undefined),
   )
+  const shownKeys = [...managed.filter((key) => key !== 'scope'), ...readable.map(([key]) => key)]
+  /** An empty field shows as `null` or not at all. */
+  const showsEmpty = (key: string) => key === 'deletedAt' || fields[key]?.settings.nullable
   const toRecord = (row: Record<string, unknown>) =>
     Object.fromEntries(
-      [...managed.filter((key) => key !== 'scope'), ...readable.map(([key]) => key)]
+      shownKeys
         .map((key) => [key, row[key] ?? null] as const)
-        .filter(([key, value]) => value !== null || managed.includes(key) || fields[key]?.settings.nullable),
+        .filter(([key, value]) => value !== null || showsEmpty(key)),
     ) as never
 
   const Created = Domain.Event(`${name}Created`, {
@@ -257,15 +260,13 @@ export const define = (
     // A deleted record that can come back keeps every link to it.
     rejects: [NotFound, Conflict, ...(recoverable ? [] : [StillReferenced])],
   })
+  /** Only a value that its deletion freed can be taken when a record comes back. */
+  const canLoseValue = entries.some(([, { settings }]) => settings.unique && !settings.includeDeleted)
   const Restore = Domain.Command(`Restore${name}`, {
     middleware: [Access],
     input: Version.fields,
     events: [Restored],
-    rejects: [
-      NotFound,
-      Conflict,
-      ...(entries.some(([, { settings }]) => settings.unique && !settings.includeDeleted) ? [NotUnique] : []),
-    ],
+    rejects: [NotFound, Conflict, ...(canLoseValue ? [NotUnique] : [])],
     reply: record.fields,
   })
   const ForceDelete = Domain.Command(`ForceDelete${name}`, {

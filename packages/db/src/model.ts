@@ -516,24 +516,24 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
     // A link to a recoverable model can lead to a deleted record, which no ordinary read gives.
     whole: !recoverable,
   })
-  /** `delete`, `restore` and `forceDelete` differ only in the command they run. */
-  const onVersion =
-    (verb: 'Delete' | 'Restore' | 'ForceDelete') =>
-    (target: string | Version, expected?: Pick<Version, 'revision'>) =>
-      Effect.flatMap(decodeVersion(target, expected), (version) => call(`${verb}${name}`, version))
-  const remove = onVersion('Delete')
-  const forceDelete = onVersion('ForceDelete')
-  const restore = onVersion('Restore')
+  type Expected = Pick<Version, 'revision'>
+  const removeWith = (operation: string) => (target: string | Version, expected?: Expected) =>
+    decodeVersion(target, expected).pipe(
+      Effect.flatMap((version) => call(operation, version)),
+      Effect.asVoid,
+    )
   const recovery = definition.deleted && {
     // Its own copy, because these records have no actions to run.
     deleted: reads(
       readFrom(definition.deleted.operation, definition.deleted.query, (data) => ({ ...data })),
       everything,
     ),
-    restore: (target: string | Version, expected?: Pick<Version, 'revision'>) =>
-      Effect.map(restore(target, expected), (receipt) => withMethods(receipt.reply)),
-    forceDelete: (target: string | Version, expected?: Pick<Version, 'revision'>) =>
-      Effect.asVoid(forceDelete(target, expected)),
+    restore: (target: string | Version, expected?: Expected) =>
+      decodeVersion(target, expected).pipe(
+        Effect.flatMap((version) => call(`Restore${name}`, version)),
+        Effect.map((receipt) => withMethods(receipt.reply)),
+      ),
+    forceDelete: removeWith(`ForceDelete${name}`),
   }
   const members: Omit<ModelMembers<Name, F, A, false>, 'definition' | 'recoverable'> = {
     ...(all as Reads<Name, F, A, never, {}, unknown, true, {}>),
@@ -551,8 +551,7 @@ const build = <Name extends string, F extends Fields, A, R extends boolean>(
         const changes = yield* checked(decodeChanges(input))
         return withMethods((yield* call(`Update${name}`, { ...version, changes })).reply)
       }),
-    delete: (target: string | Version, expected?: Pick<Version, 'revision'>) =>
-      Effect.asVoid(remove(target, expected)),
+    delete: removeWith(`Delete${name}`),
     find: (id) => Effect.map(call(`Find${name}`, { id }), withMethods),
     isId: (value): value is IdOf<Name> =>
       typeof value === 'string' && isIdOf(definition.prefix).test(value),

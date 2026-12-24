@@ -2,8 +2,9 @@ import * as Domain from '@alchemy.run/domain'
 import { expect, expectTypeOf, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import type * as Rpc from 'effect/rpc/Rpc'
 import * as Schema from 'effect/Schema'
-import { Access, AccessEvidence, AccessLive, CurrentActor } from '@ta-sdk/core'
+import { Access, AccessEvidence, AccessLive, CurrentActor, SharedGrant } from '@ta-sdk/core'
 
 // A server-only app: one action, no auth, tenancy or db package.
 class ReportSent extends Domain.Event('ReportSent', {
@@ -119,6 +120,33 @@ it.live('never runs the handler when the evidence lookup breaks', () =>
     expect(handled).toEqual([])
   }).pipe(Effect.scoped, Effect.provide(app(() => Effect.die('directory offline')))),
 )
+
+it.live('checks the grant an operation shares, and not the one it is named after', () => {
+  class CountReports extends Domain.Query('CountReports', { middleware: [Access], success: Schema.Int }) {
+    static override readonly rpc = (super.rpc as Rpc.Rpc<string>).annotate(SharedGrant, 'SendReport')
+  }
+  class Counted extends Domain.Model('Counted', { aggregates: [], queries: [CountReports] }) {}
+  class CountedApi extends Domain.Api('CountedApi', { model: Counted }) {}
+  const evidence = Layer.succeed(AccessEvidence, {
+    resolve: (headers) =>
+      Effect.succeed({ actor: { id: 'ana' }, grants: new Set([headers['x-actor'] ?? '']) }),
+  })
+  return Effect.gen(function* () {
+    const counted = yield* CountedApi.clientInProcess
+    expect(yield* counted.CountReports({}, as('SendReport'))).toBe(3)
+    const refused = yield* Effect.flip(counted.CountReports({}, as('CountReports')))
+    expect(refused).toMatchObject({ _tag: 'AccessDenied', operation: 'SendReport' })
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      AccessLive.pipe(
+        Layer.provide(evidence),
+        Layer.provideMerge(Counted.layer(CountReports.toLayer(Effect.succeed(() => Effect.succeed(3))))),
+        Layer.provide(Domain.InMemory),
+      ),
+    ),
+  )
+})
 
 it('does not compile into an app until evidence is supplied', () => {
   expectTypeOf(AccessLive).toEqualTypeOf<Layer.Layer<Access, never, AccessEvidence>>()

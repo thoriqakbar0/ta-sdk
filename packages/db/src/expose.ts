@@ -170,10 +170,6 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
     `Lists the ${what} you may see that match, ${defaultPage} at a time unless you give a \`limit\`. ` +
     `${matching} ${sorting} Returns them as \`items\`, each with ${record}. When \`hasMore\` is true, ` +
     'call again with the same `where` and `orderBy`, and `nextCursor` as `after`.'
-  const remove = {
-    kind: 'delete',
-    schema: Schema.Struct(version),
-  } as const
 
   const prepared: Record<string, Prepared> = {
     create: {
@@ -193,8 +189,8 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       run: ({ id, revision, changes }) => members.update(id, changes, { revision }),
     },
     delete: {
-      ...remove,
-      ...(recoverable ? { kind: 'reversible' } : {}),
+      kind: recoverable ? 'reversible' : 'delete',
+      schema: Schema.Struct(version),
       description: recoverable
         ? `Deletes one ${name} record, which can be restored later. Returns its id as \`deleted\`.`
         : `Deletes one ${name} record for good. Returns its id as \`deleted\`.`,
@@ -242,7 +238,8 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       run: ({ id, revision }) => members.restore(id, { revision }),
     }
     prepared['forceDelete'] = {
-      ...remove,
+      kind: 'delete',
+      schema: Schema.Struct(version),
       description:
         `Deletes one ${name} record for good, whether it was deleted before or not. ` +
         'It cannot be restored. Returns its id as `deleted`.',

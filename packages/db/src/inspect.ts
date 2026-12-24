@@ -93,7 +93,8 @@ const inspectField = (field: AnyField): InspectedField => {
   const { access, unique, includeDeleted, optional } = field.settings
   const value = startOf(field)
   const start = value === undefined ? {} : { default: plainValue(value) }
-  return { ...rulesOf(field), access, unique, ...(includeDeleted ? { includeDeleted } : {}), optional, ...start }
+  const kept = includeDeleted ? { includeDeleted } : {}
+  return { ...rulesOf(field), access, unique, ...kept, optional, ...start }
 }
 
 const inputs = (fields: Fields, required: (field: AnyField) => boolean) =>
@@ -144,7 +145,8 @@ const accessText = {
 const fieldText = (field: InspectedField) =>
   [
     rulesText(field),
-    field.unique ? `unique${field.includeDeleted ? ', also among deleted records' : ''}` : '',
+    field.unique ? 'unique' : '',
+    field.includeDeleted ? 'also among deleted records' : '',
     field.optional ? 'optional' : '',
     'default' in field ? `starts as ${JSON.stringify(field.default)}` : '',
     accessText[field.access],

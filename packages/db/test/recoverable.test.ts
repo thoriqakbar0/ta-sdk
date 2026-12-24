@@ -384,6 +384,30 @@ it('gives a model without recoverable() nothing of it', () => {
   expect(() => models('Crm', [Kept.recoverable()])).not.toThrow()
 })
 
+it('explains itself through inspect', () => {
+  const { recoverable, fields, operations } = inspect(Deal)
+  expect(recoverable).toBe(true)
+  expect(inspect(Note).recoverable).toBe(false)
+  expect(fields['number']).toMatchObject({ unique: true, includeDeleted: true })
+  expect(fields['title']).not.toHaveProperty('includeDeleted')
+  const codes = (key: string) => operations[key]?.failures.map(({ code }) => code).slice(2)
+  expect(codes('delete')).toEqual(['NotFound', 'Conflict'])
+  expect(codes('restore')).toEqual(['NotFound', 'Conflict', 'NotUnique'])
+  expect(codes('forceDelete')).toEqual(['NotFound', 'Conflict', 'StillReferenced'])
+  // Without a value that could be taken, a restore cannot clash.
+  expect(inspect(Company).operations['restore']?.failures.map(({ code }) => code)).not.toContain('NotUnique')
+  const reads = Object.keys(operations).filter((key) => key.startsWith('deleted.'))
+  expect(reads).toHaveLength(7)
+  for (const key of reads) expect(operations[key]?.grant).toBe('RestoreDeal')
+  expect(operations['deleted.list']?.filters).toContain('deletedAt')
+  expect(operations['list']?.filters).not.toContain('deletedAt')
+
+  const text = String(inspect(Deal))
+  expect(text).toContain('Deal, whose deleted records can be restored\n')
+  expect(text).toContain('unique, also among deleted records, optional')
+  expect(text).toContain('forceDelete needs the grant ForceDeleteDeal\n  takes    the record you read')
+})
+
 it('says what recoverable() changes in the types, and which names it needs', () => {
   type Found = Effect.Success<ReturnType<typeof Deal.find>>
   expectTypeOf<Found['deletedAt']>().toEqualTypeOf<null>()
