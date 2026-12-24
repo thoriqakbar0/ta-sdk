@@ -60,7 +60,24 @@ yield* Deal.create({ title: 'New website', amount: 5000 })
 
 const biggest = yield* Deal.where({ stage: 'open' }).orderBy({ amount: 'desc' }).first()
 const won = yield* biggest.win()
+
+const websites = yield* Deal.where({ title: { contains: 'website' } }).list()
+const { worth } = yield* Deal.where({ stage: 'won' }).aggregate({ worth: sum('amount') })
 ```
+
+The database does the searching and the adding up, so `worth` covers every won deal, not just
+the first page of them.
+
+## Change a model, keep its records
+
+Now guess again: you take `'lost'` out of `stage`, but one old deal still says `lost`. What does
+`Deal.list()` do?
+
+It fails with `InvalidRecord`, which names `Deal` and `stage`. It never leaves the deal out
+silently. Fix the row, and it is back. The row is the only copy of a record, so an update, a
+delete or a win reads what you fixed.
+
+You still change the tables yourself: migrations are not built yet.
 
 ## Let an agent use it
 
@@ -84,7 +101,8 @@ the server would refuse him anyway. Sign up yourself, and you get your own empty
 
 Its pages draw themselves from the model. Add a field to `Deal`, and it is in the list, the
 record and the form. The first state of a model also gives it a board and a chart. Every date
-gives it a chart, and its first date a calendar. The [components](examples/crm/README.md) are
+gives it a chart, and its first date a calendar. Say once what a deal is worth, and the board and
+the charts add it up. The [components](examples/crm/README.md) are
 files you own and change.
 
 `pnpm organisation` starts another app on the same components: units in units, five levels deep.
@@ -117,8 +135,8 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model: lists, a board, a calendar, charts and settings. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
-| **Not yet** | Migrations, the `ta` command line, password reset, invitations, billing. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, text search, sorting and pages, counts and sums, deleting records and bringing them back, on SQLite and Cloudflare D1. An HTTP API with a typed client, React hooks for it, and pages drawn from the model: lists, a board, a calendar, charts and settings. Sign-up, log in, workspaces and roles, on SQLite. AI agents over MCP on the same machine. |
+| **Not yet** | Migrations, the `ta` command line, running on Cloudflare Workers, a role for one branch only, password reset, invitations, emails, scheduled jobs, files, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
 
