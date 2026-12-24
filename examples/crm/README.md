@@ -62,7 +62,7 @@ the Back button brings you to the same one.
   put `views={{ calendar: (props) => <Calendar {...props} by="startsOn" /> }}`.
 - **Overview**, the first page. How many there are of everything, and a chart for the state
   and one for each date. The server counts, so a chart is never one page of a list. It says what it
-  covers. `NumberChart`, `BarChart` and `LineChart` in
+  covers. A model needs `aggregate` for these, and all its numbers come in as few calls as they fit in. `NumberChart`, `BarChart` and `LineChart` in
   [chart.tsx](../page/components/chart.tsx) take any numbers you have.
 
 An action with `set` says by itself where it leads. One with `run` decides in its code, so the
@@ -89,8 +89,8 @@ Then each place asks for it in one line, and a place that does not ask has none:
 
 - **The database adds up**, so the sum covers every deal and not only those on the screen. The
   board follows its filters. Expose `aggregate` on the model, as `Deal` does in [crm.ts](crm.ts).
-- **One call** for a number, a chart or a board, whatever the number of columns. So a column counts
-  just the deals that it adds up. It takes 19 states at most.
+- **A sum comes with the count of its records, in one call.** So a column of the board counts just the
+  deals that it adds up.
 - **No total of all deals.** Won, open and lost deals added together mean nothing, so on the first
   page a model with a state gets a chart and no number. A model without a state gets a number.
 - **Records without a number are in no sum**, and it says how many: "1 of 3 quotes, added up. 2 have
@@ -104,15 +104,16 @@ For what won deals are worth, put a number in a page of your own, and narrow it 
 what the address of a list takes, and its name goes into the words below the number:
 
 ```tsx
-function Won() {
-  const model = useModelOf(crm.ListDeal)
-  const only = { query: { stage: 'won' }, name: 'at stage Won' }
-  return model && <Total model={model} sum={worth} only={only} />
-}
+const Won = () => (
+  <Total of={crm.ListDeal} sum={worth} only={{ query: { stage: 'won' }, name: 'at stage Won' }} />
+)
 ```
 
 It reads "All 6 deals at stage Won, added up". Without `sum` it counts them, and `ByState` and `ByWeek` take
-`only` too. [unit-page.tsx](../organisation/page/unit-page.tsx) is such a page.
+`only` too. A filter that deals do not have, such as `stagee`, or a stage that is none of theirs is a type
+error, and the page stops with an error that names it. Otherwise the number would cover more than its name
+says. An address is different: a visitor may have typed it, so what does not fit is left out.
+[unit-page.tsx](../organisation/page/unit-page.tsx) is such a page.
 
 ## Settings
 

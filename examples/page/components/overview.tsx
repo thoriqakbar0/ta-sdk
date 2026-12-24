@@ -4,7 +4,7 @@ import { linkTo } from '../lib/address.ts'
 import { stateBars, weeksAround } from '../lib/chart.ts'
 import { useCounts, useStateCounts } from '../lib/counts.ts'
 import { addDays, isDated, rangeOf, sayDate, today } from '../lib/days.ts'
-import { filtersIn } from '../lib/list-query.ts'
+import { type FiltersOf, readFilters } from '../lib/list-query.ts'
 import { treesIn, useModelOf, useMyModels } from '../lib/models.ts'
 import { pageName, pageOf, useHasPage, usePageModels } from '../lib/pages.ts'
 import { useTold } from '../lib/problems.ts'
@@ -41,8 +41,8 @@ export function Overview({ children, sums = noSums }: OverviewProps) {
               const sum = sumOf(model)
               return (
                 <Fragment key={model.name}>
-                  {model.count && <Total model={model} />}
-                  {sum && !model.state && <Total model={model} sum={sum} />}
+                  {model.aggregate && <Total of={model.list} />}
+                  {sum && !model.state && <Total of={model.list} sum={sum} />}
                 </Fragment>
               )
             })}
@@ -59,10 +59,10 @@ export function Overview({ children, sums = noSums }: OverviewProps) {
 
 /** The usual charts of one model. */
 function Charts({ model, sum }: { model: Model; sum: Sum | undefined }) {
-  const dates = model.count ? model.fields.filter(isDated) : []
+  const dates = model.aggregate ? model.fields.filter(isDated) : []
   return (
     <>
-      {model.count && <ByState of={model.list} />}
+      {model.aggregate && <ByState of={model.list} />}
       {sum && <ByState of={model.list} sum={sum} />}
       {dates.map(({ name }) => (
         <ByWeek key={name} of={model.list} by={name} />
@@ -75,31 +75,35 @@ const createdAt = { type: 'datetime' }
 const newDays = 30
 
 /** Some of the records, such as those of one branch. */
-export interface Part {
-  /** What narrows them, as in the address of their list: a state, a link, a choice, or yes or no. */
-  readonly query: Readonly<Record<string, string>>
+export interface Part<Filters = Readonly<Record<string, string>>> {
+  /**
+   * What narrows them, as in the address of their list: a state, a link, a choice, or yes or no. A
+   * filter that the model does not have is an error.
+   */
+  readonly query: Filters
   /** How a chart says it, such as `in Nordics`. */
   readonly name: string
 }
 const everything: Part = { query: {}, name: '' }
+/** Past the types of one model, a filter is a name and a text, as in an address. */
+const partOf = (only: Part<object> | undefined) => (only as Part | undefined) ?? everything
 
 const useFilters = (model: Model, { query }: Part) => {
   const trees = treesIn(useMyModels())
-  return filtersIn(model, query, trees)
+  return readFilters(model, query, trees)
 }
 
-interface TotalProps {
-  model: Model
-  only?: Part
+interface TotalProps<Op extends ListOperation> extends ChartOf<Op> {
   /** Adds up a number of the records, such as what deals are worth. Without it, they are counted. */
-  sum?: Sum | undefined
+  sum?: SumOf<Op> | undefined
 }
 
 /** One number for all the records: how many there are, or what a field of them adds up to. */
-export function Total({ model, only = everything, sum }: TotalProps) {
-  if (!sum) return <CountTotal model={model} only={only} />
-  const field = summedField(model, sum)
-  return field && <SumTotal model={model} only={only} field={field} sum={sum} />
+export function Total<Op extends ListOperation>({ of, only, sum }: TotalProps<Op>) {
+  const model = useCounted(of)
+  if (!model) return null
+  if (!sum) return <CountTotal model={model} only={partOf(only)} />
+  return <SumTotal model={model} only={partOf(only)} field={summedField(model, sum)} sum={sum} />
 }
 
 function SumTotal({ model, only, field, sum }: Summed & { only: Part }) {
@@ -155,10 +159,17 @@ interface Summed {
 const sumName = (model: Model, field: Field) => `${labelOf(field)} of ${manyOf(model)}`
 
 interface ChartOf<Op extends ListOperation = ListOperation> {
-  /** The list of the model it shows, such as `crm.ListDeal`. */
+  /** The list of the model, such as `crm.ListDeal`. */
   of: Op
-  /** Without it, the chart covers them all. */
-  only?: Part
+  /** Without it, it covers them all. */
+  only?: Part<FiltersOf<Op>>
+}
+
+/** The model of a list, or nothing when this person may not see it. */
+const useCounted = (of: ListOperation) => {
+  const model = useModelOf(of)
+  if (model && !model.aggregate) throw new Error(`Expose \`aggregate\` on ${model.name} to count its records.`)
+  return model
 }
 
 interface ByStateProps<Op extends ListOperation> extends ChartOf<Op> {
@@ -167,12 +178,12 @@ interface ByStateProps<Op extends ListOperation> extends ChartOf<Op> {
 }
 
 /** How many records stand in each state, or what a field of them adds up to. */
-export function ByState<Op extends ListOperation>({ of, only = everything, sum }: ByStateProps<Op>) {
-  const model = useModelOf(of)
+export function ByState<Op extends ListOperation>({ of, only, sum }: ByStateProps<Op>) {
+  const model = useCounted(of)
   if (!model?.state) return null
-  if (!sum) return <StateChart model={model} state={model.state} only={only} />
+  if (!sum) return <StateChart model={model} state={model.state} only={partOf(only)} />
   const field = summedField(model, sum)
-  return field && <SumChart model={model} state={model.state} only={only} field={field} sum={sum} />
+  return <SumChart model={model} state={model.state} only={partOf(only)} field={field} sum={sum} />
 }
 
 interface StateChartProps {
@@ -233,17 +244,21 @@ export const saySummed = (
 const weeksBefore = 4
 const weeksAfter = 7
 
-interface ByWeekProps extends ChartOf {
+interface ByWeekProps<Op extends ListOperation> extends ChartOf<Op> {
   /** The name of the date. Without it, the first one of the model. */
   by?: string
 }
 
 /** How many records fall in each week around now, by a date of theirs. */
-export function ByWeek({ of, by, only = everything }: ByWeekProps) {
-  const model = useModelOf(of)
+export function ByWeek<Op extends ListOperation>({ of, by, only }: ByWeekProps<Op>) {
+  const model = useCounted(of)
   const dates = model?.fields.filter(isDated) ?? []
   const field = by === undefined ? dates[0] : dates.find(({ name }) => name === by)
-  return model && field && <WeekChart model={model} field={field} only={only} />
+  if (model && by !== undefined && !field) {
+    const known = dates.map(({ name }) => name).join(', ') || 'none'
+    throw new Error(`${model.name} has no date called ${by}. It has: ${known}.`)
+  }
+  return model && field && <WeekChart model={model} field={field} only={partOf(only)} />
 }
 
 function WeekChart({ model, field, only }: { model: Model; field: Field; only: Part }) {

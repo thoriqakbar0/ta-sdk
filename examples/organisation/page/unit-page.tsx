@@ -2,7 +2,7 @@ import type { Change, Model } from '@ta-sdk/react'
 import { Button } from 'example-page/components/button.tsx'
 import { Dialog } from 'example-page/components/dialog.tsx'
 import { Icon } from 'example-page/components/icon.tsx'
-import { ByState, ByWeek, type Part, Total } from 'example-page/components/overview.tsx'
+import { ByState, ByWeek, Total } from 'example-page/components/overview.tsx'
 import { Page } from 'example-page/components/page.tsx'
 import { RecordForm } from 'example-page/components/record-form.tsx'
 import { Changes } from 'example-page/components/record-panel.tsx'
@@ -150,17 +150,15 @@ function OneUnit({ model, unit, units, isSettings }: OneUnitProps) {
 
 /** Every number covers the unit and all below it, and leads to the records behind it. */
 function UnitNumbers({ unit, units }: { unit: Unit; units: Units }) {
-  const projects = useModelOf(organisation.ListProject)
-  const people = useModelOf(organisation.ListPerson)
   const below = units.below(unit.id).length
-  const only: Part = { query: { unitId: unit.id }, name: `in ${unit.name}` }
+  const only = { query: { unitId: unit.id }, name: `in ${unit.name}` }
   const covered = below === 0 ? unit.name : `${unit.name} and the ${sayUnits(below)} below it`
   return (
     <div className="overview">
       <p className="quiet">These numbers cover {covered}.</p>
       <div className="overview-numbers">
-        {projects && <Total model={projects} only={only} />}
-        {people && <Total model={people} only={only} />}
+        <Total of={organisation.ListProject} only={only} />
+        <Total of={organisation.ListPerson} only={only} />
       </div>
       <div className="overview-charts">
         <UnitTree unit={unit} units={units} />

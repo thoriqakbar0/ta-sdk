@@ -13,19 +13,21 @@ import { stateBars, ticksFor, weeksAround } from 'example-page/lib/chart.ts'
 import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from 'example-page/lib/days.ts'
 import { matching, pagesAndActions } from 'example-page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from 'example-page/lib/form.ts'
-import { filtersIn, readQuery, withSort, withValue } from 'example-page/lib/list-query.ts'
+import { readFilters, readQuery, withSort, withValue } from 'example-page/lib/list-query.ts'
 import { ModelsContext, treesIn } from 'example-page/lib/models.ts'
 import { movesFor, movesOf } from 'example-page/lib/moves.ts'
 import { LeftOutContext, pageName, pageOf, SettingsContext, usePageModels } from 'example-page/lib/pages.ts'
 import { LinkNames } from 'example-page/components/link-names.tsx'
-import { Overview, saySummed } from 'example-page/components/overview.tsx'
+import { ByState, ByWeek, type Part, Overview, saySummed, Total } from 'example-page/components/overview.tsx'
+import { ListScreen } from 'example-page/components/list-screen.tsx'
 import { Value } from 'example-page/components/value.tsx'
-import { readSums, type SumOf, summedField } from 'example-page/lib/sums.ts'
+import { type SumOf, summedField } from 'example-page/lib/sums.ts'
 import { nameOf, sayAgo, textOf } from 'example-page/lib/values.ts'
 import { readView, viewsOf, withView } from 'example-page/lib/views.ts'
 import { labelOf, manyOf, verbOf } from 'example-page/lib/words.ts'
 
 const models = readModels(Api.outline, client('http://crm.example'))
+const crm = client<typeof Api>('http://crm.example')
 const deal = models.find(({ name }) => name === 'Deal')!
 /** What a page draws for somebody who may see these models, before any answer is in. */
 const drawn = (shown: ReadonlyArray<Model>, children: ReactNode) =>
@@ -37,6 +39,7 @@ const booking: Saved = { id: 'deal_1', revision: 1, title: 'Booking system', sta
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('words', () => {
@@ -383,7 +386,7 @@ describe('the overview', () => {
   it('has a chart for every date of a model', () => {
     const dates = { startsOn: date.editable(), endsOn: date.editable() }
     const Trip = model('Trip', { title: text.editable(), ...dates })
-    const { outline } = api('Trips', [expose(Trip, ['list', 'count'])])
+    const { outline } = api('Trips', [expose(Trip, ['list', 'aggregate'])])
     const trips = readModels(outline, client('http://trips.example'))
     const waiting = drawn(trips, createElement(Overview)).match(/class="chart overview-waiting"/g)
     expect(waiting).toHaveLength(2)
@@ -402,43 +405,76 @@ describe('the overview', () => {
   })
 })
 
-describe('a sum', () => {
-  it('is one call for all the columns, with how many records it covers', async () => {
-    const calls: Array<unknown> = []
-    const answers: Record<string, number | null> = {
-      all: 3,
-      filled: 2,
-      'count 0': 2,
-      'sum 0': 700,
-      'count 1': 1,
-      'sum 1': 0,
-    }
-    const aggregate = async (input: unknown) => {
-      calls.push(input)
-      return answers
-    }
-    const read = readSums(Object.assign(aggregate, { operation: 'AggregateDeal' }))
-    const field = { name: 'amount', type: 'integer' }
-    const asked = { field, where: { companyId: 'company_1' }, parts: [{ stage: 'won' }, { stage: 'lost' }] }
-    const parts = [{ count: 2, sum: 700 }, { count: 1, sum: 0 }]
-    expect(await read(asked)).toEqual([{ all: 3, empty: 1, parts }])
-    expect(calls).toEqual([
-      {
-        where: { companyId: 'company_1' },
-        aggregates: {
-          all: { kind: 'count' },
-          filled: { kind: 'count', where: { amount: { min: Number.MIN_SAFE_INTEGER } } },
-          'count 0': { kind: 'count', where: { stage: 'won' } },
-          'sum 0': { kind: 'sum', field: 'amount', where: { stage: 'won' } },
-          'count 1': { kind: 'count', where: { stage: 'lost' } },
-          'sum 1': { kind: 'sum', field: 'amount', where: { stage: 'lost' } },
-        },
-      },
-    ])
-    // An answer that is no number never reads as 0.
-    await expect(read({ ...asked, parts: [{}, {}, {}] })).rejects.toThrow('came back as undefined.')
+describe('an app that does not offer `aggregate`', () => {
+  const Trip = model('Trip', { title: text.editable(), startsOn: date.editable() })
+  const { outline } = api('Trips', [expose(Trip, ['list', 'count'])])
+  const trips = readModels(outline, client('http://trips.example'))
+
+  it('has an overview without numbers', () => {
+    const page = drawn(trips, createElement(Overview))
+    expect(page).toContain('Overview')
+    expect(page).not.toContain('overview-waiting')
   })
 
+  it('hears what is missing where it asks for a number', () => {
+    const missing = 'Expose `aggregate` on Trip'
+    for (const Chart of [Total, ByState, ByWeek]) {
+      expect(() => drawn(trips, createElement(Chart, { of: trips[0]!.list }))).toThrow(missing)
+    }
+  })
+})
+
+describe('a list with a sum', () => {
+  it('stops in every view when its model cannot be added up', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    const bare = models.map((model) => (model === deal ? { ...deal, aggregate: undefined } : model))
+    const screen = (more: object) => () => drawn(bare, createElement(ListScreen, { of: deal.list, ...more }))
+    for (const view of ['list', 'board', 'calendar']) {
+      vi.stubGlobal('location', { hash: `#/deals?view=${view}` })
+      expect(screen({ sum: { field: 'amount' } }), view).toThrow('Expose `aggregate` on Deal to add up its amount.')
+      // Without a sum it goes on, up to what only a browser can give it.
+      expect(screen({}), view).not.toThrow('Expose')
+    }
+  })
+})
+
+describe('the part of the records a number covers', () => {
+  const draw = (query: Part['query']) => drawn(models, createElement(Total, { of: deal.list, only: { query, name: '' } }))
+
+  it('is what the app asked for, or an error that names the filter', () => {
+    expect(draw({ stage: 'won', companyId: 'company_1' })).toContain('overview-waiting')
+    expect(() => draw({ stagee: 'won' })).toThrow('Deal cannot be filtered by stagee. It can be by: stage, companyId.')
+    expect(() => draw({ stage: 'wonn' })).toThrow('The filter stage of Deal is “wonn”. It can be: lead, proposal, won, lost.')
+    expect(() => draw({ companyId: '' })).toThrow('The filter companyId of Deal is “”')
+    // These are in the address of a list too, but narrow nothing here.
+    expect(() => draw({ sort: 'amount' })).toThrow('cannot be filtered by sort')
+    expect(() => draw({ title: 'Booking' })).toThrow('cannot be filtered by title')
+    // An address comes from a visitor, who may have typed anything.
+    expect(readQuery(deal, { stagee: 'won', stage: 'wonn' })).toMatchObject({ filters: {}, state: {} })
+  })
+
+  it('is checked by the types of the model', () => {
+    const name = 'at stage Won'
+    const calls = [
+      () => Total({ of: crm.ListDeal, only: { query: { stage: 'won', companyId: 'company_1' }, name } }),
+      // @ts-expect-error No field is called that.
+      () => Total({ of: crm.ListDeal, only: { query: { stagee: 'won' }, name } }),
+      // @ts-expect-error No deal can have that stage.
+      () => ByState({ of: crm.ListDeal, only: { query: { stage: 'wonn' }, name } }),
+      // @ts-expect-error A list has no filter for a text.
+      () => ByWeek({ of: crm.ListDeal, only: { query: { title: 'Booking' }, name } }),
+    ]
+    expect(calls).toHaveLength(4)
+  })
+
+  it('goes by a date that the model has', () => {
+    const chart = (by: string) => () => drawn(models, createElement(ByWeek, { of: deal.list, by }))
+    expect(chart('closesOn')()).toContain('overview-waiting')
+    expect(chart('closeOn')).toThrow('Deal has no date called closeOn. It has: closesOn.')
+  })
+})
+
+describe('a sum', () => {
   it('says how many records it leaves out because they hold no number', () => {
     const amount = deal.fields.find(({ name }) => name === 'amount')!
     const say = (all: number, empty: number, name = '') => saySummed({ all, empty }, deal, amount, { query: {}, name })
@@ -450,19 +486,19 @@ describe('a sum', () => {
 
   it('of some states has only those', () => {
     const state = deal.state!
-    expect(filtersIn(deal, { stage: 'won', companyId: 'company_1' })).toEqual({ stage: 'won', companyId: 'company_1' })
+    expect(readFilters(deal, { stage: 'won', companyId: 'company_1' })).toEqual({ stage: 'won', companyId: 'company_1' })
     expect(statesWithin(state, {})).toEqual(['lead', 'proposal', 'won', 'lost'])
     expect(statesWithin(state, { stage: 'won', companyId: 'company_1' })).toEqual(['won'])
     const bars = stateBars(deal, state, (value) => (value === 'won' ? 5 : undefined), true)
     expect(bars.map(({ name }) => name)).toEqual(['Won'])
   })
 
-  it('takes a number of the model, and shows nothing where the app adds nothing up', () => {
-    expect(summedField(deal, { field: 'amount' })?.name).toBe('amount')
-    expect(summedField(deal, { field: 'title' })).toBeUndefined()
-    expect(summedField(deal, undefined)).toBeUndefined()
-    expect(summedField({ ...deal, aggregate: undefined }, { field: 'amount' })).toBeUndefined()
-    const crm = client<typeof Api>('http://crm.example')
+  it('takes only a number of the model', () => {
+    expect(summedField(deal, { field: 'amount' }).name).toBe('amount')
+    expect(() => summedField(deal, { field: 'title' })).toThrow('Deal has no number called title')
+    expect(() => summedField({ ...deal, aggregate: undefined }, { field: 'amount' })).toThrow(
+      'Expose `aggregate` on Deal',
+    )
     const right: SumOf<typeof crm.ListDeal> = { field: 'amount' }
     // @ts-expect-error A title holds no number.
     const wrong: SumOf<typeof crm.ListDeal> = { field: 'title' }

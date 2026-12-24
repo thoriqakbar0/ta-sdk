@@ -1,4 +1,4 @@
-import type { Field, Model } from '@ta-sdk/react'
+import type { Field, ItemOf, ListOperation, Model } from '@ta-sdk/react'
 
 type Query = Readonly<Record<string, string>>
 
@@ -55,8 +55,42 @@ export const readQuery = (model: Model, query: Query, trees = noTrees) => {
   }
 }
 
-/** Every filter of a query, for numbers and charts of some of the records. */
-export const filtersIn = (model: Model, query: Query, trees = noTrees) => {
+/** What records can be narrowed by: a state, a link, a choice, or yes or no. */
+type Narrowing<Item> = {
+  [Name in keyof Item]-?: string extends Item[Name]
+    ? never
+    : NonNullable<Item[Name]> extends string | boolean
+      ? Name
+      : never
+}[keyof Item]
+
+/**
+ * Filters that the app itself wrote, such as `{ stage: 'won' }`, as the address of a list has them.
+ * One that the records do not have is a type error.
+ */
+export type FiltersOf<Op extends ListOperation> = 0 extends 1 & ItemOf<Op>
+  ? Query
+  : {
+      readonly [Name in Exclude<Narrowing<ItemOf<Op>>, 'id'>]?: `${NonNullable<ItemOf<Op>[Name]>}`
+    }
+
+/**
+ * Reads filters that the app itself wrote. A mistake in one throws, because a number would then
+ * cover more than its label says. An address comes from a visitor, and `readQuery` forgives.
+ */
+export const readFilters = (model: Model, query: Query, trees = noTrees) => {
+  const fields = [...(model.state ? [model.state] : []), ...filtersOf(model)]
+  for (const [name, text] of Object.entries(query)) {
+    const field = fields.find((one) => one.name === name)
+    if (!field) {
+      const known = fields.map((one) => one.name).join(', ') || 'nothing'
+      throw new Error(`${model.name} cannot be filtered by ${name}. It can be by: ${known}.`)
+    }
+    if (askedValue(field, text) === undefined) {
+      const known = field.type === 'boolean' ? 'true, false' : (field.choices?.join(', ') ?? 'an ID')
+      throw new Error(`The filter ${name} of ${model.name} is “${text}”. It can be: ${known}.`)
+    }
+  }
   const { filters, state } = readQuery(model, query, trees)
   return { ...filters, ...state }
 }

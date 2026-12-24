@@ -24,5 +24,11 @@ list screen, by the name of a model:
 <Entrance pages={{ Overview: false, Project: <ListScreen of={api.ListProject} top={<Branch />} /> }} />
 ```
 
+The pages draw what the API exposes. A model needs `list` to have a page at all, and `aggregate` for
+every number: the overview, the counts on the tabs and the board, and the sums. With only `count`,
+the pages work and show no numbers, but asking there for a number of your own or a `sum` is an error that
+says what to expose. A chart with more parts than one call takes is read in several calls, so its
+halves can be from different moments.
+
 `sum` and `sums` add up a number of the records, on the board, in a chart or as one number. See
 [how the example CRM does it](../crm/README.md#say-what-deals-are-worth).

@@ -6,7 +6,7 @@ import { linksToFill, type ListQuery, readQuery } from '../lib/list-query.ts'
 import { treesIn, useModelOf, useMyModels } from '../lib/models.ts'
 import type { Applies, LeadsTo } from '../lib/moves.ts'
 import { pageName, pageOf } from '../lib/pages.ts'
-import type { Sum, SumOf } from '../lib/sums.ts'
+import { type Sum, summedField, type SumOf } from '../lib/sums.ts'
 import { readView, type Views, viewsOf } from '../lib/views.ts'
 import { useMedia } from '../lib/width.ts'
 import { oneOf } from '../lib/words.ts'
@@ -22,6 +22,7 @@ import { RecordList } from './record-list.tsx'
 import { RecordPanel } from './record-panel.tsx'
 import { SortMenu } from './sort-menu.tsx'
 import { StateTabs } from './state-tabs.tsx'
+import { Together, Told } from './together.tsx'
 import type { Values } from './value.tsx'
 import { ViewTabs } from './view-tabs.tsx'
 import './list-screen.css'
@@ -96,6 +97,8 @@ export function ListScreen<Op extends ListOperation>({
       </Page>
     )
   }
+  // The list and the calendar show no sum. Without this, only the board would tell of a mistake in it.
+  if (sum) summedField(model, sum)
   const parts = { values: values as Values, sum, applies, leadsTo, Form }
   return <Records model={model} views={views} parts={parts} top={top} />
 }
@@ -118,9 +121,7 @@ function Records({ model, parts, views, top }: RecordsProps) {
   const hasRoomBeside = useMedia('(min-width: 75rem)')
   const allViews = viewsOf(model, views)
   const view = readView(allViews, query)
-  // The board counts its columns itself.
-  const counted = view === 'board' ? { ...model, count: undefined } : model
-  const counts = useStateCounts(counted, asked.filters)
+  const counts = useStateCounts(model, asked.filters)
   const View = view && (views[view] || usualViews[view])
 
   const one = oneOf(model)
@@ -169,17 +170,20 @@ function Records({ model, parts, views, top }: RecordsProps) {
           <ViewTabs views={allViews} now={view} place={place} />
         </div>
       </div>
-      {View && (
-        <View
-          key={view}
-          model={model}
-          parts={parts}
-          place={place}
-          query={asked}
-          opened={openedId}
-          onShown={setShown}
-        />
-      )}
+      <Together>
+        <Told problem={counts.problem} />
+        {View && (
+          <View
+            key={view}
+            model={model}
+            parts={parts}
+            place={place}
+            query={asked}
+            opened={openedId}
+            onShown={setShown}
+          />
+        )}
+      </Together>
       {opened === 'new' && create && (
         <Dialog title={`Add ${one}`} onClose={() => goInstead(place)}>
           <parts.Form

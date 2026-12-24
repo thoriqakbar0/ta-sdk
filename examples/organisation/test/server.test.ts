@@ -43,6 +43,10 @@ const enter = async (name: string) => {
 const unitNamed = async (cookie: string, name: string) =>
   (await run(cookie, 'ListUnit', { where: { name } })).body.items[0]
 
+/** How many records of a model match, as the pages ask it. */
+const count = (cookie: string, model: string, { where }: { where: object }) =>
+  run(cookie, `Aggregate${model}`, { where, aggregates: { all: { kind: 'count' } } })
+
 it('opens with five levels, and counts a whole branch', async () => {
   const ana = await enter('Ana')
   const { items } = (await run(ana, 'ListUnit')).body
@@ -56,9 +60,9 @@ it('opens with five levels, and counts a whole branch', async () => {
 
   const berlin = await unitNamed(ana, 'Berlin')
   const inBerlin = { where: { unitId: { within: berlin.id } } }
-  expect((await run(ana, 'CountProject', inBerlin)).body).toEqual({ count: 6 })
-  expect((await run(ana, 'CountPerson', inBerlin)).body).toEqual({ count: 7 })
-  expect((await run(ana, 'CountProject', { where: { unitId: berlin.id } })).body).toEqual({ count: 1 })
+  expect((await count(ana, 'Project', inBerlin)).body).toEqual({ all: 6 })
+  expect((await count(ana, 'Person', inBerlin)).body).toEqual({ all: 7 })
+  expect((await count(ana, 'Project', { where: { unitId: berlin.id } })).body).toEqual({ all: 1 })
 })
 
 it('gives each role only its part', async () => {
@@ -70,7 +74,7 @@ it('gives each role only its part', async () => {
   expect(configured.status).toBe(403)
   expect((await run(ben, 'UpdateUnit', { id, revision, changes: { name: 'Porto' } })).status).toBe(403)
 
-  expect((await run(cleo, 'CountProject', { where: { unitId: { within: id } } })).body).toEqual({ count: 1 })
+  expect((await count(cleo, 'Project', { where: { unitId: { within: id } } })).body).toEqual({ all: 1 })
   expect((await run(cleo, 'ListPerson')).status).toBe(403)
   expect((await run(cleo, 'CreateProject', project)).status).toBe(403)
 })
@@ -104,6 +108,6 @@ it('gives somebody new an empty workspace', async () => {
   expect((await run(cookie, 'ListUnit')).body.items).toEqual([])
   const { id } = await unitNamed(await enter('Ana'), 'Europe')
   // The ID of a unit elsewhere finds nothing, and does not tell that it exists.
-  const theirs = await run(cookie, 'CountProject', { where: { unitId: { within: id } } })
-  expect(theirs.body).toEqual({ count: 0 })
+  const theirs = await count(cookie, 'Project', { where: { unitId: { within: id } } })
+  expect(theirs.body).toEqual({ all: 0 })
 })

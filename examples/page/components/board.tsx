@@ -4,7 +4,7 @@ import { statesOf, useStateCounts } from '../lib/counts.ts'
 import type { ListQuery } from '../lib/list-query.ts'
 import { type Move, movesFor, movesOf } from '../lib/moves.ts'
 import { useMoving } from '../lib/moving.ts'
-import { toSay } from '../lib/problems.ts'
+import { useTold } from '../lib/problems.ts'
 import { drawSum, sayEmpty, type Sum, summedField, useStateSums } from '../lib/sums.ts'
 import { nameOf } from '../lib/values.ts'
 import { capital, labelOf, manyOf, oneOf, verbOf } from '../lib/words.ts'
@@ -14,7 +14,7 @@ import { Dialog } from './dialog.tsx'
 import { LinkNames } from './link-names.tsx'
 import type { ViewProps } from './list-screen.tsx'
 import { NoRecords } from './no-records.tsx'
-import { Refusal, TryAgain } from './refusal.tsx'
+import { Refusal } from './refusal.tsx'
 import './board.css'
 
 /** The records in a column for each state. Moving a card runs the action of the model that leads there. */
@@ -40,22 +40,23 @@ const useColumns = ({ list }: Model, state: Field, { filters, sort }: ListQuery)
 
 /**
  * How many records each column has, and what they add up to if the app asks for it. Then both
- * come from one call, so that a sum covers just the records counted beside it.
+ * come from one answer, so that a sum covers just the records counted beside it.
  */
 const useColumnNumbers = (model: Model, sum: Sum | undefined, filters: ListQuery['filters']) => {
-  const field = summedField(model, sum)
-  const counts = useStateCounts(field ? { ...model, count: undefined } : model, filters)
+  const counts = useStateCounts(model, filters)
   const { sums, in: inState, problem } = useStateSums(model, sum, filters)
-  if (!sum || !field) {
-    return { countIn: counts.in, sumIn: () => undefined, note: '', problem: counts.problem }
-  }
+  useTold(counts.problem)
+  useTold(problem)
   const sumIn = (value: string | null) => {
-    if (problem) return 'Not added up'
+    if (sum && problem) return 'Not added up'
     const its = inState(value)
-    return its && drawSum(sum, its.sum)
+    return sum && its && drawSum(sum, its.sum)
   }
-  const note = sums?.empty ? `Not every ${oneOf(model)} is in a sum: ${sayEmpty(sums.empty, field)}.` : ''
-  return { countIn: (value: string | null) => inState(value)?.count, sumIn, note, problem }
+  const isPartly = sum && sums && sums.empty > 0
+  const note = isPartly
+    ? `Not every ${oneOf(model)} is in a sum: ${sayEmpty(sums.empty, summedField(model, sum))}.`
+    : ''
+  return { countIn: (value: string | null) => inState(value)?.count ?? counts.in(value), sumIn, note }
 }
 
 function Columns({ model, state, parts, place, query, opened, onShown }: ViewProps & { state: Field }) {
@@ -91,17 +92,12 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
   }
 
   const problem = columns.find((column) => column.problem)?.problem
-  const refusals = (problems: Parameters<typeof toSay>[0]) =>
-    toSay(problems).map((one) => (
-      <Refusal key={`${one.message} ${one.next}`} problem={one}>
-        <TryAgain />
-      </Refusal>
-    ))
+  useTold(problem)
   if (columns.some((column) => !column.records && !column.problem)) {
     return <p className="list-note list-loading">Loading</p>
   }
   if (records.length === 0) {
-    if (problem) return refusals([problem])
+    if (problem) return null
     const isNarrowed = Object.keys(query.filters).length > 0
     return <NoRecords model={model} place={place} isNarrowed={isNarrowed} />
   }
@@ -115,7 +111,6 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
   const homeless = Object.values(refused).filter(({ record }) => !onBoard.has(record.id))
   return (
     <LinkNames fields={facts} records={records}>
-      {refusals([problem, numbers.problem])}
       {homeless.map(({ record, problem }) => (
         <Refusal
           key={record.id}
