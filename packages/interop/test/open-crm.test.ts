@@ -25,7 +25,7 @@ it('opens the example CRM: its page, its first deals, and its rules', async () =
 
     const page = await fetch(`${address}/`)
     expect([page.status, await page.text()]).toEqual([200, expect.stringContaining('/page.js')])
-    for (const file of ['/page.js', '/page.css', '/people']) {
+    for (const file of ['/page.js', '/client.js', '/page.css', '/people']) {
       expect((await fetch(address + file)).status).toBe(200)
     }
     expect((await fetch(`${address}/crm.ts`)).status).toBe(404)

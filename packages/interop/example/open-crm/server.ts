@@ -1,39 +1,35 @@
 import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { stripTypeScriptTypes } from 'node:module'
 import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
+import { client } from '@ta-sdk/interop/client'
 import { Api, App, people } from './crm.ts'
 
 const { fetch, dispose } = Api.serve(App)
 
-/** The first deals come in through the same API the page uses. */
+/** The first deals come in through the same API the page uses, without a network between. */
 const addFirstDeals = async () => {
-  const post = async (operation: string, input: object) => {
-    const response = await fetch(
-      new Request(`http://localhost/api/${operation}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'demo-person': 'ana' },
-        body: JSON.stringify(input),
-      }),
-    )
-    const reply = (await response.json()) as { id: string; revision: number }
-    if (!response.ok) throw new Error(`${operation} was refused: ${JSON.stringify(reply)}`)
-    return reply
-  }
-  await post('CreateDeal', { title: 'Website for Harbor Bakery', amount: 12000 })
-  await post('CreateDeal', { title: 'Booking app for Northside Clinic', amount: 28500 })
-  await post('CreateDeal', { title: 'Yearly support for Oak & Pine', amount: 6400 })
-  await post('CreateDeal', { title: 'Logo refresh for Tide Surf School', amount: 1800 })
-  const { id, revision } = await post('CreateDeal', { title: 'Online shop for Fern Florist', amount: 9200 })
-  await post('WinDeal', { id, revision })
+  const crm = client<typeof Api>('http://localhost/api', { fetch, headers: { 'demo-person': 'ana' } })
+  await crm.CreateDeal({ title: 'Website for Harbor Bakery', amount: 12000 })
+  await crm.CreateDeal({ title: 'Booking app for Northside Clinic', amount: 28500 })
+  await crm.CreateDeal({ title: 'Yearly support for Oak & Pine', amount: 6400 })
+  await crm.CreateDeal({ title: 'Logo refresh for Tide Surf School', amount: 1800 })
+  const { id, revision } = await crm.CreateDeal({ title: 'Online shop for Fern Florist', amount: 9200 })
+  await crm.WinDeal({ id, revision })
 }
 
 const page = (file: string) => readFile(new URL(`./page/${file}`, import.meta.url))
+/** Browsers do not read TypeScript, so its types are taken out. A real app uses its bundler. */
+const script = async (file: URL) => stripTypeScriptTypes(await readFile(file, 'utf8'))
 
-const files: Readonly<Record<string, { type: string; read: () => Promise<Buffer> | string }>> = {
+const clientFile = new URL(import.meta.resolve('@ta-sdk/interop/client'))
+
+const files: Readonly<Record<string, { type: string; read: () => Promise<Buffer | string> | string }>> = {
   '/': { type: 'text/html', read: () => page('index.html') },
   '/page.css': { type: 'text/css', read: () => page('page.css') },
-  '/page.js': { type: 'text/javascript', read: () => page('page.js') },
+  '/page.js': { type: 'text/javascript', read: () => script(new URL('./page/page.ts', import.meta.url)) },
+  '/client.js': { type: 'text/javascript', read: () => script(clientFile) },
   '/people': { type: 'application/json', read: () => JSON.stringify(people) },
 }
 

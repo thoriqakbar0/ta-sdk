@@ -43,10 +43,24 @@ export const runExposed = <R>(
     Effect.provideService(RequestHeaders, headers),
   )
 
+/** What `api` and `mcp` take: operations, and lists of them such as `expose` gives. */
+export type Listed = ReadonlyArray<ExposedOperation<any> | ReadonlyArray<ExposedOperation<any>>>
+
+/** Each operation in the list, on its own. */
+export type OneOf<Operations extends Listed> =
+  Operations[number] extends infer Entry
+    ? Entry extends ReadonlyArray<infer Operation>
+      ? Operation
+      : Entry
+    : never
+
+/** The services the operations need. */
+export type NeedsOf<Operation> = Operation extends ExposedOperation<infer R> ? R : never
+
 /** The operations as one list. Throws when a name does not suit a `kind`, or is used twice. */
 export const namedOperations = (
   kind: 'tool' | 'route',
-  operations: ReadonlyArray<ExposedOperation<any> | ReadonlyArray<ExposedOperation<any>>>,
+  operations: Listed,
 ): ReadonlyArray<ExposedOperation<any>> => {
   const all = operations.flat() as ReadonlyArray<ExposedOperation<any>>
   const seen = new Set<string>()

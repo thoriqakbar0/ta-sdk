@@ -722,18 +722,18 @@ before implementing the affected contracts.
 ## 10. Client and frontend
 
 **PKG-01.9 (deferred)** Revisit package boundaries when an application
-needs a typed client or frontend bindings. Keep the tasks below as backlog.
+needs frontend bindings. Keep the tasks below as backlog.
 Server work and optional HTTP and OpenAPI support can proceed independently.
 
-- [D] `@ta-sdk/client`
-  - [ ] Typed client generation
+- [~] `@ta-sdk/interop/client`, not a package of its own
+  - [x] Typed client, inferred from the API without generation
   - [ ] Authentication transport
-  - [ ] Query execution
-  - [ ] Action execution
+  - [x] Query execution
+  - [x] Action execution
   - [~] Live subscriptions (05.16)
   - [~] Reconnection (SEC-05)
-  - [ ] Error handling
-  - [ ] Request cancellation
+  - [x] Error handling
+  - [x] Request cancellation
   - [ ] Native Domain client interoperability
 
 - [D] `@ta-sdk/react`
@@ -777,7 +777,7 @@ Server work and optional HTTP and OpenAPI support can proceed independently.
     and runs them through the package extension contract (05.18.1–05.18.2).
     - [ ] CLI application scaffolding and battery-provided scaffolding
     - [ ] Database schema, relationship type and migration generation in db
-    - [D] Typed client generation in the client package (PKG-01.9)
+    - [x] No generator for the typed client: its types are inferred
     - [ ] OpenAPI generation in the HTTP adapter
     - [ ] Documentation generation
     - [ ] Editor integration
@@ -856,7 +856,7 @@ later capabilities as application requirements emerge.
   - [ ] Integrations and outbound webhooks (PKG-01.7)
   - [ ] Inbound webhook verification through core (SEC-09.1)
 - [D] Phase 5 — Client experience (PKG-01.9)
-  - [D] Typed client
+  - [x] Typed client
   - [D] React
   - [D] Forms
   - [D] UI

@@ -81,6 +81,13 @@ const Api = api('Crm', [expose(Deal, ['create', 'list', 'win'])])
 A page calls the same operations over HTTP, as `POST /WinDeal`. `pnpm crm` starts a
 small CRM you can click. Win a deal as Ana, try it as Ben, then win one from an old tab.
 
+The page itself calls them as typed functions, with nothing generated:
+
+```ts
+const crm = client<typeof Api>('/api')
+await crm.WinDeal({ id: deal.id, revision: deal.revision })
+```
+
 ## What works today
 
 This is early. You can't build a whole app with it yet, nothing is published to
@@ -88,8 +95,8 @@ npm, and names may change.
 
 | | |
 | --- | --- |
-| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, on SQLite and Cloudflare D1. An HTTP API. AI agents over MCP on the same machine. |
-| **Not yet** | Typed client for the HTTP API, migrations, the `ta` command line, sign-in, billing. |
+| **Works** | Models, actions, access checks, links between models, loading related records, filters, sorting and pages, on SQLite and Cloudflare D1. An HTTP API with a typed client. AI agents over MCP on the same machine. |
+| **Not yet** | Migrations, the `ta` command line, sign-in, billing. |
 
 D1 is tested with a local emulator, not yet on Cloudflare itself.
 
@@ -112,7 +119,7 @@ the whole app behind the page. For one that an AI agent can run, read
 | Where | What |
 | --- | --- |
 | [packages/db](packages/db/README.md) | Models: fields, actions, links, filters and `inspect`. Start here. |
-| [packages/interop](packages/interop/README.md) | Running your app's operations over HTTP and from AI agents. |
+| [packages/interop](packages/interop/README.md) | Running your app's operations over HTTP, from a typed client and from AI agents. |
 | [packages/core](packages/core/README.md) | Access and errors, which every package shares. |
 | [SPEC.md](SPEC.md) | Where this is going. Much of it is not built yet. |
 | [TODO.md](TODO.md) | Which decisions are made and which are open. |

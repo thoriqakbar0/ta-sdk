@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.30.1",
   "engines": { "node": ">=24" },
   "scripts": {
-    "crm": "node packages/interop/example/open-crm/server.ts",
+    "crm": "node --disable-warning=ExperimentalWarning packages/interop/example/open-crm/server.ts",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   }
