@@ -1,10 +1,30 @@
-import { error, type ExposedOperation } from '@ta-sdk/core'
+import { type CallTypes, error, type ExposedOperation } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import type * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
-import { type ExposedReply, namedOperations, refuse, runExposed, unexplained } from './run-exposed.ts'
+import {
+  type ExposedReply,
+  type Listed,
+  namedOperations,
+  type NeedsOf,
+  type OneOf,
+  refuse,
+  runExposed,
+  unexplained,
+} from './run-exposed.ts'
 
-export interface HttpApi<R> {
+/** What each operation takes and gives, by its name. */
+type CallsOf<Operation> = {
+  readonly [One in Operation as One extends ExposedOperation<any> ? One['name'] : never]: One extends {
+    readonly '~call'?: infer Call
+  }
+    ? NonNullable<Call>
+    : never
+}
+
+export interface HttpApi<R, Calls = Readonly<Record<string, CallTypes>>> {
+  /** What `client` from `@ta-sdk/interop/client` reads. Only a type. It holds no value. */
+  readonly '~calls'?: Calls
   /**
    * Starts the app on the first request and answers with standard web objects,
    * so it fits any server that speaks `Request` and `Response`. `dispose` stops
@@ -110,11 +130,11 @@ const readJson = Effect.fnUntraced(function* (request: Request) {
  *
  * @experimental
  */
-export const api = <Exposed extends ExposedOperation<any>>(
+export const api = <const Operations extends Listed>(
   name: string,
-  operations: ReadonlyArray<Exposed | ReadonlyArray<Exposed>>,
+  operations: Operations,
   { path = '' }: { readonly path?: string } = {},
-): HttpApi<Exposed extends ExposedOperation<infer R> ? R : never> => {
+): HttpApi<NeedsOf<OneOf<Operations>>, CallsOf<OneOf<Operations>>> => {
   if (path !== '' && !/^(\/[A-Za-z0-9_-]+)+$/.test(path)) {
     throw new TypeError(`${path} cannot start a route. Write it like /api, with no slash at the end.`)
   }

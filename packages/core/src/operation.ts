@@ -1,15 +1,33 @@
 import type * as Effect from 'effect/Effect'
 
+/** What a caller sends and receives as JSON, and the codes it can be refused with. */
+export interface CallTypes<Input = unknown, Output = unknown, Code extends string = string> {
+  readonly input: Input
+  readonly output: Output
+  readonly code: Code
+}
+
 /**
  * One operation an app offers to outside callers, such as an AI agent. Any
  * package can supply these. Everything except `run` is sent to callers, so it
  * must not name anything private.
  *
+ * The types after `R` describe one call for `client` from `@ta-sdk/interop/client`. Leave
+ * them out, and the client takes and gives `unknown`.
+ *
  * @experimental
  */
-export interface ExposedOperation<R = never> {
+export interface ExposedOperation<
+  R = never,
+  Name extends string = string,
+  Input = unknown,
+  Output = unknown,
+  Code extends string = string,
+> {
   /** Unique among the operations exposed together. */
-  readonly name: string
+  readonly name: Name
+  /** Only a type. It holds no value. */
+  readonly '~call'?: CallTypes<Input, Output, Code>
   /** What it does, what it changes and what it returns. */
   readonly description: string
   /** `change` replaces existing values. The others are what they say. */

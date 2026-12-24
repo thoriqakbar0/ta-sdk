@@ -9,7 +9,14 @@ import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as Logger from 'effect/Logger'
-import { type ExposedReply, namedOperations, runExposed } from './run-exposed.ts'
+import {
+  type ExposedReply,
+  type Listed,
+  namedOperations,
+  type NeedsOf,
+  type OneOf,
+  runExposed,
+} from './run-exposed.ts'
 import { nodeStdio } from './stdio.ts'
 
 export interface Caller {
@@ -60,10 +67,10 @@ const toolResult = ({ json, refusal }: ExposedReply) =>
  *
  * @experimental
  */
-export const mcp = <Exposed extends ExposedOperation<any>>(
+export const mcp = <const Operations extends Listed>(
   name: string,
-  operations: ReadonlyArray<Exposed | ReadonlyArray<Exposed>>,
-): McpTools<Exposed extends ExposedOperation<infer R> ? R : never> => {
+  operations: Operations,
+): McpTools<NeedsOf<OneOf<Operations>>> => {
   const tools = namedOperations('tool', operations)
 
   const layer = ({ headers }: Caller) => {

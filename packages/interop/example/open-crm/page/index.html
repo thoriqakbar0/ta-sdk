@@ -6,6 +6,10 @@
     <title>Deals</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/page.css" />
+    <!-- Says where the browser finds the client that page.ts imports. -->
+    <script type="importmap">
+      { "imports": { "@ta-sdk/interop/client": "/client.js" } }
+    </script>
     <script type="module" src="/page.js"></script>
   </head>
   <body>

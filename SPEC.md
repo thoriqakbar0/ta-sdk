@@ -485,8 +485,10 @@ execution before mutation. Test that backup creation alone cannot restore.
 
 ### Package and runtime contracts
 
-PKG-01.9 defers `@ta-sdk/client`, `@ta-sdk/react`, `@ta-sdk/forms` and
-`@ta-sdk/ui`, including typed client generation under PKG-01.3. Preserve
+The typed client is `client` from `@ta-sdk/interop/client`. It takes its types from
+the `Api` value the server runs, so nothing is generated and there is no separate
+`@ta-sdk/client` package. PKG-01.9 defers `@ta-sdk/react`, `@ta-sdk/forms` and
+`@ta-sdk/ui`. Preserve
 the browser contracts below for future work. Verify that a server-only
 app builds and runs an authorized operation without any of these packages.
 Optional HTTP and OpenAPI support must work independently of them.
@@ -4380,7 +4382,7 @@ optional dependencies with their capabilities. Apps need neither a separate
 `@ta-sdk/codegen` installation nor a hand-maintained generator registry.
 
 The database package owns schemas, relationship types and migrations
-(05.18.1–05.18.2). The client owns typed client generation, the HTTP
+(05.18.1–05.18.2). The typed client needs no generator. The HTTP
 adapter owns OpenAPI generation and each battery owns its scaffolding.
 Exact discovery APIs and additional command names remain open.
 

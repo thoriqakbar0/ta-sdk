@@ -3,7 +3,8 @@
 Lets programs outside your app run its operations, and only the ones you list.
 
 - `api` from `@ta-sdk/interop/http` serves them over [HTTP](#http), for a web page
-  or another service.
+  or another service. `client` from `@ta-sdk/interop/client` [calls them](#typed-client)
+  with every input and result typed.
 - `mcp` from `@ta-sdk/interop/mcp` serves them to [AI agents](#ai-agents) over the
   Model Context Protocol (MCP). It needs no AI provider.
 
@@ -70,6 +71,51 @@ Content-Type: application/json
   starts on the first request. If it cannot start, every request gets 500 until
   you restart it. `dispose` stops it. If your own Effect server already
   runs the app, use `Api.handle(request)` instead.
+
+## Typed client
+
+A page or another service calls the API as functions, named like its routes:
+
+```ts
+import { client } from '@ta-sdk/interop/client'
+import type { Api } from './crm.ts'
+
+const crm = client<typeof Api>('/api', { headers: () => ({ authorization: `Bearer ${token}` }) })
+
+const deal = await crm.FirstDeal({ where: { stage: 'open' }, orderBy: { amount: 'desc' } })
+
+try {
+  await crm.WinDeal({ id: deal.id, revision: deal.revision })
+} catch (error) {
+  if (crm.WinDeal.refused(error) && error.code === 'Conflict') reload()
+  else throw error
+}
+```
+
+Nothing is generated. The types come from the `Api` your server runs, and
+`import type` keeps the server's code out of the browser. Rename an action, and
+every call to it stops compiling.
+
+- **What it takes.** The same input as the [HTTP](#http) route, and nothing more.
+  Passing a whole record, as in `crm.WinDeal(deal)`, does not compile: pass its
+  `id` and `revision`.
+- **What it gives.** Plain data, without action methods. A moment such as
+  `createdAt` is ISO text, because that is what JSON holds. You may send a `Date`.
+  Replies are not checked against the types, so deploy the page and the app together.
+- **When the app says no.** The promise rejects with `Refused`: a `code`, a
+  `message` and `next` that are safe to show, and sometimes a `detail`.
+  `crm.WinDeal.refused(error)` tells whether that call was refused, and a misspelled
+  `code` after it does not compile. `code` is `undefined` when the app itself is at
+  fault. The type also lists an action's error that has no public message, but such an
+  error arrives without its code.
+- **When nobody answers.** The promise rejects with `NoAnswer`. A change may still
+  have gone through, so read the record again before you repeat it. The client never
+  repeats a call by itself.
+- **Who is calling.** `headers` can be a function. It is asked before each call.
+- **Stopping.** `crm.ListDeal(input, { signal })` takes an `AbortSignal`. The app may
+  still finish what it started.
+- **In one process.** `client<typeof Api>('http://localhost/api', { fetch })` with the
+  `fetch` of `Api.serve(App)` runs the same checks with no network, which suits tests.
 
 ## AI agents
 
@@ -205,5 +251,5 @@ a model.
 
 ## Not built yet
 
-A typed client for the HTTP API, and an OpenAPI description of it. An app CLI. MCP
+Loading related records over HTTP or MCP. An OpenAPI description of the HTTP API. An app CLI. MCP
 resources and prompts.

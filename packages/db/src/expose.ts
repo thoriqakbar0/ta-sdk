@@ -2,6 +2,7 @@ import type { ExposedOperation } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
+import type { ExposedModelOperation } from './exposed-types.ts'
 import { isMoment, isNumeric } from './fields.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
 import { inspect, inspectFailure, type InspectedField, type InspectedInput, jsonForm } from './inspect.ts'
@@ -110,10 +111,10 @@ interface Prepared {
  *
  * @experimental
  */
-export const expose = <const M extends AnyModel>(
+export const expose = <const M extends AnyModel, const K extends OperationName<M>>(
   model: M,
-  names: ReadonlyArray<OperationName<M>>,
-): ReadonlyArray<ExposedOperation<Operations>> => {
+  names: ReadonlyArray<K>,
+): ReadonlyArray<ExposedModelOperation<M, K>> => {
   const { definition } = model
   const { name, actions } = definition
   const { fields, operations } = inspect(model)
@@ -242,7 +243,7 @@ export const expose = <const M extends AnyModel>(
     }
   }
 
-  return names.map((key, index) => {
+  const exposed = names.map((key, index): ExposedOperation<Operations> => {
     const at = `${name}.${String(key)}`
     const operation = Object.hasOwn(prepared, key) ? prepared[key as string] : undefined
     const inspected = operations[key as string]
@@ -282,4 +283,6 @@ export const expose = <const M extends AnyModel>(
         ),
     }
   })
+  // The names and schemas above are made from the same model as these types.
+  return exposed as ReadonlyArray<any>
 }
