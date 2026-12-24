@@ -24,6 +24,25 @@ const icons = {
   close: <path d="m4 4 8 8M12 4l-8 8" />,
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
   more: <path d="m5 6.5 3-3 3 3M5 9.5l3 3 3-3" />,
+  overview: <path d="M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5h-4.5zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5h-4.5z" />,
+  settings: (
+    <>
+      <path d="M2.5 5h6.5M12.5 5h1M2.5 11h1M7 11h6.5" />
+      <circle cx="10.8" cy="5" r="1.7" />
+      <circle cx="5.2" cy="11" r="1.7" />
+    </>
+  ),
+  list: <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />,
+  board: <path d="M2.5 3h3v10h-3zM6.600 3h3v6h-3zM10.700 3h3v8h-3z" />,
+  calendar: (
+    <>
+      <rect x="2.5" y="3.5" width="11" height="10" rx="1" />
+      <path d="M2.5 6.8h11M5.5 2v3M10.5 2v3" />
+    </>
+  ),
+  move: <path d="M2.5 8h11M10 4.5 13.5 8 10 11.5" />,
+  before: <path d="M10 3.5 5.5 8l4.5 4.5" />,
+  after: <path d="M6 3.5 10.5 8 6 12.5" />,
 } as const satisfies Record<string, ReactNode>
 export type IconName = keyof typeof icons
 

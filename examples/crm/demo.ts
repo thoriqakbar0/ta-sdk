@@ -101,6 +101,7 @@ export const addDemo = async (fetch: (request: Request) => Promise<Response>) =>
   const cookie = await addPeople()
   const crm = client<typeof Api>('http://localhost/api', { fetch, headers: () => ({ cookie }) })
 
+  await crm.CreateMoney({ currency: 'USD' })
   const companyIds = new Map<string, Awaited<ReturnType<typeof crm.CreateCompany>>['id']>()
   for (const company of companies) {
     const { id } = await crm.CreateCompany({ ...company, website: websiteOf(company.name) })

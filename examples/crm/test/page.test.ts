@@ -6,6 +6,7 @@ import { linkTo, readAddress } from '../page/lib/address.ts'
 import { matching, pagesAndActions } from '../page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
 import { readQuery, withSort, withValue } from '../page/lib/list-query.ts'
+import { pageName, pageOf } from '../page/lib/pages.ts'
 import { nameOf, sayAgo, textOf } from '../page/lib/values.ts'
 import { labelOf, manyOf, verbOf } from '../page/lib/words.ts'
 
@@ -26,7 +27,7 @@ describe('words', () => {
   })
 
   it('names several of anything', () => {
-    expect(models.map(manyOf)).toEqual(['deals', 'companies', 'people', 'tasks'])
+    expect(models.map(manyOf)).toEqual(['deals', 'companies', 'people', 'tasks', 'moneys'])
     const names = ['OrderLine', 'Branch', 'Day', 'SalesPerson']
     expect(names.map((name) => manyOf({ name }))).toEqual(['order lines', 'branches', 'days', 'sales people'])
   })
@@ -233,7 +234,13 @@ describe('a form', () => {
 })
 
 describe('find', () => {
-  const all = pagesAndActions(models)
+  const pages = [{ name: 'Settings', address: 'settings', icon: 'settings' }] as const
+  const listed = models.map((model) => ({
+    name: pageName(model),
+    address: pageOf(model),
+    icon: 'list' as const,
+  }))
+  const all = pagesAndActions([...listed, ...pages], models)
 
   it('finds pages and what may be added, and puts names that start with the text first', () => {
     expect(matching(all, 'deal').map(({ name }) => name)).toEqual(['Deals', 'Add deal'])
@@ -242,7 +249,8 @@ describe('find', () => {
   })
 
   it('offers nothing to add to somebody who may not', () => {
-    const [reader] = pagesAndActions([{ ...deal, create: undefined }]).filter(({ kind }) => kind === 'action')
+    const all = pagesAndActions([], [{ ...deal, create: undefined }])
+    const [reader] = all.filter(({ kind }) => kind === 'action')
     expect(reader).toBeUndefined()
   })
 })

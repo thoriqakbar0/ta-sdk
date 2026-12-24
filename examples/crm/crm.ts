@@ -4,6 +4,7 @@ import { auth } from '@ta-sdk/auth'
 import { error } from '@ta-sdk/core'
 import {
   belongsTo,
+  boolean,
   createTables,
   date,
   email,
@@ -80,6 +81,12 @@ const Task = model('Task', {
   reopen: { set: { status: 'to do' } },
 })
 
+/** A setting: one record for the whole workspace. */
+const Money = model('Money', {
+  currency: oneOf('USD', 'EUR', 'GBP').editable(),
+  only: boolean.default(true).unique(), // so a second one is refused
+})
+
 const usual = ['list', 'count', 'create', 'update', 'delete'] as const
 
 // The page can run these operations and nothing else. It draws itself from them too.
@@ -90,6 +97,7 @@ export const Api = api(
     expose(Company, usual),
     expose(Person, usual),
     expose(Task, [...usual, 'finish', 'reopen']),
+    expose(Money, ['list', 'create', 'update']),
   ],
   { path: '/api' },
 )
@@ -102,14 +110,16 @@ export const Auth = auth({
   database: new DatabaseSync(':memory:'),
   secret: randomBytes(32).toString('hex'),
   address: { hosts: ['localhost:*', '127.0.0.1:*'] },
-  // What each role may do. A member may not close a deal, or delete anything.
+  // What each role may do. A member may not close a deal, delete anything or change a setting.
   roles: {
     owner: everything,
-    member: everything.filter((name) => !/^(Win|Lose|Delete)/.test(name)),
+    member: everything.filter(
+      (name) => !/^(Win|Lose|Delete)/.test(name) && !/^(Create|Update)Money/.test(name),
+    ),
   },
 })
 
-const all = [Deal, Company, Person, Task] as const
+const all = [Deal, Company, Person, Task, Money] as const
 
 // Kept in memory, so every start is a fresh one.
 export const App = models('Crm', all).pipe(

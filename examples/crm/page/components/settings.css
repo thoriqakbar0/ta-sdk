@@ -1,0 +1,65 @@
+.settings {
+  display: grid;
+  gap: 2rem;
+  max-width: 56rem;
+  padding-top: 1.75rem;
+}
+.settings-group {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 1rem;
+}
+.settings-group + .settings-group {
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+.settings-group > h2 {
+  font-size: 1.15rem;
+}
+.settings-group > div {
+  display: grid;
+  gap: 2rem;
+}
+.settings-group section {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 34rem;
+}
+.settings-who {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.settings-who strong {
+  font-size: 1.25rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.settings-who .mark {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1.15rem;
+}
+.settings dl > div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.settings dt {
+  color: var(--soft);
+}
+.settings dd {
+  overflow-wrap: anywhere;
+}
+.settings .record-form > .button {
+  justify-self: start;
+}
+.settings [role='status']:empty {
+  display: none;
+}
+@media (max-width: 40rem) {
+  .settings-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
