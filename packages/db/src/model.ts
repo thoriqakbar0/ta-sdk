@@ -107,7 +107,7 @@ interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole,
   readonly by: <Key extends LinkTo<F, string>>(link: Key) => Query<Name, F, A, L, Key, Whole, Own>
   /** At most 1000 records, oldest first unless `orderBy` says otherwise. */
   readonly list: () => Effect.Effect<
-    ReadonlyArray<ModelRecord<Name, F, A> & L>,
+    ReadonlyArray<ModelRecord<Name, F, A, Own> & L>,
     AccessDenied | Invalid,
     Operations
   >
@@ -117,12 +117,12 @@ interface Reads<Name extends string, F extends Fields, A, Invalid, L, By, Whole,
    */
   readonly paginate: (
     request?: PageRequest,
-  ) => Effect.Effect<Page<ModelRecord<Name, F, A> & L>, AccessDenied | InvalidInput, Operations>
+  ) => Effect.Effect<Page<ModelRecord<Name, F, A, Own> & L>, AccessDenied | InvalidInput, Operations>
   /** Every record that matches, read in batches of 250 as you take them. Access is checked on each. */
-  readonly stream: () => Stream.Stream<ModelRecord<Name, F, A> & L, AccessDenied | Invalid, Operations>
+  readonly stream: () => Stream.Stream<ModelRecord<Name, F, A, Own> & L, AccessDenied | Invalid, Operations>
   /** The record `list` would give first. Fails with `NotFound` when there is none. */
   readonly first: () => Effect.Effect<
-    ModelRecord<Name, F, A> & L,
+    ModelRecord<Name, F, A, Own> & L,
     AccessDenied | NotFound | Invalid,
     Operations
   >
@@ -144,7 +144,7 @@ export interface Query<
   /** Finds one record that the query holds. Needs the same grant as the rest of the query. */
   readonly find: (
     id: IdOf<Name>,
-  ) => Effect.Effect<ModelRecord<Name, F, A> & L, AccessDenied | NotFound | InvalidInput, Operations>
+  ) => Effect.Effect<ModelRecord<Name, F, A, Own> & L, AccessDenied | NotFound | InvalidInput, Operations>
 }
 
 type SystemField = (typeof systemFields)[number]

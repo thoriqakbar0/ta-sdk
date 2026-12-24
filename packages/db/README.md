@@ -264,7 +264,8 @@ yield* Deal.forceDelete(back) // for good
   `deletedAt`, and no field `deletedAt`. Such a name is a type error, and throws. So the `Contact` above,
   with its own `restore` action, would have to rename it first. `.recoverable()` can come before or after
   `.actions()`, but pass the finished model to `belongsTo`. Without `.recoverable()`, none of these exist,
-  and `includeDeleted` is refused where the model is used, such as in `models()`.
+  and `includeDeleted` is refused where the model is used, such as in `models()`. `models()` also refuses two
+  names that would mean the same: an action `listDeleted` here, or a model `DealSoft` beside a recoverable `Deal`.
 - **Events.** The log holds `DealSoftDeleted` and `DealRestored`. `DealDeleted` means gone for good, as in
   every model.
 

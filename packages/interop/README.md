@@ -43,7 +43,7 @@ Content-Type: application/json
 {
   "code": "Conflict",
   "message": "The record changed since you read it.",
-  "next": "Find it again, then retry with its new revision."
+  "next": "Read it again, among the deleted ones if it was deleted, then retry with its new revision."
 }
 ```
 

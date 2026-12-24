@@ -162,7 +162,7 @@ for (const [database, layer] of databases) {
           expect((yield* call('ArchiveContact', { id, revision: 1 })).data).toEqual({
             code: 'Conflict',
             message: 'The record changed since you read it.',
-            next: 'Find it again, then retry with its new revision.',
+            next: 'Read it again, among the deleted ones if it was deleted, then retry with its new revision.',
           })
           yield* call('ArchiveContact', { id, revision: 2 })
           expect((yield* call('ArchiveContact', { id, revision: 3 })).data).toEqual({

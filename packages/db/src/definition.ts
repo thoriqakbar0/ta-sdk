@@ -643,6 +643,10 @@ export const define = (
       ...(deleted ? [deleted.tag] : []),
       ...prepared.map(({ operation }) => operation),
     ],
+    /** What its changes are called in the event log. */
+    events: ['Created', 'Updated', 'Deleted', ...(recoverable ? ['SoftDeleted', 'Restored'] : [])].map(
+      (what) => name + what,
+    ),
     table,
     input,
     changes,
