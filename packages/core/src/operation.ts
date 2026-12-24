@@ -7,6 +7,33 @@ export interface CallTypes<Input = unknown, Output = unknown, Code extends strin
   readonly code: Code
 }
 
+/** What one value may be. `min` and `max` count characters, or bound a number. */
+export interface OutlinedField {
+  /** Such as `text`, `email`, `integer`, `date`, `oneOf` or `id`. */
+  readonly type: string
+  readonly nullable: boolean
+  /** What a `oneOf` allows. */
+  readonly choices?: ReadonlyArray<string>
+  /** The model an `id` points to. */
+  readonly of?: string
+  readonly min?: number
+  readonly max?: number
+}
+
+/** One operation as facts instead of sentences, so that a page can draw its lists, forms and buttons. */
+export interface OperationOutline {
+  /** The model it works on, such as `Deal`. */
+  readonly model: string
+  /** What it is called on that model, such as `win`. */
+  readonly key: string
+  /** What a caller reads of each record, beside its `id`, `revision` and times. */
+  readonly fields: Readonly<Record<string, OutlinedField>>
+  /** What a caller fills in. Missing when that is nothing, or when an Effect Schema describes it. */
+  readonly input?: Readonly<Record<string, OutlinedField & { readonly required: boolean }>>
+  /** The values it always sets. A record that has them already needs no button for it. */
+  readonly sets?: Readonly<Record<string, unknown>>
+}
+
 /**
  * One operation an app offers to outside callers, such as an AI agent. Any
  * package can supply these. Everything except `run` is sent to callers, so it
@@ -40,6 +67,8 @@ export interface ExposedOperation<
   readonly input: { readonly type: 'object'; readonly [keyword: string]: unknown }
   /** The failures a caller may see. Leave out the private ones. */
   readonly failures: ReadonlyArray<{ readonly code: string; readonly message: string }>
+  /** Missing when it does not work on a model. */
+  readonly outline?: OperationOutline
   /**
    * Checks the input and the caller's access, then runs. Takes and returns
    * plain JSON data. The caller sees a failure only through `publicError`.

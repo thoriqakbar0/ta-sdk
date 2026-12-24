@@ -75,6 +75,10 @@ Content-Type: application/json
   you restart it. `dispose` stops it. If your own Effect server already
   runs the app, use `Api.handle(request)` instead.
 
+- **Drawing a page from it.** `Api.outline` lists every operation as plain JSON: its model,
+  the fields a caller reads, what they fill in, and what an action always sets. Private
+  fields are left out. No route gives it out, so you decide who sees what the API offers.
+
 ## Typed client
 
 A page or another service calls the API as functions, named like its routes:

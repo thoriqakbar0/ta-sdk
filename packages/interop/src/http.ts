@@ -1,4 +1,4 @@
-import { type CallTypes, error, type ExposedOperation } from '@ta-sdk/core'
+import { type CallTypes, error, type ExposedOperation, type OperationOutline } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import type * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
@@ -22,9 +22,21 @@ type CallsOf<Operation> = {
     : never
 }
 
+/** One route of an API, as facts a page can draw from. */
+export interface OutlinedOperation extends Partial<OperationOutline> {
+  /** Its route, such as `WinDeal`. */
+  readonly name: string
+  readonly kind: ExposedOperation['kind']
+}
+
 export interface HttpApi<R, Calls = Readonly<Record<string, CallTypes>>> {
   /** What `client` from `@ta-sdk/interop/client` reads. Only a type. It holds no value. */
   readonly '~calls'?: Calls
+  /**
+   * Every operation as plain JSON, with nothing private in it. No route gives it out:
+   * put it in your page, or serve it yourself, to whoever may know what the API offers.
+   */
+  readonly outline: ReadonlyArray<OutlinedOperation>
   /**
    * Starts the app on the first request and answers with standard web objects,
    * so it fits any server that speaks `Request` and `Response`. `dispose` stops
@@ -138,9 +150,8 @@ export const api = <const Operations extends Listed>(
   if (path !== '' && !/^(\/[A-Za-z0-9_-]+)+$/.test(path)) {
     throw new TypeError(`${path} cannot start a route. Write it like /api, with no slash at the end.`)
   }
-  const routes = new Map(
-    namedOperations('route', operations).map((operation) => [`${path}/${operation.name}`, operation]),
-  )
+  const named = namedOperations('route', operations)
+  const routes = new Map(named.map((operation) => [`${path}/${operation.name}`, operation]))
 
   const handle = (request: Request): Effect.Effect<Response, never, any> =>
     Effect.gen(function* () {
@@ -156,6 +167,7 @@ export const api = <const Operations extends Listed>(
     )
 
   return {
+    outline: named.map(({ name, kind, outline }) => ({ name, kind, ...outline })),
     handle,
     serve: (app) => {
       const runtime = ManagedRuntime.make(app)

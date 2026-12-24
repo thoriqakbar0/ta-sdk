@@ -1,11 +1,11 @@
-import type { ExposedOperation } from '@ta-sdk/core'
+import type { ExposedOperation, OperationOutline, OutlinedField } from '@ta-sdk/core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { type ActionChanges, type ActionReference, nothing, strict } from './action.ts'
 import type { ExposedModelOperation, RecoverableModel, RecoveryCalls } from './exposed-types.ts'
 import { isMoment, isNumeric } from './fields.ts'
 import { InvalidInput, invalidInput } from './errors.ts'
-import { inspect, inspectFailure, type InspectedField, type InspectedInput, jsonForm } from './inspect.ts'
+import { inspect, inspectFailure, type InspectedField, type InspectedInput, type InspectedOperation, jsonForm } from './inspect.ts'
 import { type AnyModel, runAction } from './model.ts'
 import type { Operations } from './operations.ts'
 import { CursorRequest, defaultPage } from './page.ts'
@@ -82,6 +82,22 @@ const changesText = (
   if (shown.length === all.length) return `Sets ${sets}.`
   return sets ? `Sets ${sets}, and changes data you cannot see.` : 'Changes data you cannot see.'
 }
+
+/** What a page needs to draw one value. It leaves out who may set it and what it starts as. */
+const outlineField = ({ type, nullable, choices, of, min, max }: OutlinedField): OutlinedField => ({
+  type,
+  nullable,
+  ...(choices === undefined ? {} : { choices }),
+  ...(of === undefined ? {} : { of }),
+  ...(min === undefined ? {} : { min }),
+  ...(max === undefined ? {} : { max }),
+})
+
+const outlineEach = <F extends OutlinedField, T>(
+  fields: Readonly<Record<string, F>>,
+  each: (field: F) => T,
+): Readonly<Record<string, T>> =>
+  Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, each(field)]))
 
 /** Where JSON text became a `Date` without being a full moment, as a path such as `changes.met`. */
 const wrongMoments = (sent: unknown, decoded: unknown, path = ''): ReadonlyArray<string> => {
@@ -282,6 +298,26 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
     }
   }
 
+  const outlined = outlineEach(
+    Object.fromEntries(readable.map((key) => [key, fields[key]!])),
+    outlineField,
+  )
+  /** The same facts as the description, with the same private fields left out. */
+  const outlineOf = (key: string, { input = {}, changes }: InspectedOperation): OperationOutline => {
+    const isFilledIn = key === 'create' || key === 'update' || actions.some((one) => one.key === key)
+    const sets = changes && 'to' in changes ? Object.entries(changes.to) : []
+    const shown = sets.filter(([field]) => field in outlined)
+    return {
+      model: name,
+      key,
+      fields: outlined,
+      ...(isFilledIn && Object.keys(input).length > 0
+        ? { input: outlineEach(input, (field) => ({ ...outlineField(field), required: field.required })) }
+        : {}),
+      ...(shown.length > 0 ? { sets: Object.fromEntries(shown) } : {}),
+    }
+  }
+
   const exposed = names.map((key, index): ExposedOperation<Operations> => {
     const at = `${name}.${String(key)}`
     const operation = Object.hasOwn(prepared, key) ? prepared[key as string] : undefined
@@ -310,6 +346,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       kind,
       input: describe(jsonForm(schema) as Json),
       failures: [...failures.values()],
+      outline: outlineOf(String(key), inspected),
       run: (input) =>
         decode(input).pipe(
           Effect.mapError((error) => invalidInput(name, error)),

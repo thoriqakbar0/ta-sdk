@@ -8,6 +8,7 @@ import {
   model,
   NotUnique,
   number,
+  oneOf,
   Operations,
   StillReferenced,
   text,
@@ -112,4 +113,36 @@ it.effect('takes only a full moment for a date, so no other one is stored', () =
     expect(ran).toEqual([new Date('2024-02-29T07:30:00.120Z'), ten, ten])
     yield* create!.run({ at: null })
   }).pipe(Effect.provideService(Operations, operations))
+})
+
+it('outlines each operation as facts a page can draw from, and nothing private', () => {
+  const Company = model('Company', { name: text.editable() })
+  const Deal = model('Deal', {
+    title: text.min(2).max(80).editable(),
+    company: belongsTo(Company).nullable().editable(),
+    stage: oneOf('open', 'won').default('open').readonly(),
+    score: integer.default(7),
+  }).actions({
+    win: { set: { stage: 'won', score: 99 } },
+    rename: { set: ['title'] },
+  })
+  const [create, update, remove, list, win, rename] = expose(Deal, ['create', 'update', 'delete', 'list', 'win', 'rename'])
+  const title = { type: 'text', nullable: false, min: 2, max: 80 }
+  const companyId = { type: 'id', nullable: true, of: 'Company' }
+  const stage = { type: 'oneOf', nullable: false, choices: ['open', 'won'] }
+  const deal = { model: 'Deal', fields: { title, companyId, stage } }
+
+  expect(create?.outline).toEqual({
+    ...deal,
+    key: 'create',
+    input: { title: { ...title, required: true }, companyId: { ...companyId, required: true } },
+  })
+  expect(update?.outline?.input).toEqual({
+    title: { ...title, required: false },
+    companyId: { ...companyId, required: false },
+  })
+  expect(remove?.outline).toEqual({ ...deal, key: 'delete' })
+  expect(list?.outline).toEqual({ ...deal, key: 'list' })
+  expect(win?.outline).toEqual({ ...deal, key: 'win', sets: { stage: 'won' } })
+  expect(rename?.outline).toEqual({ ...deal, key: 'rename', input: { title: { ...title, required: true } } })
 })
