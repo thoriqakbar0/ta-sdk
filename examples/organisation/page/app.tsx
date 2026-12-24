@@ -21,6 +21,6 @@ const pages = {
 }
 
 const note =
-  'Or try it as Ana, the owner, Ben, who may not change units, or Cleo, who sees no people.'
+  'Or try it as Ana, the owner, Ben, who may not change units, Cleo, who sees no people, or Greta, who manages only Berlin.'
 
 export const App = () => <Entrance pages={pages} underLogIn={<DemoPeople note={note} />} />

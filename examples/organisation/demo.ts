@@ -2,11 +2,15 @@ import { client } from '@ta-sdk/interop/client'
 import { addPeople, dayInDays, type DemoPerson } from 'example-page/demo.ts'
 import { type Api, Auth } from './organisation.ts'
 
-/** Three people to try the app as. Ana owns the workspace, Ben is a member, and Cleo is a guest. */
+/**
+ * Four people to try the app as. Ana owns the workspace, Ben is a member, and Cleo is a guest. Greta manages
+ * Berlin and nothing else. She gets that role below, once there is a Berlin.
+ */
 export const people: ReadonlyArray<DemoPerson> = [
   { name: 'Ana', email: 'ana@example.com', password: 'ana-demo-only' },
   { name: 'Ben', email: 'ben@example.com', password: 'ben-demo-only', role: 'member' },
   { name: 'Cleo', email: 'cleo@example.com', password: 'cleo-demo-only', role: 'guest' },
+  { name: 'Greta', email: 'greta@example.com', password: 'greta-demo-only' },
 ]
 
 interface Settings {
@@ -133,7 +137,7 @@ const emailOf = (name: string) => `${name.toLowerCase().replaceAll(' ', '.')}@ex
 
 /** Fills the demo through the same two APIs the page uses, without a network between. */
 export const addDemo = async (fetch: (request: Request) => Promise<Response>) => {
-  const cookie = await addPeople(Auth, people)
+  const { cookie, placeOf } = await addPeople(Auth, people)
   const app = client<typeof Api>('http://localhost/api', { fetch, headers: () => ({ cookie }) })
   type UnitId = Awaited<ReturnType<typeof app.CreateUnit>>['id']
 
@@ -153,4 +157,7 @@ export const addDemo = async (fetch: (request: Request) => Promise<Response>) =>
     for (const one of below) await add(one, depth + 1, id)
   }
   await add(company, 0, null)
+
+  const { items } = await app.ListUnit({ where: { name: 'Berlin' } })
+  await Auth.addMember({ ...placeOf('Greta'), role: 'manager', within: items[0]!.id })
 }

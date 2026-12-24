@@ -1,19 +1,28 @@
 import type { auth } from '@ta-sdk/auth'
 import { client } from '@ta-sdk/interop/client'
 
-/** Somebody to try an example as. Without a role, they own the workspace. */
+/** Somebody to try an example as. */
 export interface DemoPerson {
   readonly name: string
   readonly email: string
   readonly password: string
+  /** Their role in the whole workspace. */
   readonly role?: string
 }
 
-type Auth = Omit<ReturnType<typeof auth>, 'addMember'> & {
-  readonly addMember: (member: { personId: string; workspaceId: string; role: any }) => Promise<unknown>
+interface Place {
+  readonly personId: string
+  readonly workspaceId: string
 }
 
-/** Signs everybody up, puts them in the workspace of the first, and gives the cookie of that one. */
+type Auth = Omit<ReturnType<typeof auth>, 'addMember'> & {
+  readonly addMember: (member: Place & { role: any }) => Promise<unknown>
+}
+
+/**
+ * Signs everybody up, and puts whoever has a role in the workspace of the first, who owns it. Gives the
+ * cookie of that one, and `placeOf` for a role that can only be given later.
+ */
 export const addPeople = async (app: Auth, [owner, ...members]: ReadonlyArray<DemoPerson>) => {
   await app.createTables()
   let cookie = ''
@@ -27,11 +36,19 @@ export const addPeople = async (app: Auth, [owner, ...members]: ReadonlyArray<De
   const signUp = ({ name, email, password }: DemoPerson) => account.SignUp({ name, email, password })
   const { workspace } = await signUp(owner!)
   const cookieOfOwner = cookie
+  const places = new Map<string, Place>()
   for (const member of members) {
     const { person } = await signUp(member)
-    await app.addMember({ personId: person.id, workspaceId: workspace.id, role: member.role })
+    const place = { personId: person.id, workspaceId: workspace.id }
+    places.set(member.name, place)
+    if (member.role) await app.addMember({ ...place, role: member.role })
   }
-  return cookieOfOwner
+  const placeOf = (name: string): Place => {
+    const place = places.get(name)
+    if (!place) throw new Error(`The demo has no ${name}.`)
+    return place
+  }
+  return { cookie: cookieOfOwner, placeOf }
 }
 
 /** A day such as `2027-01-31`, counted from today. */
