@@ -61,7 +61,8 @@ interface Props<Op extends ListOperation> {
   applies?: (action: string, record: ItemOf<Op>) => boolean
   /**
    * The state an action with a `run` function leads to, such as `{ win: 'won' }`. Only its code
-   * knows that, and the board needs it to move a card there. An action with `set` says it by itself.
+   * knows that, and the board needs it to move a card there. `null` is no state at all. An
+   * action with `set` says it by itself.
    */
   leadsTo?: LeadsTo
   /** Your own component in the place of a view, or `false` to leave that view out. */

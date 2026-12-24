@@ -1,5 +1,5 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from 'react'
-import { ticksFor } from '../lib/chart.ts'
+import { type Bar, ticksFor } from '../lib/chart.ts'
 import { useWidth } from '../lib/width.ts'
 import './chart.css'
 
@@ -42,27 +42,24 @@ export function NumberChart({ title, value, note, link }: NumberProps) {
   )
 }
 
-export interface Bar {
-  readonly name: string
-  readonly value: number
-  readonly link: string
-}
-
-/** Compares a few numbers. Each bar says its own, and leads to the records behind it. */
+/** Compares a few numbers. Each bar says its own, and leads to the records behind it if it has a link. */
 export function BarChart({ bars, ...frame }: Omit<FrameProps, 'children'> & { bars: ReadonlyArray<Bar> }) {
   const highest = Math.max(1, ...bars.map(({ value }) => value))
   return (
     <Frame {...frame}>
       <ul className="chart-bars">
-        {bars.map(({ name, value, link }) => (
-          <li key={name}>
-            <a href={link}>
-              <span>{name}</span>
-              <span className="chart-track" style={{ '--long': value / highest } as CSSProperties} />
-              <b>{say(value)}</b>
-            </a>
-          </li>
-        ))}
+        {bars.map(({ name, value, link }) => {
+          const Row = link === undefined ? 'div' : 'a'
+          return (
+            <li key={name}>
+              <Row className="chart-bar" href={link}>
+                <span>{name}</span>
+                <span className="chart-track" style={{ '--long': value / highest } as CSSProperties} />
+                <b>{say(value)}</b>
+              </Row>
+            </li>
+          )
+        })}
       </ul>
     </Frame>
   )

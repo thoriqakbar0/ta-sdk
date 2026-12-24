@@ -1,7 +1,7 @@
-import { type ReactNode, useEffect, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { linkTo, useAddress } from '../lib/address.ts'
 import type { Me } from '../lib/me.ts'
-import { overviewPage, pageName, pageOf, settingsPage, usePageModels } from '../lib/pages.ts'
+import { LeftOutContext, overviewPage, pageName, pageOf, settingsPage, usePageModels } from '../lib/pages.ts'
 import { useMedia } from '../lib/width.ts'
 import { AccountMenu } from './account-menu.tsx'
 import { Button } from './button.tsx'
@@ -17,7 +17,7 @@ interface Props {
   me: Me
   /**
    * Your own page, by the name of a model, or for `Overview` or `Settings`. `false` leaves that
-   * page out. Every other model gets a list screen.
+   * page out, and nothing leads there any more. Every other model gets a list screen.
    */
   pages: Readonly<Record<string, ReactNode>>
 }
@@ -56,6 +56,18 @@ const useAppPages = ({ me, pages }: Props): ReadonlyArray<AppPage> => {
 
 /** The frame of the app: a sidebar with every page this person may see, and the open page. */
 export function Shell({ me, pages }: Props) {
+  const leftOut = useMemo(
+    () => new Set(Object.keys(pages).filter((name) => pages[name] === false)),
+    [pages],
+  )
+  return (
+    <LeftOutContext value={leftOut}>
+      <Frame me={me} pages={pages} />
+    </LeftOutContext>
+  )
+}
+
+function Frame({ me, pages }: Props) {
   const all = useAppPages({ me, pages })
   const { pages: models } = usePageModels()
   const { page } = useAddress()
@@ -85,7 +97,7 @@ export function Shell({ me, pages }: Props) {
         <kbd>{/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
       <Pages all={all} open={open} />
-      <AccountMenu me={me} />
+      <AccountMenu me={me} hasSettings={pages['Settings'] !== false} />
     </>
   )
   return (

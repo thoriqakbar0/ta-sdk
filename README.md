@@ -83,7 +83,9 @@ small CRM you can click. Win a deal as Ana, then log in as Ben: he has no Win bu
 the server would refuse him anyway. Sign up yourself, and you get your own empty workspace.
 
 Its pages draw themselves from the model. Add a field to `Deal`, and it is in the list, the
-record and the form, and on the board, the calendar or in a chart when it is a state or a date. The [components](examples/crm/README.md) are files you own and change.
+record and the form. The first state of a model also gives it a board and a chart. Every date
+gives it a chart, and its first date a calendar. The [components](examples/crm/README.md) are
+files you own and change.
 
 The page itself calls them as typed functions, with nothing generated:
 

@@ -1,12 +1,12 @@
 import type { ListOperation, Model } from '@ta-sdk/react'
 import type { ReactNode } from 'react'
 import { linkTo } from '../lib/address.ts'
-import { weeksAround } from '../lib/chart.ts'
-import { statesOf, useCounts, useStateCounts } from '../lib/counts.ts'
+import { stateBars, weeksAround } from '../lib/chart.ts'
+import { useCounts, useStateCounts } from '../lib/counts.ts'
 import { addDays, isDated, rangeOf, sayDate, today } from '../lib/days.ts'
 import { useModelOf } from '../lib/models.ts'
-import { pageName, pageOf, usePageModels } from '../lib/pages.ts'
-import { capital, labelOf, manyOf } from '../lib/words.ts'
+import { pageName, pageOf, useHasPage, usePageModels } from '../lib/pages.ts'
+import { labelOf, manyOf } from '../lib/words.ts'
 import { BarChart, LineChart, NumberChart } from './chart.tsx'
 import { Page } from './page.tsx'
 import { Refusal, TryAgain } from './refusal.tsx'
@@ -33,7 +33,9 @@ export function Overview({ children }: OverviewProps) {
           {children ??
             counted.map((model) => [
               model.state && <ByState key={`${model.name} state`} of={model.list} />,
-              model.fields.some(isDated) && <ByWeek key={`${model.name} week`} of={model.list} />,
+              ...model.fields
+                .filter(isDated)
+                .map(({ name }) => <ByWeek key={`${model.name} ${name}`} of={model.list} by={name} />),
             ])}
         </div>
       </div>
@@ -82,18 +84,13 @@ export function ByState({ of }: ChartOf) {
 
 function StateChart({ model, state }: { model: Model; state: NonNullable<Model['state']> }) {
   const counts = useStateCounts(model)
+  const hasPage = useHasPage(model)
   if (counts.all === undefined) return counts.problem ? <NotRead problem={counts.problem} /> : <Waiting />
-  const label = labelOf(state).toLowerCase()
-  const page = pageOf(model)
   return (
     <BarChart
-      title={`${pageName(model)} by ${label}`}
+      title={`${pageName(model)} by ${labelOf(state).toLowerCase()}`}
       covers={sayAll(counts.all, model)}
-      bars={statesOf(state).map((value) => ({
-        name: value === null ? `No ${label}` : capital(value),
-        value: counts.in(value) ?? 0,
-        link: linkTo({ page, query: value === null ? {} : { [state.name]: value } }),
-      }))}
+      bars={stateBars(model, state, counts.in, hasPage)}
     />
   )
 }

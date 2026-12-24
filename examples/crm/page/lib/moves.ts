@@ -6,8 +6,8 @@ export interface Move {
   readonly to: string | null
 }
 
-/** Where an action leads, by its name, such as `{ win: 'won' }`. */
-export type LeadsTo = Readonly<Record<string, string>>
+/** Where an action leads, by its name, such as `{ win: 'won' }`. `null` is no state at all. */
+export type LeadsTo = Readonly<Record<string, string | null>>
 
 /**
  * The actions this person may use to move a record. The model says where `set` leads. What the
@@ -18,7 +18,7 @@ export const movesOf = ({ state, actions, forms }: Model, leadsTo: LeadsTo): Rea
   return [...actions, ...forms]
     .filter(({ key }) => key !== 'update')
     .flatMap((action) => {
-      const to = action.sets[state.name] ?? leadsTo[action.key]
+      const to = state.name in action.sets ? action.sets[state.name] : leadsTo[action.key]
       return to === undefined ? [] : [{ action, to: to as string | null }]
     })
 }

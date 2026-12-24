@@ -1,21 +1,35 @@
+import { date, expose, model, oneOf, text } from '@ta-sdk/db'
 import { client } from '@ta-sdk/interop/client'
-import { type InputField, readModels, type Saved } from '@ta-sdk/react'
+import { api } from '@ta-sdk/interop/http'
+import { type InputField, type Model, OperationsProvider, readModels, type Saved } from '@ta-sdk/react'
+import { Effect } from 'effect'
+import { createElement, type ReactNode } from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Api } from '../crm.ts'
 import { linkTo, readAddress } from '../page/lib/address.ts'
-import { ticksFor, weeksAround } from '../page/lib/chart.ts'
+import { stateBars, ticksFor, weeksAround } from '../page/lib/chart.ts'
 import { dayOf, daysOfMonth, moveMonth, rangeOf, readMonth } from '../page/lib/days.ts'
 import { matching, pagesAndActions } from '../page/lib/find.ts'
 import { hintOf, needsLines, readForm, type Typed } from '../page/lib/form.ts'
 import { readQuery, withSort, withValue } from '../page/lib/list-query.ts'
+import { ModelsContext } from '../page/lib/models.ts'
 import { movesFor, movesOf } from '../page/lib/moves.ts'
-import { pageName, pageOf } from '../page/lib/pages.ts'
+import { LeftOutContext, pageName, pageOf, usePageModels } from '../page/lib/pages.ts'
+import { LinkNames } from '../page/components/link-names.tsx'
+import { Overview } from '../page/components/overview.tsx'
+import { Value } from '../page/components/value.tsx'
 import { nameOf, sayAgo, textOf } from '../page/lib/values.ts'
 import { readView, viewsOf, withView } from '../page/lib/views.ts'
 import { labelOf, manyOf, verbOf } from '../page/lib/words.ts'
 
 const models = readModels(Api.outline, client('http://crm.example'))
 const deal = models.find(({ name }) => name === 'Deal')!
+/** What a page draws for somebody who may see these models, before any answer is in. */
+const drawn = (shown: ReadonlyArray<Model>, children: ReactNode) =>
+  renderToString(
+    createElement(OperationsProvider, null, createElement(ModelsContext, { value: shown }, children)),
+  )
 const booking: Saved = { id: 'deal_1', revision: 1, title: 'Booking system', stage: 'proposal' }
 
 afterEach(() => {
@@ -289,6 +303,20 @@ describe('moves on the board', () => {
     expect(named(movesFor(moves, booking, 'stage'))).toEqual([['win', 'won']])
     expect(movesFor(moves, booking, 'stage', () => false)).toEqual([])
   })
+
+  it('may lead to no state at all', () => {
+    const priority = oneOf('low', 'high').nullable().default(null).readonly()
+    const Ticket = model('Ticket', { title: text.editable(), priority }).actions({
+      raise: { set: { priority: 'high' } },
+      clear: { set: { priority: null } },
+      forget: { run: () => Effect.succeed({ priority: null }) },
+    })
+    const tickets = api('Desk', [expose(Ticket, ['list', 'raise', 'clear', 'forget'])])
+    const [ticket] = readModels(tickets.outline, client('http://desk.example'))
+    const urgent: Saved = { id: 'ticket_1', revision: 1, priority: 'high' }
+    const moves = movesFor(movesOf(ticket!, { forget: null }), urgent, 'priority')
+    expect(moves.map(({ action, to }) => [action.key, to])).toEqual([['clear', null], ['forget', null]])
+  })
 })
 
 describe('days', () => {
@@ -335,5 +363,49 @@ describe('a chart', () => {
       '2026-12-28 2027-01-03',
       '2027-01-04 2027-01-10',
     ])
+  })
+})
+
+describe('the overview', () => {
+  it('has a chart for every date of a model', () => {
+    const dates = { startsOn: date.editable(), endsOn: date.editable() }
+    const Trip = model('Trip', { title: text.editable(), ...dates })
+    const { outline } = api('Trips', [expose(Trip, ['list', 'count'])])
+    const trips = readModels(outline, client('http://trips.example'))
+    const waiting = drawn(trips, createElement(Overview)).match(/class="chart overview-waiting"/g)
+    expect(waiting).toHaveLength(2)
+  })
+
+  it('leads from a bar to its records, and from the bar of those without a state to nowhere', () => {
+    const state = { ...deal.state!, nullable: true, choices: ['won'] }
+    const bars = stateBars({ ...deal, state }, state, (value) => (value === null ? 2 : 1), true)
+    expect(bars).toEqual([
+      { name: 'Won', value: 1, link: '#/deals?stage=won' },
+      { name: 'No stage', value: 2, link: undefined },
+    ])
+    expect(stateBars(deal, state, () => 1, false).map(({ link }) => link)).toEqual([undefined, undefined])
+  })
+})
+
+describe('a page the app left out', () => {
+  const without = (name: string, children: ReactNode) =>
+    drawn(models, createElement(LeftOutContext, { value: new Set([name]) }, children))
+
+  it('is not among the pages, so nothing to add leads there', () => {
+    const Names = () => {
+      const { pages, settings } = usePageModels()
+      return [...pagesAndActions([], pages), ...settings].map(({ name }) => name).join()
+    }
+    expect(without('Deal', createElement(Names))).toBe('Add company,Add person,Add task,Money')
+    expect(without('Money', createElement(Names))).not.toContain('Money')
+  })
+
+  it('gets no link from a record that points there, which still says its name', () => {
+    const company = deal.fields.find(({ of }) => of === 'Company')!
+    const record = { ...booking, companyId: 'company_1' }
+    const value = createElement(Value, { field: company, record })
+    const names = createElement(LinkNames, { fields: [company], records: [record], children: value })
+    expect(without('Task', names)).toContain('<a class="value-link"')
+    expect(without('Company', names)).not.toContain('<a')
   })
 })

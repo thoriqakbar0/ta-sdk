@@ -8,8 +8,14 @@ import { Mark } from './mark.tsx'
 import { Menu } from './menu.tsx'
 import './account-menu.css'
 
+interface Props {
+  me: Me
+  /** Whether the app has the Settings page. */
+  hasSettings: boolean
+}
+
 /** Who is logged in, at the foot of the sidebar. It opens their settings, and logs them out. */
-export function AccountMenu({ me: { person, role } }: { me: Me }) {
+export function AccountMenu({ me: { person, role }, hasSettings }: Props) {
   return (
     <Menu
       button={(menu) => (
@@ -24,10 +30,12 @@ export function AccountMenu({ me: { person, role } }: { me: Me }) {
         {person.email}
         <span className="quiet">{capital(role)}</span>
       </p>
-      <a className="button" data-look="bare" href={linkTo({ page: settingsPage })}>
-        <Icon name="settings" />
-        Settings
-      </a>
+      {hasSettings && (
+        <a className="button" data-look="bare" href={linkTo({ page: settingsPage })}>
+          <Icon name="settings" />
+          Settings
+        </a>
+      )}
       <LogOut />
     </Menu>
   )

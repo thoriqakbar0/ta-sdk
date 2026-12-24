@@ -1,8 +1,7 @@
 import { type Change, type Field, type Model, type Saved, useList } from '@ta-sdk/react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { linkTo } from '../lib/address.ts'
-import { useMyModels } from '../lib/models.ts'
-import { pageName, pageOf } from '../lib/pages.ts'
+import { pageName, pageOf, usePageModels } from '../lib/pages.ts'
 import { nameOf, sayAgo } from '../lib/values.ts'
 import { labelOf, oneOf, verbOf } from '../lib/words.ts'
 import { ActionButton } from './action-button.tsx'
@@ -115,7 +114,7 @@ function Record({ model, record, parts, filling, onFill, onDeleted }: RecordProp
   const { title, state, fields, actions } = model
   const facts = fields.filter((field) => field !== title && field !== state)
   const name = nameOf(model, record)
-  const others = useMyModels().flatMap((other) =>
+  const others = usePageModels().pages.flatMap((other) =>
     other.fields.filter(({ of }) => of === model.name).map((field) => ({ other, field })),
   )
   return (

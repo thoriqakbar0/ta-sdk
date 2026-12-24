@@ -38,7 +38,7 @@ const pages = {
 | Where an action leads on the board | `leadsTo`, for actions with a `run` function: [see below](#look-at-records-another-way) |
 | The list, board or calendar | `views`: your own component, or `false` to leave it out |
 | The form to add and edit | `Form`, a component that takes the props of [record-form.tsx](page/components/record-form.tsx) |
-| A whole page | Put your own component in `pages` instead of `<ListScreen>`, or `false` to leave it out. `Overview` and `Settings` are pages too |
+| A whole page | Put your own component in `pages` instead of `<ListScreen>`, or `false` to leave it out, also of Find and of links. `Overview` and `Settings` are pages too |
 | The charts on the first page | `Overview: <Overview>…</Overview>` in `pages`, with your own charts inside |
 | Colors, the font and round corners, light and dark | [page/theme.css](page/theme.css) |
 | Everything else | The component's own file in [page/components](page/components) |
@@ -55,13 +55,13 @@ the Back button brings you to the same one.
 - **Calendar**, for a model with a date. A month on a laptop, a list of days on a phone. It
   goes by the first date of the model, and says how many records have none. For another date,
   put `views={{ calendar: (props) => <Calendar {...props} by="startsOn" /> }}`.
-- **Overview**, the first page. How many there are of everything, and a chart for each state
-  and each date. The server counts, so a chart is never one page of a list. It says what it
+- **Overview**, the first page. How many there are of everything, and a chart for the state
+  and one for each date. The server counts, so a chart is never one page of a list. It says what it
   covers. `NumberChart`, `BarChart` and `LineChart` in
   [chart.tsx](page/components/chart.tsx) take any numbers you have.
 
 An action with `set` says by itself where it leads. One with `run` decides in its code, so the
-app says it: `leadsTo={{ win: 'won' }}`. Leave one out, and no card can be moved by it.
+app says it: `leadsTo={{ win: 'won' }}`, or `null` for no state. Leave one out, and no card can be moved by it.
 
 ## Settings
 

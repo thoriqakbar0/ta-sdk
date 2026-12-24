@@ -1,4 +1,32 @@
+import type { Field, Model } from '@ta-sdk/react'
+import { linkTo } from './address.ts'
+import { statesOf } from './counts.ts'
 import { addDays, afterMonday, today } from './days.ts'
+import { pageOf } from './pages.ts'
+import { capital, labelOf } from './words.ts'
+
+export interface Bar {
+  readonly name: string
+  readonly value: number
+  /** Where the records behind it are, if a list can show just those. */
+  readonly link?: string | undefined
+}
+
+/** A bar for each state. No list can show only the records without a state, so that bar has no link. */
+export const stateBars = (
+  model: Model,
+  state: Field,
+  countIn: (value: string | null) => number | undefined,
+  hasPage: boolean,
+): ReadonlyArray<Bar> =>
+  statesOf(state).map((value) => ({
+    name: value === null ? `No ${labelOf(state).toLowerCase()}` : capital(value),
+    value: countIn(value) ?? 0,
+    link:
+      value === null || !hasPage
+        ? undefined
+        : linkTo({ page: pageOf(model), query: { [state.name]: value } }),
+  }))
 
 const steps = [1, 2, 5]
 

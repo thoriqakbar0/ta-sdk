@@ -1,5 +1,5 @@
 import type { Model } from '@ta-sdk/react'
-import { useMemo } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import { pageAddress } from './address.ts'
 import { useMyModels } from './models.ts'
 import { capital, manyOf } from './words.ts'
@@ -25,14 +25,22 @@ const settings: Readonly<Record<string, string>> = {
 export const settingNote = ({ name }: Pick<Model, 'name'>) => settings[name]
 const isSetting = ({ name }: Model) => Object.hasOwn(settings, name)
 
-/** The models this person has a page for, and the settings they may see. */
+/** The names of the pages the app left out, with `false` in `pages` of the shell. */
+export const LeftOutContext = createContext<ReadonlySet<string>>(new Set())
+
+/** The models this person has a page for, and the settings they may see, without what the app left out. */
 export const usePageModels = () => {
   const models = useMyModels()
-  return useMemo(
-    () => ({
-      pages: models.filter((model) => !isSetting(model)),
-      settings: models.filter(isSetting),
-    }),
-    [models],
-  )
+  const leftOut = useContext(LeftOutContext)
+  return useMemo(() => {
+    const offered = models.filter(({ name }) => !leftOut.has(name))
+    return {
+      pages: offered.filter((model) => !isSetting(model)),
+      settings: offered.filter(isSetting),
+    }
+  }, [models, leftOut])
 }
+
+/** Whether a link to the records of a model leads anywhere. */
+export const useHasPage = (model: Pick<Model, 'name'> | undefined) =>
+  usePageModels().pages.some(({ name }) => name === model?.name)
