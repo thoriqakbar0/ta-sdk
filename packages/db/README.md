@@ -128,7 +128,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   fail the same way, also in `avg`. Keep money as whole cents in an `integer`.
 
   One call takes 1 to 40 aggregates. Each filter takes 50 conditions, and all filters
-  together 90 values. More fails with `InvalidInput`. The database reads every record that the
+  together 100 conditions and 90 values. More fails with `InvalidInput`. The database reads every record that the
   query matches, so on a very large table narrow the query itself.
 - **Pages.** `list` stops at 1000 records. `paginate` gives 50 at a time, or up to
   250 with `limit`:

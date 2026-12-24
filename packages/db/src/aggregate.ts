@@ -90,12 +90,18 @@ export type Asked<Name extends string, F extends Fields> =
   | Aggregate<'sum' | 'avg', NumberKey<OrderedValues<F>>, Filter<Name, F>>
   | Aggregate<'min' | 'max', keyof OrderedValues<F>, Filter<Name, F>>
 
-/** Refuses a condition on a field that a caller may not name, beside one that is fine. */
+type TestOf<Condition> = Condition extends Date ? never : Condition extends object ? keyof Condition : never
+/** The names in a `where` that the filter does not have: of a field, or of a test such as `min`. */
+type Misnamed<Allowed, Where> = {
+  [K in keyof Where]-?: K extends keyof Allowed ? Exclude<TestOf<Where[K]>, TestOf<Allowed[K]>> : K
+}[keyof Where]
+
+/** Refuses a name that `where` on the query would refuse, beside one that is fine. */
 export type OnlyKnown<Name extends string, F extends Fields, G> = {
   readonly [K in keyof G]: G[K] extends Options<infer Where>
-    ? [Exclude<keyof Where, keyof Filter<Name, F>>] extends [never]
+    ? [Misnamed<Filter<Name, F>, Where>] extends [never]
       ? unknown
-      : Mistake<`${Exclude<keyof Where, keyof Filter<Name, F>> & string} is private or no field of ${Name}`>
+      : Mistake<`${Misnamed<Filter<Name, F>, Where> & string} is not accepted in this where`>
     : unknown
 }
 
@@ -180,12 +186,13 @@ export const prepareAggregates = (
     if (field !== undefined && fields[kind].includes(field)) return undefined
     return refuse(`Expected a field that ${kind} takes: ${fields[kind].join(', ')}`)
   })
+  const fewText = `1 to ${maxAggregates} aggregates`
   const isFew = Schema.makeFilter(
     (asked: object) => {
       const { length } = Object.keys(asked)
       return length >= 1 && length <= maxAggregates
     },
-    { expected: `1 to ${maxAggregates} aggregates` },
+    { expected: fewText },
   )
   const asked = Schema.Struct({ ...shape, where: Schema.optionalKey(query.where) }).check(fits as never)
   const checked = Schema.Struct({ ...shape, where: query.conditions }).check(fits as never)
@@ -211,6 +218,8 @@ export const prepareAggregates = (
       where: CheckedAggregate['where'],
       inScope: (filter: SQL | undefined) => SQL | undefined,
     ) {
+      // The operation can also be called without any, since its other reads take none.
+      if (aggregates.length === 0) return { refused: `Expected ${fewText}` }
       const filters = query.matchingEach([where, ...aggregates.map((one) => one.where)])
       if (typeof filters === 'string') return { refused: filters }
       const [filter, ...own] = filters

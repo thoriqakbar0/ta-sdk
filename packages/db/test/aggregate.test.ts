@@ -12,7 +12,6 @@ import {
   integer,
   itself,
   max,
-  maxAggregates,
   min,
   model,
   models,
@@ -60,6 +59,7 @@ const evidence = Layer.succeed(AccessEvidence, {
 })
 const app = models('Crm', list).pipe(Layer.provide(evidence))
 const largest = Number.MAX_SAFE_INTEGER
+const maxAggregates = 40
 
 for (const [name, database] of databases) {
   const migrated = Layer.effectDiscard(Effect.orDie(createTables(list))).pipe(Layer.provideMerge(database))
@@ -288,7 +288,12 @@ for (const [name, database] of databases) {
               [{ a: count({ where: undefined as never }) }, 'a.where: '],
               [{ a: count({ where: { amount: '3' } }) }, 'a.where.amount'],
               [{ ['__proto__']: count(), a: count() }, '__proto__'],
-              [many(maxAggregates, count({ where: { amount: { min: 1, max: 2, not: 3 } } })), '120 values'],
+              [many(31, count({ where: { amount: { min: 1, max: 2, not: 3 } } })), 'These filters together hold 93 values'],
+              // Empty fields take no value, but the statement still grows with each condition.
+              [
+                many(maxAggregates, count({ where: { amount: null, rate: null, seen: null } })),
+                'These filters together have 120 conditions, more than the 100 allowed.',
+              ],
             ]
             for (const [asked, issue] of bad) {
               expect(yield* Effect.flip(Deal.aggregate(asked as {})), JSON.stringify(asked)).toMatchObject({
@@ -385,6 +390,8 @@ for (const [name, database] of databases) {
             ]) {
               expect((yield* Effect.exit(call('ListDeal', { ...known, aggregates })))._tag).toBe('Failure')
             }
+            const refused = yield* Effect.flip(call('ListDeal', known))
+            expect(refused).toMatchObject({ _tag: 'InvalidInput', issue: 'Expected 1 to 40 aggregates' })
           }),
         ),
       slow,
@@ -467,6 +474,16 @@ it('says in its types what may be asked, and what comes back', () => {
   Deal.aggregate({ a: count({ where: { secret: 7 } }) })
   // @ts-expect-error private, beside one that is fine
   Deal.aggregate({ a: count({ where: { stage: 'won', secret: 7 } }) })
+  // @ts-expect-error a misspelled test, as in `where`
+  Deal.aggregate({ a: count({ where: { amount: { min: 1, mox: 3 } } }) })
+  // @ts-expect-error a misspelled option
+  Deal.aggregate({ a: sum('amount', { whre: {} }) })
+  // Values and tests of every kind still fit, also from a filter kept on its own.
+  const kept: Parameters<typeof Deal.where>[0] = { seen: { min: new Date(0) } }
+  Deal.aggregate({
+    a: count({ where: kept }),
+    b: count({ where: { seen: new Date(0), closes: null, stage: { oneOf: ['won'] }, unitId: { within: 'unit_1' } } }),
+  })
   // @ts-expect-error no such stage
   Deal.aggregate({ a: count({ where: { stage: 'wno' } }) })
 })

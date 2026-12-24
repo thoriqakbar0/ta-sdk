@@ -75,6 +75,8 @@ export type Order<F extends Fields> = {
 /** D1 refuses much larger statements: 100 bound values, or about 100 joined conditions. */
 const maxValues = 90
 const maxConditions = 50
+/** For several filters in one statement. One on an empty field has no value to count, only text. */
+const maxConditionsTogether = 100
 
 const dialect = new SQLiteDialect()
 
@@ -186,6 +188,10 @@ export const prepareQuery = (
     )
     const most = Math.max(0, ...all.map(({ length }) => length))
     if (most > maxConditions) return `This filter has ${most} conditions, more than the ${maxConditions} allowed.`
+    const together = all.flat().length
+    if (together > maxConditionsTogether) {
+      return `These filters together have ${together} conditions, more than the ${maxConditionsTogether} allowed.`
+    }
     const values = all.flat().reduce((total, part) => total + valuesIn(part), 2 * sortedBy)
     if (values <= maxValues) return all
     const sorting = sortedBy === 0 ? '' : ' Each field that sorts pages counts as two.'
