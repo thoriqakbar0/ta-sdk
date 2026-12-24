@@ -67,14 +67,16 @@ export const sortKeys = (orders: ReadonlyArray<Key>): ReadonlyArray<Key> => {
 interface Source {
   readonly model: string
   readonly scope: string
+  /** The branches of a caller who has only those. */
+  readonly within: ReadonlyArray<string> | undefined
   readonly where: ReadonlyArray<readonly [string, unknown]>
   readonly keys: ReadonlyArray<Key>
 }
 
-const fingerprint = ({ model, scope, where, keys }: Source) => {
+const fingerprint = ({ model, scope, within, where, keys }: Source) => {
   // Conditions may come in any order, because all of them must hold.
   const conditions = where.map((condition) => JSON.stringify(condition)).sort()
-  const text = JSON.stringify([model, scope, conditions, keys])
+  const text = JSON.stringify([model, scope, conditions, keys, ...(within ? [[...within].sort()] : [])])
   return Effect.map(
     Effect.promise(() => crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))),
     (hash) => Array.from(new Uint8Array(hash, 0, 16), (byte) => byte.toString(16).padStart(2, '0')).join(''),

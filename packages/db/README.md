@@ -264,6 +264,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   Projects of a deleted unit are included, also when you name the deleted unit itself: they still exist,
   and a total without them would be wrong. It works when callers can read exactly one link of `Unit` to itself. With none, or with two, `within` is a type error and fails
   with `InvalidInput`.
+- **A role in one branch.** See [Read one branch](#read-one-branch).
 - **Changes.** `update` and `delete` take the record you read, or its ID and
   `{ revision }`. If someone changed it since, they fail with `Conflict` and
   write nothing. An update leaves omitted fields as they are.
@@ -361,9 +362,68 @@ called `ListDeletedDeal`, works like `ListDeal`, and needs the grant `RestoreDea
 
 There are no migrations yet, so `.recoverable()` works only on a table that was created with it.
 
+## Read one branch
+
+Somebody can see one branch of a tree and nothing else. Each model says which of its links decides:
+
+```ts
+const Unit = model('Unit', {
+  name: text.editable(),
+  parent: belongsTo(itself).nullable().default(null).editable(),
+}).access({ within: 'parent' })
+
+const Project = model('Project', {
+  title: text.editable(),
+  unit: belongsTo(Unit).editable(),
+}).access({ within: 'unit' })
+```
+
+Your `AccessEvidence` says who has which branch. `@ta-sdk/auth` cannot give one yet.
+
+```ts
+{ actor, grants: new Set(), branches: [{ within: berlin.id, grants: new Set(['ListUnit', 'ListProject', 'FindProject']) }] }
+```
+
+Now this person sees exactly the projects that `Project.where({ unitId: { within: berlin.id } })` finds, and
+of the units Berlin itself and all below it. For them nothing else exists:
+
+| They ask for | They get |
+| --- | --- |
+| a list, page, stream, count, sum or search, also of deleted records | only what is in the branch |
+| `find` of a record outside it | `NotFound`, as for an ID that never existed |
+| `within` a unit above or beside theirs | nothing, as for an ID that never existed |
+| a related record outside it, loaded with `with` | `null`, or a page without it |
+| any change, also inside the branch | `AccessDenied`. Changing one branch is not built yet |
+| a model without `.access` | `AccessDenied` |
+
+- **Whoever has a grant for the whole workspace** sees everything, as without `.access`.
+- **Several branches** add up, and a record in two of them counts once. Each read works in the branches that
+  grant all it needs. So `within` on `unitId` finds only projects of branches with both `ListProject` and `ListUnit`.
+- **It follows the tree.** Move a unit, and from the next call on its records are seen from its new place.
+  The branch is read in every call, and nothing about it is stored on a project.
+- **Cursors** belong to the branches too. When those change, an old one fails with `InvalidInput`.
+- **Loaded links may be `null`.** `Project.with({ unit: Unit })` gives `Unit | null` once `Unit` has `.access`, for every
+  caller, because the type cannot know who asks.
+- **What can still show.** A visible record keeps the ID of a hidden one it links to, such as the `parentId` of Berlin.
+  The ID is random and nothing can be read with it.
+- **Forgetting the mark hides too much, never too little.** For a list that everybody shares, such as products,
+  give `ListProduct` for the whole workspace. Filtering `within` its tree still finds nothing for a role in one
+  branch, unless that model has `.access` too.
+- **An empty link** is in no branch, so only a role for the whole workspace sees that record.
+- **The app stops when it starts** if the link is not there, is private, or leads to a model that is not itself
+  a tree with `.access`. So a comment on a project needs a `unit` of its own. It also stops for a unique field on a model
+  with `.access`: "already taken" would tell about other branches.
+- `inspect(Project).within` is `'unit'`, and as text it says so in a sentence.
+
+A branch costs no extra query, but it is found again in each read. On local D1 with 2,000 units and 200,000
+projects, a branch of 259 units and 25,900 projects counts in about 27,000 rows read, where the whole workspace
+takes 200,000. A list sorted by `id` is the exception. Its first 50 read 1,115 rows there, and 51 for the whole
+workspace. How long an answer takes was not studied, so it might tell something.
+
 ## Not built yet
 
-Custom action results, clearing an `.optional()` field
+Changing records with a role in one branch, unique values in each branch, custom action results, clearing an
+`.optional()` field
 that is not `.nullable()`, erasure, filters on related records, adding up related records or by group, text search over several fields, by rank or with typos, bulk
 writes and restores, removing deleted records after a time, loading related records for agents and HTTP callers,
 cascading deletes, migrations, PostgreSQL, live

@@ -80,6 +80,12 @@ export const models = (
             'Pass belongsTo() the same model as models().',
         )
       }
+      if (listed.access?.link !== target.access?.link) {
+        throw new TypeError(
+          `${from}.${field} points to ${target.name} as it was before .access(). ` +
+            'Pass belongsTo() the same model as models().',
+        )
+      }
     }
   }
   const Hosted = Domain.Model(name, {

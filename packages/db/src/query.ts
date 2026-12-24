@@ -1,5 +1,4 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from 'drizzle-orm'
-import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { SQLiteDialect } from 'drizzle-orm/sqlite-core/dialect'
 import * as Schema from 'effect/Schema'
 import {
@@ -9,10 +8,12 @@ import {
   isSearched,
   type OwnLink,
   type PublicRecord,
+  type Target,
   treeOf,
   wholeText,
 } from './fields.ts'
 import { sortKeys } from './page.ts'
+import type { Sight } from './reach.ts'
 import { andBelow } from './tree.ts'
 
 /** Tests beside plain equality. All that are given must hold. */
@@ -139,11 +140,12 @@ const condition = (
 export const prepareQuery = (
   readable: ReadonlyArray<readonly [string, AnyField]>,
   id: Schema.Codec<any>,
-  table: SQLiteTable & Record<string, any>,
+  own: Pick<Target, 'table' | 'access'>,
 ) => {
+  const { table } = own
   const trees = new Map(
     readable.flatMap(([key, field]) => {
-      const tree = treeOf(key, field, table)
+      const tree = treeOf(key, field, own)
       return tree ? [[key, tree] as const] : []
     }),
   )
@@ -201,7 +203,7 @@ export const prepareQuery = (
 
   const valuesIn = (part: SQL) => dialect.sqlToQuery(part).params.length
 
-  const matches = (key: string, given: any): ReadonlyArray<SQL | undefined> => {
+  const matches = (sight: Sight, key: string, given: any): ReadonlyArray<SQL | undefined> => {
     const column = table[key]
     const tree = trees.get(key)
     const isTests = typeof given === 'object' && given !== null && !(given instanceof Date)
@@ -212,16 +214,16 @@ export const prepareQuery = (
       'min' in given ? gte(column, given.min) : undefined,
       'max' in given ? lte(column, given.max) : undefined,
       tree && 'within' in given
-        ? sql`${column} in ${andBelow(tree.table, tree.field, given.within)}`
+        ? sql`${column} in ${andBelow(tree.table, tree.field, given.within, sight.passes(tree.access))}`
         : undefined,
       'contains' in given ? contains(column, given.contains) : undefined,
     ]
   }
 
   /** The parts of each filter, or a text when they are too many for one statement. */
-  const partsOf = (filters: ReadonlyArray<Pairs>, sortedBy: number) => {
+  const partsOf = (sight: Sight, filters: ReadonlyArray<Pairs>, sortedBy: number) => {
     const all = filters.map((pairs) =>
-      pairs.flatMap(([key, value]) => matches(key, value)).filter((part) => part !== undefined),
+      pairs.flatMap(([key, value]) => matches(sight, key, value)).filter((part) => part !== undefined),
     )
     const most = Math.max(0, ...all.map(({ length }) => length))
     if (most > maxConditions) return `This filter has ${most} conditions, more than the ${maxConditions} allowed.`
@@ -243,6 +245,8 @@ export const prepareQuery = (
         const of = trees.get(key)?.of
         return of && typeof given === 'object' && given !== null && 'within' in given ? [of] : []
       }),
+    /** What decides who sees the records of this model, and those of every tree its conditions follow. */
+    rules: [own.access, ...Array.from(trees.values(), ({ access }) => access)],
     keys: Object.keys(conditions),
     where: optional(conditions),
     orderBy: optional(Object.fromEntries(Object.keys(conditions).map((key) => [key, direction]))),
@@ -265,13 +269,13 @@ export const prepareQuery = (
      * too many. `sortedBy` counts the fields a later page must compare as well,
      * so a query that has a first page has all of them.
      */
-    matching: (filter: Pairs, sortedBy = 0) => {
-      const parts = partsOf([filter], sortedBy)
+    matching: (sight: Sight, filter: Pairs, sortedBy = 0) => {
+      const parts = partsOf(sight, [filter], sortedBy)
       return typeof parts === 'string' ? parts : and(...parts.flat())
     },
     /** The same for several filters in one statement, which share the values it can hold. */
-    matchingEach: (filters: ReadonlyArray<Pairs>) => {
-      const parts = partsOf(filters, 0)
+    matchingEach: (sight: Sight, filters: ReadonlyArray<Pairs>) => {
+      const parts = partsOf(sight, filters, 0)
       return typeof parts === 'string' ? parts : parts.map((all) => and(...all))
     },
     /** Records that are equal so far come oldest first. */

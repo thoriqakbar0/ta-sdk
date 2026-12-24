@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm'
+import { and, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
@@ -6,6 +6,7 @@ import type { Mistake } from './action.ts'
 import type { Database } from './database.ts'
 import { type AnyField, type Fields, isNumeric, isOrdered } from './fields.ts'
 import type { Filter, IsOrdered, prepareQuery, ReadableKey } from './query.ts'
+import type { Sight } from './reach.ts'
 
 /** The most numbers one `aggregate` gives. D1 refuses more than 100 columns, and some take two. */
 export const maxAggregates = 40
@@ -216,15 +217,18 @@ export const prepareAggregates = (
       drizzle: Database['Service']['drizzle'],
       aggregates: ReadonlyArray<CheckedAggregate>,
       where: CheckedAggregate['where'],
-      inScope: (filter: SQL | undefined) => SQL | undefined,
+      sight: Sight,
+      /** The records the caller sees, before any filter. */
+      seen: SQL | undefined,
     ) {
       // The operation can also be called without any, since its other reads take none.
       if (aggregates.length === 0) return { refused: `Expected ${fewText}` }
-      const filters = query.matchingEach([where, ...aggregates.map((one) => one.where)])
+      const filters = query.matchingEach(sight, [where, ...aggregates.map((one) => one.where)])
       if (typeof filters === 'string') return { refused: filters }
       const [filter, ...own] = filters
       // Chosen per record first, so that each condition is in the statement once.
-      const chosen = drizzle
+      const chosen = sight
+        .from(drizzle, query.rules)
         .select(
           Object.fromEntries(
             aggregates.map(({ field }, index) => {
@@ -236,7 +240,7 @@ export const prepareAggregates = (
           ),
         )
         .from(table)
-        .where(inScope(filter))
+        .where(and(seen, filter))
         .as('chosen')
       const parts = aggregates.map(({ kind, field = '' }, index) =>
         calculate(kind, types.get(field) === 'integer', sql`${chosen[`v${index}`]}`),

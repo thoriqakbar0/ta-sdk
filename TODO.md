@@ -228,8 +228,8 @@ work. The implementation plan at the end tracks delivery separately.
 - [~] `@ta-sdk/tenancy`
   - [x] Workspace ownership
   - [x] Personal ownership
-  - [x] Model-defined child scopes
-  - [x] Branch isolation
+  - [~] Model-defined child scopes. Built with `.access({ within })`, a tree of any depth.
+  - [~] Branch isolation. Built for reading. Changes are refused for a role in one branch.
   - [x] Scoped role assignments
   - [x] Use core permission references for workspace grants (PKG-01.4)
   - [~] Memberships

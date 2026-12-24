@@ -1,5 +1,5 @@
 import * as Domain from '@alchemy.run/domain'
-import { Access, CurrentActor, InputGrants, NotFound, SharedGrant } from '@ta-sdk/core'
+import { Access, CurrentActor, FollowsBranches, InputGrants, NotFound, SharedGrant } from '@ta-sdk/core'
 import {
   and,
   asc,
@@ -45,10 +45,21 @@ import {
   SumTooLarge,
   UnderItself,
 } from './errors.ts'
-import { type AnyField, datetime, type Fields, isIdOf, type Link, prefixOf, startOf } from './fields.ts'
+import {
+  type AnyField,
+  type BranchRule,
+  datetime,
+  type Fields,
+  isIdOf,
+  isOwnLink,
+  type Link,
+  prefixOf,
+  startOf,
+} from './fields.ts'
 import type { RowMapping } from './host.ts'
 import { defaultPage, maxRelated, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
 import { prepareQuery } from './query.ts'
+import { sightOf, writeScopeOf } from './reach.ts'
 import { andAbove } from './tree.ts'
 
 export const systemFields = ['id', 'scope', 'revision', 'createdAt', 'updatedAt'] as const
@@ -63,10 +74,6 @@ export const Version = Schema.Struct({ id: Schema.String, revision: Schema.Int }
 
 /** `list` returns at most this many records. Use `paginate` or `stream` for more. */
 export const maxList = 1000
-
-/** A workspace and a personal owner never share a scope, even with equal IDs. */
-const scopeOf = (actor: typeof CurrentActor.Service) =>
-  actor.scope === undefined ? `owner:${actor.id}` : `workspace:${actor.scope}`
 
 interface ListInput {
   readonly read: 'all' | 'first' | 'count' | 'exists' | 'page' | 'aggregate'
@@ -102,12 +109,51 @@ type WorksOn = 'live' | 'deleted' | 'both'
 /** No record has this ID, so the database refuses a link to it. */
 const nowhere = ''
 
+/** What `.access({ within })` means for this model. Throws when the link it names cannot decide. */
+const branchRule = (
+  name: string,
+  fields: Fields,
+  table: BranchRule['tree']['table'],
+  within: string,
+): BranchRule => {
+  const at = `${name}.access({ within: '${within}' })`
+  const link = `${within}Id`
+  const field = fields[link]
+  if (!field?.settings.target || field.settings.access === 'private') {
+    throw new TypeError(`${at}: ${name} has no link of that name that callers can read.`)
+  }
+  // A clash would tell somebody with a role in one branch that a hidden record has the value.
+  const unique = Object.keys(fields).find((key) => fields[key]!.settings.unique)
+  if (unique) {
+    throw new TypeError(
+      `${at}: ${name}.${unique} is unique in the whole workspace, so a refusal could tell one branch ` +
+        'what another one holds. Leave out .unique() or .access().',
+    )
+  }
+  if (isOwnLink(field)) return { link, column: 'id', tree: { table, field: link } }
+  const target = field.settings.target as Link['target']
+  if (target.access?.column !== 'id') {
+    throw new TypeError(
+      `${at}: ${target.name} is not a tree that says who sees it. ` +
+        `Add .access({ within }) to ${target.name}, with its link to itself.`,
+    )
+  }
+  return { link, column: link, tree: target.access.tree }
+}
+
+/** What a model says beside its fields and actions. */
+export interface ModelOptions {
+  readonly recoverable: boolean
+  /** The link that says which branch a record is in, without its `Id`. */
+  readonly within?: string | undefined
+}
+
 /** Builds everything Domain and the database need to run one model. */
 export const define = (
   name: string,
   fields: Fields,
-  actions: Actions<any> = {},
-  recoverable = false,
+  actions: Actions<any>,
+  { recoverable, within }: ModelOptions,
 ) => {
   // An underscore ends the prefix of an ID, so `Task_line` IDs would pass for `Task` ones.
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) {
@@ -165,11 +211,12 @@ export const define = (
     ],
   )
 
+  const access = within === undefined ? undefined : branchRule(name, fields, table, within)
   const links = entries.flatMap(([field, { settings }]): ReadonlyArray<Link> => {
     const { target } = settings
     if (!target) return []
     if ('table' in target) return [{ field, target, own: false }]
-    return [{ field, target: { ...target, table, recoverable }, own: true }]
+    return [{ field, target: { ...target, table, recoverable, access }, own: true }]
   })
 
   const input = Schema.Struct(
@@ -349,7 +396,7 @@ export const define = (
   )
   /** The record a command names, if the caller's scope holds it at the revision they read. */
   const current = Effect.fn(function* (state: any, command: Version, worksOn: WorksOn = 'live') {
-    const scope = scopeOf(yield* CurrentActor)
+    const scope = writeScopeOf(yield* CurrentActor)
     // A record in another scope looks the same as one that does not exist.
     if (state.scope !== scope) return yield* new NotFound({ model: name })
     if (state.misfits) return yield* invalidRecord([command.id], state.misfits)
@@ -385,7 +432,7 @@ export const define = (
       [`Create${name}`]: Effect.fn(function* (_: unknown, command: any, { version }: any) {
         // A deleted record leaves its log, so its ID is never used again.
         if (version > 0) return yield* new Exists()
-        const scope = scopeOf(yield* CurrentActor)
+        const scope = writeScopeOf(yield* CurrentActor)
         const at = DateTime.toEpochMillis(yield* DateTime.now)
         const values = { ...defaults, ...command.fields }
         return [new Created({ id: command.id, scope, at, fields: values })]
@@ -454,12 +501,16 @@ export const define = (
   /** Hides deleted records. A model that is not recoverable has none. */
   const isLive = recoverable ? isNull(table['deletedAt']) : undefined
   const findRejects = [NotFound, InvalidRecord]
-  const Find = Domain.Query(`Find${name}`, {
+  /** Only a model that says which link decides lets a role in one branch read it. */
+  const followsBranches = access !== undefined
+  class Find extends Domain.Query(`Find${name}`, {
     input: { id: Schema.String },
     success: record,
     middleware: [Access],
     rejects: findRejects,
-  })
+  }) {
+    static override readonly rpc = (super.rpc as Rpc.Rpc<string>).annotate(FollowsBranches, followsBranches)
+  }
   const listRejects = [InvalidInput]
   const page = Schema.Struct({
     items: Schema.Array(record),
@@ -469,7 +520,7 @@ export const define = (
   const id = Schema.String.check(Schema.isPattern(isIdOf(prefix)))
   /**
    * One Domain query, and so one grant, for every read of many records. A count or a sum tells
-   * no more than the list. `shown` says which of the records in scope it reads.
+   * no more than the list. `shown` says which of the records the caller sees it reads.
    */
   const readMany = (
     tag: string,
@@ -477,7 +528,7 @@ export const define = (
     named: ReadonlyArray<readonly [string, AnyField]>,
     shown: SQL | undefined,
   ) => {
-    const query = prepareQuery(named, id, table)
+    const query = prepareQuery(named, id, { table, access })
     const aggregates = prepareAggregates(named, table, query)
     class List extends Domain.Query(tag, {
       input: {
@@ -506,6 +557,7 @@ export const define = (
     }) {
       static override readonly rpc = (super.rpc as Rpc.Rpc<string>)
         .annotate(SharedGrant, grant)
+        .annotate(FollowsBranches, followsBranches)
         // What is in a branch tells about the tree, so it needs the grant that loading its records does.
         .annotate(InputGrants, ({ where, aggregates = [] }: ListInput) =>
           query.treesIn([where, ...aggregates.map((one) => one.where)].flat()).map((of) => `List${of}`),
@@ -515,7 +567,10 @@ export const define = (
       Effect.gen(function* () {
         const { drizzle } = yield* Database
         return Effect.fn(function* ({ read, where, orderBy, page, each, aggregates: asked = [] }: ListInput) {
-          const scope = scopeOf(yield* CurrentActor)
+          const sight = sightOf(yield* CurrentActor)
+          const { scope, within } = sight
+          const seen = and(sight.rows(table, access), shown)
+          const reader = sight.from(drizzle, query.rules)
           const refuse = (issue: string) => new InvalidInput({ model: name, issue })
           const keys = sortKeys(orderBy)
           /** The first `limit` of the rows found, with a cursor when there are more. */
@@ -527,7 +582,7 @@ export const define = (
             const items = found.slice(0, limit)
             const last = items.at(-1)
             const hasMore = found.length > limit
-            const source = { model: tag, scope, where: conditions, keys }
+            const source = { model: tag, scope, within, where: conditions, keys }
             return {
               items: items.map(toRecord),
               hasMore,
@@ -537,15 +592,15 @@ export const define = (
           if (each) {
             const { field, of, limit } = each
             // Counted like the query that reads on from here, so that one is never refused.
-            const filter = query.matching([...where, [field, { oneOf: of }]], orderBy.length)
+            const filter = query.matching(sight, [...where, [field, { oneOf: of }]], orderBy.length)
             if (typeof filter === 'string') return yield* refuse(filter)
             const place = sql<number>`row_number() over (partition by ${table[field]} order by ${sql.join(query.sorting(orderBy), sql`, `)})`
             // D1 allows as many columns in a result as in a table. Nothing reads the scope, so the number takes its place.
             const { scope: _, ...columns } = getTableColumns(table)
-            const ranked = drizzle
+            const ranked = reader
               .select({ ...columns, [itsPlace]: place.as(itsPlace) })
               .from(table)
-              .where(and(eq(table['scope'], scope), shown, filter))
+              .where(and(seen, filter))
               .as('ranked')
             const rows = yield* drizzle
               .select()
@@ -561,26 +616,25 @@ export const define = (
             )
           }
           if (read === 'aggregate') {
-            const inScope = (filter: SQL | undefined) => and(eq(table['scope'], scope), shown, filter)
-            const { refused, tooLarge, values } = yield* aggregates.run(drizzle, asked, where, inScope)
+            const { refused, tooLarge, values } = yield* aggregates.run(drizzle, asked, where, sight, seen)
             if (refused !== undefined) return yield* refuse(refused)
             if (tooLarge !== undefined) return yield* new SumTooLarge({ model: name, field: tooLarge })
             return { values }
           }
-          const filter = query.matching(where, read === 'page' ? orderBy.length : 0)
+          const filter = query.matching(sight, where, read === 'page' ? orderBy.length : 0)
           if (typeof filter === 'string') return yield* refuse(filter)
-          const matching = and(eq(table['scope'], scope), shown, filter)
+          const matching = and(seen, filter)
           if (read === 'count') {
-            const counted = drizzle.select({ total: count() }).from(table).where(matching)
+            const counted = reader.select({ total: count() }).from(table).where(matching)
             return (yield* counted.pipe(Effect.orDie))[0]?.total ?? 0
           }
           if (read === 'exists') {
             // Reads no more than an ID, so it answers whatever else is in the row.
-            const found = yield* drizzle.select({ id: table['id'] }).from(table).where(matching).limit(1).pipe(Effect.orDie)
+            const found = yield* reader.select({ id: table['id'] }).from(table).where(matching).limit(1).pipe(Effect.orDie)
             return found.length
           }
           const rows = (from: SQL | undefined, limit: number, skip = 0) =>
-            drizzle
+            reader
               .select()
               .from(table)
               // Last, because SQLite limits how deep a condition nests and this one is deep.
@@ -596,7 +650,7 @@ export const define = (
           }
 
           const { limit = defaultPage, after, page: number = 1 } = page
-          const source = { model: tag, scope, where, keys }
+          const source = { model: tag, scope, within, where, keys }
           const at = after === undefined ? [] : yield* readCursor(query.values, source, after)
           if (at === undefined) {
             return yield* refuse(
@@ -617,13 +671,13 @@ export const define = (
     Effect.gen(function* () {
       const { drizzle } = yield* Database
       return Effect.fn(function* ({ id }: { readonly id: string }) {
-        const scope = scopeOf(yield* CurrentActor)
+        const sight = sightOf(yield* CurrentActor)
         const [row] = yield* drizzle
           .select()
           .from(table)
-          .where(and(eq(table['id'], id), eq(table['scope'], scope), isLive))
+          .where(and(eq(table['id'], id), sight.one(table, access), isLive))
           .pipe(Effect.orDie)
-        // A record in another scope, or a deleted one, looks the same as one that does not exist.
+        // A record in another scope or branch, or a deleted one, looks the same as one that does not exist.
         if (!row) return yield* new NotFound({ model: name })
         yield* checkRows([row])
         return toRecord(row)
@@ -736,6 +790,7 @@ export const define = (
     links,
     tree: readableTrees.length === 1 ? readableTrees[0]!.field : undefined,
     recoverable,
+    access,
     /** The names no field or action may have. */
     managed,
     operations: [

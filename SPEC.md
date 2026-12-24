@@ -688,6 +688,8 @@ it, in one query, also in a count. The answer tells the caller about the tree, s
 `ListUnit` beside `ListProject`, as loading the units would. An ID of another scope finds nothing.
 Projects of a deleted unit are included, also when the caller names the deleted unit itself.
 It needs exactly one readable link of `Unit` to itself. With two, naming the tree to follow is open.
+A caller who has a role in one branch walks only through the records they see, so `within` a hidden
+record finds the same as an ID that never existed. See [Model-defined scopes](#model-defined-scopes).
 The other way, reading the records above one, is open too. [examples/organisation](examples/organisation/README.md)
 reads the whole tree at once to find which setting is in force.
 
@@ -1234,6 +1236,7 @@ Verify current authority for each protected operation, page, stream delivery
 and replay. Recheck queued work before protected steps and external effects.
 Bind cursors, cached results and pending deliveries to their verified stage,
 actor, scope, query and applicable authorization and placement revisions.
+Built so far: a cursor of a list belongs to its scope, the caller's branches and the query.
 Validate revisions against authoritative state. Keep short-lived leases
 internal as a backstop. An unexpired lease never overrides revocation or
 replaces a required check. Withhold protected data if verification fails.
@@ -3132,52 +3135,59 @@ owner.
 
 ### Model-defined scopes
 
-**Locked for v1.** A workspace is the tenant boundary. A model directly owned by
-that workspace can serve as one child scope when another model selects it with
-`.scope(Model)`. The app names the child. Branches, warehouses and campuses use the
-same mechanism. Reject personal models, cycles and deeper nesting as scope targets
-during registration.
+**Built: reading. The rest is open.** A workspace is the tenant boundary. Inside it, the records of a model that
+links to itself form a tree, and a role can hold in one branch of that tree: one record and
+everything below it, at any depth. Each model names the link that decides:
 
 ```ts
-import { belongsTo, integer, model, text } from '@ta-sdk/db'
-import { workspace } from '@ta-sdk/tenancy'
+import { belongsTo, itself, model, text } from '@ta-sdk/db'
 
-export const Branch = model('Branch', { name: text.editable() }).scope(workspace)
-export const Product = model('Product', { name: text.editable() }).scope(workspace)
+export const Unit = model('Unit', {
+  name: text.editable(),
+  parent: belongsTo(itself).nullable().default(null).editable(),
+}).access({ within: 'parent' })
 
-export const Inventory = model('Inventory', {
-  product: belongsTo(Product),
-  quantity: integer.default(0).readonly(),
-}).scope(Branch)
+export const Project = model('Project', {
+  title: text.editable(),
+  unit: belongsTo(Unit).editable(),
+}).access({ within: 'unit' })
 ```
 
-Here the catalog belongs to the workspace. Each branch keeps its own stock for a
-product. Selecting a branch leaves the catalog workspace-wide. The example declares
-ownership only. The app still selects permissions and public operations.
+It replaces `.scope(Branch)` and the ownership keys of a child scope, which the examples under 02 and the rules
+02.6 and 03.1 still show.
 
-**Access.** Resolve the actor, workspace and branch together in Domain middleware.
-Verify current workspace membership, branch ownership and the requested permission
-before serving a view or handling a command. An app can assign different roles to
-one member in different branches. Access to every branch requires an explicit grant.
-Reject a missing or mismatched branch without widening the request to the workspace.
-Provide the verified scope through Effect services.
+Somebody with a role in Berlin sees exactly the projects that
+`Project.where({ unitId: { within: berlin.id } })` finds. For them nothing else exists. Without `within`, a role covers the
+whole workspace.
 
-**Isolation.** Derive both ownership keys on writes. Include the child key in scoped
-queries, joins, uniqueness checks, cursors, caches, subscriptions and queued work.
-Allow an authorized reference to a parent resource in the same workspace, such as
-the product above. Reject ordinary links to sibling branches. A consolidated report
-uses a separately authorized view over only the branches the caller may read.
+**Declaring it.** The link must be readable, and lead to its own model or to a tree that has `.access` itself.
+The app refuses to start otherwise, and for a unique field on such a model, because a clash would tell about
+another branch. A model without `.access` belongs to the whole workspace, and is closed to a role in one branch.
 
-**Revocation.** A branch grant change must trigger reauthorization of affected
-watches even when inventory has not changed. Stop unauthorized delivery and clear
-affected caches. Losing workspace membership cuts off every child scope. Recheck
-both levels before resuming work or delivering a queued result.
+**Access.** `AccessEvidence` gives the grants for the whole scope and those for each branch, on every call.
+`Access` works out for each operation which branches it may use, and only it sets `within` on the actor. A
+branch counts when its grants, with those for the whole scope, cover everything the call needs. Grants
+of two branches never add up. An operation that does not say it follows branches (`FollowsBranches`) is refused, also one that an
+app writes itself.
 
-**Domain example.** For inventory, key each stock aggregate by workspace, branch
-and product. An adjustment command rejects negative stock. A transfer between two
-branches in one workspace requires permission at both ends. Use an Alchemy Domain
-decision to commit the debit and credit together or reject both. The app defines
-this business operation explicitly.
+**Isolation.** Every read takes its condition from one place, `packages/db/src/reach.ts`: lists, counts, sums, text
+search, pages, streams, `find`, deleted records and related ones. A record outside the branch gives the same answer as
+an ID that never existed, in the database, over HTTP and over MCP. A `within` filter passes only through records the caller sees.
+A visible record still holds the ID of a hidden one it links to, and loading that gives `null`, so the type of a link
+to such a model always includes `null`.
+
+**Revocation.** Roles and the tree are read in every call, so a moved unit or a lost role counts from the next one.
+A cursor is bound to the branches it was made for (SEC-05).
+
+**Not built.** Every change is refused with `AccessDenied` for a role in one branch, also inside it. Open until then:
+which end of a move needs a role, unique values in each branch, and giving such a role with `@ta-sdk/auth`. Following the
+tree through another record, such as a comment through its project, is not planned: the comment needs its own link.
+A transfer between two branches will need permission at both ends, and commits both sides or neither. Watches and
+queued work will have to stop when a branch is lost, also when no record changed.
+
+**Verified** by `packages/db/test/reach.test.ts` and `packages/interop/test/reach.test.ts`, on SQLite and local D1. Every
+operation that `inspect` lists runs against a record inside the branch, one outside and an ID that
+never existed. The last two answers must be equal, and an operation without an expected answer fails the test.
 
 ### Adoption and verification
 

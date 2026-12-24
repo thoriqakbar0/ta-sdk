@@ -35,7 +35,7 @@ export class Database extends Context.Service<
     readonly maxColumns?: number
     readonly drizzle: Pick<
       SQLiteEffectDatabase<QueryKind, unknown>,
-      'select' | 'insert' | 'update' | 'delete'
+      'select' | 'insert' | 'update' | 'delete' | 'with'
     >
     /** Runs one statement outside any write. Used to create tables. */
     readonly execute: (sql: string) => Effect.Effect<void, WriteFailed>
