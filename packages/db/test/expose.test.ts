@@ -4,6 +4,7 @@ import {
   datetime,
   expose,
   integer,
+  itself,
   MissingReference,
   model,
   NotUnique,
@@ -145,6 +146,18 @@ it('outlines each operation as facts a page can draw from, and nothing private',
   expect(list?.outline).toEqual({ ...deal, key: 'list' })
   expect(win?.outline).toEqual({ ...deal, key: 'win', sets: { stage: 'won' } })
   expect(rename?.outline).toEqual({ ...deal, key: 'rename', input: { title: { ...title, required: true } } })
+})
+
+it('outlines the link that decides which branch a record is in, and none for a model that follows no tree', () => {
+  const Unit = model('Unit', { name: text.editable(), parent: belongsTo(itself).nullable().default(null).editable() })
+    .access({ within: 'parent' })
+  const Project = model('Project', { title: text.editable(), unit: belongsTo(Unit).editable() }).access({ within: 'unit' })
+  const Product = model('Product', { name: text.editable(), unit: belongsTo(Unit).editable() })
+  const links = [Unit, Project, Product].map((one) =>
+    expose(one, ['list', 'create', 'delete']).map(({ outline }) => outline!.within),
+  )
+  expect(links).toEqual([Array(3).fill('parentId'), Array(3).fill('unitId'), Array(3).fill(undefined)])
+  expect(expose(Product, ['list'])[0]!.outline).not.toHaveProperty('within')
 })
 
 it('outlines the simple fields of an Effect Schema, and says when there is more to it', () => {

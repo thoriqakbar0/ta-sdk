@@ -26,6 +26,11 @@ export interface OperationOutline {
   readonly model: string
   /** What it is called on that model, such as `win`. */
   readonly key: string
+  /**
+   * The link that decides which branch a record is in, such as `unitId`. Missing when only a role
+   * for the whole scope reaches the model.
+   */
+  readonly within?: string
   /** What a caller reads of each record, beside its `id`, `revision` and times. */
   readonly fields: Readonly<Record<string, OutlinedField>>
   /**
