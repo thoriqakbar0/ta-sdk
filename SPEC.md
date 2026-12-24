@@ -3167,7 +3167,8 @@ another branch. A model without `.access` belongs to the whole workspace, and is
 **Access.** `AccessEvidence` gives the grants for the whole scope and those for each branch, on every call.
 `Access` works out for each operation which branches it may use, and only it sets `within` on the actor. A
 branch counts when its grants, with those for the whole scope, cover everything the call needs. Grants
-of two branches never add up. An operation that does not say it follows branches (`FollowsBranches`) is refused, also one that an
+of two branches never add up. An operation whose own grant is held for the whole scope is never narrowed, and fails with
+`AccessDenied` when another grant it needs is held only in a branch. An operation that does not say it follows branches (`FollowsBranches`) is refused, also one that an
 app writes itself.
 
 **Isolation.** Every read takes its condition from one place, `packages/db/src/reach.ts`: lists, counts, sums, text

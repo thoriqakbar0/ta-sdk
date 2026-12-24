@@ -274,6 +274,29 @@ for (const [name, database] of databases) {
     )
 
     it.live(
+      'never narrows a read whose own grant is for the whole workspace',
+      () =>
+        run(
+          Effect.gen(function* () {
+            const { berlin } = yield* organisation
+            const where = { unitId: { within: berlin.id } }
+            greta.grants = new Set(['ListProject'])
+            for (const grants of [['ListUnit'], ['ListUnit', 'ListProject']]) {
+              greta.branches = [{ within: berlin.id, grants: new Set(grants) }]
+              expect(yield* Project.aggregate({ all: count() })).toEqual({ all: 3 })
+              const refused = yield* Effect.flip(Project.aggregate({ all: count(), berlin: count({ where }) }))
+              expect(refused).toMatchObject({ _tag: 'AccessDenied', operation: 'ListUnit' })
+              expect(yield* tagOf(Project.where(where).list())).toBe('AccessDenied')
+              // `with` reads each model under its own grant, so it narrows only the units.
+              const units = (yield* Project.with({ unit: Unit }).list()).map(({ unit }) => unit?.name)
+              expect(units).toEqual(['Berlin', 'Shop', undefined])
+            }
+          }),
+        ),
+      slow,
+    )
+
+    it.live(
       'reads a branch although a record outside it does not fit its model',
       () =>
         run(

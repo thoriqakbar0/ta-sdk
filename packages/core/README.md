@@ -19,7 +19,9 @@ not published, and names marked `@experimental` may change.
 - `CurrentActor` is the verified actor inside a handler. Its `within` holds the branches this call must
   keep to. Without `within`, the call covers the whole scope. `Access` works it out for each call: a
   branch counts when its grants, together with those for the whole scope, cover all that the call
-  needs. Two branches never add up. A `within` that the evidence puts on the actor is dropped.
+  needs. Two branches never add up. An operation whose own grant is held for the whole scope is never
+  narrowed: when another grant it needs is held only in a branch, it fails with `AccessDenied` for that one.
+  A `within` that the evidence puts on the actor is dropped.
 - `optional` turns `NotFound` into `null` and keeps every other failure.
 - `error` declares a business failure. `publicError` gives the view of any
   failure that is safe to send to a caller.

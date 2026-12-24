@@ -271,6 +271,19 @@ it.live('refuses a role in one branch where the operation does not say it follow
   }),
 )
 
+it.live('never narrows an operation whose own grant is for everything, and names what is missing', () =>
+  Effect.gen(function* () {
+    const inBerlin = (...grants: ReadonlyArray<string>) => [{ within: 'berlin', grants: new Set(grants) }]
+    const needsBoth = { also: 'ListPerson' }
+    for (const branches of [inBerlin('ListPerson'), inBerlin('ListUnit', 'ListPerson')]) {
+      const run = inBranches({ actor, grants: new Set(['ListUnit']), branches })
+      expect(yield* run('ListUnit')).toEqual(actor)
+      const refused = yield* Effect.flip(run('ListUnit', needsBoth))
+      expect(refused).toMatchObject({ _tag: 'AccessDenied', operation: 'ListPerson' })
+    }
+  }),
+)
+
 it.live('takes no branch from the actor the evidence gives', () =>
   Effect.gen(function* () {
     const claimed = { ...actor, within: ['paris'] }

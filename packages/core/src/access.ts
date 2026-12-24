@@ -125,18 +125,20 @@ export const AccessLive = Layer.effect(
       const own = Context.get(rpc.annotations, SharedGrant) ?? rpc._tag
       const { input } = payload as { readonly input?: unknown }
       const needed = [own, ...Context.get(rpc.annotations, InputGrants)(input)]
-      const missing = needed.find((grant) => !found?.grants.has(grant))
       if (!found) return yield* new AccessDenied({ operation: own })
+      const { grants, branches = [] } = found
       // Only this decides where a call may work, whatever the evidence says about it.
       const { within: _, ...actor }: typeof Actor.Type = found.actor
+      const missing = needed.find((grant) => !grants.has(grant))
       if (missing === undefined) return yield* Effect.provideService(handler, CurrentActor, actor)
 
-      const branches = Context.get(rpc.annotations, FollowsBranches) ? (found.branches ?? []) : []
+      // Whoever holds its own grant for the whole scope gets all of it or a refusal, never silently less.
+      const canNarrow = Context.get(rpc.annotations, FollowsBranches) && !grants.has(own)
       // Each branch must hold all that the whole scope does not, so two of them never add up.
-      const granting = branches.filter(({ grants }) =>
-        needed.every((grant) => found.grants.has(grant) || grants.has(grant)),
+      const granting = branches.filter((branch) =>
+        needed.every((grant) => grants.has(grant) || branch.grants.has(grant)),
       )
-      if (granting.length === 0) return yield* new AccessDenied({ operation: missing })
+      if (!canNarrow || granting.length === 0) return yield* new AccessDenied({ operation: missing })
       const within = [...new Set(granting.map((branch) => branch.within))]
       return yield* Effect.provideService(handler, CurrentActor, { ...actor, within })
     })

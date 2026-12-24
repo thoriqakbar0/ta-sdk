@@ -396,7 +396,8 @@ of the units Berlin itself and all below it. For them nothing else exists:
 | any change, also inside the branch | `AccessDenied`. Changing one branch is not built yet |
 | a model without `.access` | `AccessDenied` |
 
-- **Whoever has a grant for the whole workspace** sees everything, as without `.access`.
+- **Whoever has a grant for the whole workspace** sees everything, as without `.access`. A read whose own grant is for the
+  whole workspace is never narrowed: when it also needs a grant held only in a branch, it fails with `AccessDenied`.
 - **Several branches** add up, and a record in two of them counts once. Each read works in the branches that
   grant all it needs. So `within` on `unitId` finds only projects of branches with both `ListProject` and `ListUnit`.
 - **It follows the tree.** Move a unit, and from the next call on its records are seen from its new place.
