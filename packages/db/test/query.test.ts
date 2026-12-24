@@ -178,7 +178,7 @@ for (const [name, database] of databases) {
             { title: undefined },
             { title: null },
             { title: {} },
-            { title: { contains: 'a' } },
+            { title: { includes: 'a' } },
             { title: { min: 'a' } },
             { title: { not: undefined } },
             { seats: '1' },

@@ -71,17 +71,20 @@ export const treeOf = (key: string, { settings: { target } }: AnyField, table: T
 }
 
 /**
- * `limited` fields take `.min()` and `.max()`. `ordered` ones have a before and an
- * after. A link is stored under its name with `Id` added. A `treeLink` points to another model
- * whose records form a tree that callers see.
+ * `limited` fields take `.min()` and `.max()`, and so do `searched` ones, which a filter can also
+ * look inside with `contains`. `ordered` ones have a before and an after. A link is stored under
+ * its name with `Id` added. A `treeLink` points to another model whose records form a tree that
+ * callers see.
  */
-type Kind = 'plain' | 'limited' | 'ordered' | LinkKind
+type Kind = 'plain' | 'limited' | 'searched' | 'ordered' | LinkKind
 export type LinkKind = 'link' | 'treeLink'
 
 export const isNumeric = (type: Settings['type']) => type === 'integer' || type === 'number'
 /** Whether a filter can ask for a lowest and a highest value. */
 export const isOrdered = (type: Settings['type']) =>
   isNumeric(type) || type === 'date' || type === 'datetime'
+/** Whether a filter can look for a part of the value. */
+export const isSearched = (type: Settings['type']) => type === 'text' || type === 'email'
 
 /**
  * One immutable model field. Each modifier returns a new field. A field is
@@ -170,7 +173,7 @@ export class Field<
   }
   /** Shortest text or lowest number allowed. */
   min(
-    this: Field<T, Optional, Defaulted, A, 'limited', KeepsDeleted>,
+    this: Field<T, Optional, Defaulted, A, 'limited' | 'searched', KeepsDeleted>,
     limit: number,
   ): Field<T, Optional, Defaulted, A, K, KeepsDeleted> {
     const { type, min = limit } = this.settings
@@ -180,7 +183,7 @@ export class Field<
   }
   /** Longest text or highest number allowed. */
   max(
-    this: Field<T, Optional, Defaulted, A, 'limited', KeepsDeleted>,
+    this: Field<T, Optional, Defaulted, A, 'limited' | 'searched', KeepsDeleted>,
     limit: number,
   ): Field<T, Optional, Defaulted, A, K, KeepsDeleted> {
     const { type, max = limit } = this.settings
@@ -213,6 +216,7 @@ const plain = (type: Settings['type']): Settings => ({
 })
 
 type Limited<T> = Field<T, false, false, 'private', 'limited'>
+type Searched = Field<string, false, false, 'private', 'searched'>
 
 const isDay = (value: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -235,14 +239,14 @@ const isWebAddress = (value: string) =>
   /^https?:\/\/(?!\/)[^\s\\\p{Cc}\p{Cf}\p{Cs}]+$/iu.test(value) && URL.canParse(value)
 
 /** A broken character, half of a pair, would come back from the database as another one. */
-const wholeText = Schema.String.check(
+export const wholeText = Schema.String.check(
   Schema.makeFilter((value: string) => value.isWellFormed(), {
     expected: 'text without broken characters',
   }),
 )
 
-export const text: Limited<string> = new Field('text', wholeText, plain('text'))
-export const email: Limited<string> = new Field(
+export const text: Searched = new Field('text', wholeText, plain('text'))
+export const email: Searched = new Field(
   'text',
   wholeText.check(
     Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
