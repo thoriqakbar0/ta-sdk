@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { auth } from '@ta-sdk/auth'
+import { auth, memberOperations } from '@ta-sdk/auth'
 import {
   belongsTo,
   boolean,
@@ -91,7 +91,8 @@ export const Auth = auth({
   address: { hosts: ['localhost:*', '127.0.0.1:*'] },
   // What each role may do. Where it holds is said when somebody gets it: see `addMember` in demo.ts.
   roles: {
-    owner: everything,
+    // Whoever may give roles can give every role, so only the owner may.
+    owner: [...everything, ...memberOperations],
     // Given in one unit, it holds there and in all below it.
     manager: everything,
     // Adds and edits projects and people, and leaves the units as they are.

@@ -1,0 +1,116 @@
+.roles-about {
+  padding-block: 1.25rem 0.9rem;
+}
+.roles-done:empty {
+  position: absolute;
+}
+.roles-done:not(:empty) {
+  max-width: 68rem;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.9rem;
+  font-weight: 550;
+  background: var(--side);
+  border-radius: var(--round);
+}
+.roles,
+.roles ul {
+  padding: 0;
+  list-style: none;
+}
+.roles {
+  max-width: 68rem;
+  border-bottom: 1px solid var(--line);
+}
+.roles > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 0.75rem 2rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+}
+.roles-who {
+  display: flex;
+  gap: 0.65rem;
+  align-items: start;
+}
+.roles-who > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.roles-who h2 span {
+  font-weight: 450;
+}
+.roles :is(h2, .roles-done):focus {
+  outline: none;
+}
+.roles ul > li {
+  display: flex;
+  gap: 1rem;
+  align-items: start;
+  justify-content: space-between;
+}
+.roles ul > li + li {
+  padding-top: 0.9rem;
+  margin-top: 0.9rem;
+  border-top: 1px dashed var(--line);
+}
+.roles ul > li > div:first-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.roles strong {
+  font-weight: 650;
+}
+.roles-buttons {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+}
+.roles-alone {
+  padding-top: 1rem;
+}
+
+.roles-where dt {
+  font-weight: 550;
+}
+.roles-where dd {
+  overflow-wrap: anywhere;
+}
+.roles-effect {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  overflow-wrap: anywhere;
+  background: var(--side);
+  border-radius: var(--round);
+}
+.roles-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+  overflow-wrap: anywhere;
+}
+.roles-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: end;
+  margin-top: 0.6rem;
+}
+/* These say the name of the person, which can be long. */
+.roles-answers .button {
+  min-width: 0;
+  padding-block: 0.4rem;
+  white-space: normal;
+}
+
+@media (max-width: 40rem) {
+  .roles > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roles ul > li {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+}
