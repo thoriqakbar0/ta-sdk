@@ -1,34 +1,28 @@
 import * as Effect from 'effect/Effect'
-import { Miniflare } from 'miniflare'
+import type { Miniflare } from 'miniflare'
+import { afterAll } from 'vitest'
+import { names, start } from './d1-server.fixture.test.ts'
 
-/** A fresh local D1 database, stopped when its scope closes. */
-export const localD1 = Effect.gen(function* () {
-  const flare = yield* Effect.acquireRelease(
-    Effect.sync(
-      () =>
-        new Miniflare({
-          workers: [
-            {
-              config: {
-                name: 'local-d1',
-                compatibilityDate: '2026-12-01',
-                env: { DB: { type: 'd1' } },
-                manifest: {
-                  mainModule: 'index.mjs',
-                  modulesRoot: '/',
-                  modules: {
-                    'index.mjs': {
-                      type: 'esm',
-                      contents: 'export default { fetch: () => new Response() }',
-                    },
-                  },
-                },
-              },
-            },
-          ],
-        }),
-    ),
-    (instance) => Effect.promise(() => instance.dispose()),
-  )
-  return (yield* Effect.promise(() => flare.getD1Database('DB'))) as never
-})
+const servers: Array<Miniflare> = []
+let unused: Array<string> = []
+
+/** The next database that nobody has had. Every one is checked, so no test can start with what another left. */
+const next = async () => {
+  if (unused.length === 0) {
+    servers.push(start())
+    unused = [...names]
+  }
+  const name = unused.shift()!
+  const database = await servers.at(-1)!.getD1Database(name)
+  const { results } = await database.prepare('SELECT name FROM sqlite_master').all()
+  if (results.length > 0) throw new Error(`${name} is not empty: ${JSON.stringify(results)}`)
+  return database
+}
+
+afterAll(() => Promise.all(servers.map((server) => server.dispose())))
+
+/**
+ * An empty local D1 database that no other test has had or gets. The tests of one file share its
+ * server, because starting one takes most of the time of a test.
+ */
+export const localD1 = Effect.map(Effect.promise(next), (database) => database as never)
