@@ -722,7 +722,10 @@ This Effect returns active contacts with at least one open deal the actor can
 read. It loads the company and leaves deals unloaded. The authorized Domain
 query uses Drizzle to filter before pagination. Beside a plain value, a field
 takes `not`, `oneOf` and, for numbers and dates, `min` and `max` with both ends
-included. `null` matches an empty field. A filter may name only fields the caller
+included. A `text` or `email` field also takes `contains`: 1 to 100 characters found anywhere in
+it, where only A to Z match in either case. It reads every record that the other conditions leave,
+so an index, ranking and search over several fields stay with `@ta-sdk/search`, which is open.
+`null` matches an empty field. A filter may name only fields the caller
 can read. Apply scope, visibility and
 deletion rules inside the related query too. Multiple qualifying deals must
 not duplicate the contact.

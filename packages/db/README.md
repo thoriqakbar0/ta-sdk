@@ -89,6 +89,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   | `{ stage: { not: 'won' } }` | anything else, empty fields too |
   | `{ stage: { oneOf: ['won', 'lost'] } }` | any of these |
   | `{ amount: { min: 10, max: 20 } }` | a number, date or datetime in this range, ends included |
+  | `{ title: { contains: 'website' } }` | a `text` or `email` field with this text anywhere in it |
 
   Every condition must hold, also across several `where` calls. Only fields
   callers can read may be named. A value of the wrong type fails with
@@ -99,6 +100,14 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   `NotFound` when nothing matches. `count` has no limit. One query
   takes up to 50 conditions and 90 values, and more fails with `InvalidInput`. A
   `oneOf` list counts as one value, except on `number` fields.
+- **Searching text.** `contains` takes 1 to 100 characters, and other lengths fail with `InvalidInput`.
+  `%`, `_`, `\` and spaces mean themselves. A to Z match a to z, and every other
+  character matches only itself: `É` does not find `é`, and `e` does not find `é`. An empty field never
+  matches. Links, choices, dates, numbers and `url` fields do not take it.
+
+  No index helps, so the database reads every record in the caller's scope that the other conditions leave.
+  With 100,000 records of one scope, a count took about MEASURED.
+  Matches come in the order of the query, not best first.
 - **Adding up.** `aggregate` calculates in the database, from every record that matches:
 
   ```ts
@@ -344,7 +353,7 @@ There are no migrations yet, so `.recoverable()` works only on a table that was 
 ## Not built yet
 
 Custom action results, clearing an `.optional()` field
-that is not `.nullable()`, erasure, filters on related records, adding up related records or by group, text search, bulk
+that is not `.nullable()`, erasure, filters on related records, adding up related records or by group, text search over several fields, by rank or with typos, bulk
 writes and restores, removing deleted records after a time, loading related records for agents and HTTP callers,
 cascading deletes, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`
