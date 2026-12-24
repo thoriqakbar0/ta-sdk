@@ -1,4 +1,4 @@
-import { belongsTo, boolean, expose, integer, model, oneOf, text } from '@ta-sdk/db'
+import { belongsTo, boolean, expose, integer, itself, model, oneOf, text } from '@ta-sdk/db'
 import { client } from '@ta-sdk/interop/client'
 import { api } from '@ta-sdk/interop/http'
 import { Effect, Schema } from 'effect'
@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { OperationsProvider, readModels, type Saved, useModels } from '../src/index.ts'
-import { offered } from '../src/model.ts'
+import { offeredSomewhere } from '../src/offered.ts'
 import { Screen } from '../src/screen.ts'
 
 const Company = model('Company', { name: text.editable() })
@@ -109,10 +109,15 @@ it('shows a new field in the columns, the record and the form', () => {
   }
 })
 
-const seenBy = async (grants: ReadonlyArray<string>, ...branches: ReadonlyArray<ReadonlyArray<string>>) => {
-  const screen = new Screen({ whoAmI: async () => ({ grants, branches: branches.map((grants) => ({ grants })) }) })
+const seenBy = async (
+  grants: ReadonlyArray<string>,
+  branches: ReadonlyArray<ReadonlyArray<string>> = [],
+  seen = deal!,
+) => {
+  const inEach = branches.map((grants, at) => ({ within: `unit_${at}`, grants }))
+  const screen = new Screen({ whoAmI: async () => ({ grants, branches: inEach }) })
   await screen.session.read()
-  return offered(deal!, (operation) => screen.isAllowed(operation))
+  return offeredSomewhere(seen, screen)
 }
 
 it('offers only what this person may do, and a count to whoever may list', async () => {
@@ -126,10 +131,18 @@ it('offers only what this person may do, and a count to whoever may list', async
 })
 
 it('offers what a role in one branch may do, beside the role for the whole workspace', async () => {
-  const manager = await seenBy([], ['ListDeal', 'WinDeal'])
+  const Unit = model('Unit', { name: text.editable(), parent: belongsTo(itself).nullable().editable() }).access({ within: 'parent' })
+  const Marked = model('Deal', { ...dealFields, unit: belongsTo(Unit).editable() })
+    .access({ within: 'unit' })
+    .actions({ win: { set: { stage: 'won' } } })
+  const [marked] = read(api('Crm', [expose(Marked, [...usual, 'win'])]))
+  const manager = await seenBy([], [['ListDeal', 'WinDeal']], marked)
   expect([manager!.create, keys(manager!.actions), manager!.remove]).toEqual([undefined, ['win'], undefined])
-  expect((await seenBy(['ListDeal'], ['WinDeal'], ['CreateDeal']))!.create?.key).toBe('create')
-  expect(await seenBy([], [])).toBeUndefined()
+  expect((await seenBy(['ListDeal'], [['WinDeal'], ['CreateDeal']], marked))!.create?.key).toBe('create')
+  expect(await seenBy([], [[]], marked)).toBeUndefined()
+  // The server closes a model without `.access` to every role in a branch.
+  expect(await seenBy([], [['ListDeal', 'WinDeal']])).toBeUndefined()
+  expect(keys((await seenBy(['ListDeal'], [['WinDeal']]))!.actions)).toEqual([])
 })
 
 it('offers everything in an app without log in, and nothing before anybody is known', () => {

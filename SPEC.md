@@ -3197,13 +3197,18 @@ then gets `NotFound` too, also when it repeats the delete itself. No app can sen
 **Giving it.** `Auth.addMember({ personId, workspaceId, role, within })` of `@ta-sdk/auth` gives such a role, and
 `Auth.removeMember` takes it back (SEC-06.2). Neither looks `within` up: an ID of nothing, or of another workspace, covers nothing.
 
-**Not built.** Unique values in each branch, giving a role from a page, and pages that offer a branch manager only what the
-server accepts. Following the
+**Pages.** The outline of an operation names the link that decides (`within`), and nothing for a model that is closed to a
+role in one branch. `useOffered(model, record)` in `@ta-sdk/react` gives the model with only what this person may do to that
+record. It may offer too little while it reads which records are below a branch, and never what it knows is refused. The
+server decides on every call.
+
+**Not built.** Unique values in each branch, and giving a role from a page. Following the
 tree through another record, such as a comment through its project, is not planned: the comment needs its own link.
 A transfer that changes a record in each of two branches will need permission at both ends, and commits both sides or neither. Watches and
 queued work will have to stop when a branch is lost, also when no record changed.
 
-**Verified** by `reach.test.ts`, `reach-changes.test.ts` and `host.test.ts` in `packages/db/test`, `packages/interop/test/reach.test.ts`, and with real sessions by `branch-role.test.ts` in `packages/auth/test` and `packages/interop/test`, on SQLite and local D1. Every
+**Verified** by `reach.test.ts`, `reach-changes.test.ts` and `host.test.ts` in `packages/db/test`, `packages/interop/test/reach.test.ts`, and with real sessions by `branch-role.test.ts` in `packages/auth/test` and `packages/interop/test`, on SQLite and local D1. `offered.test.ts` in
+`packages/react/test` and `buttons.test.ts` in the example organisation compare the offered buttons with the server's answers. Every
 operation that `inspect` lists runs against a record inside the branch, one outside and an ID that
 never existed. The last two answers must be equal, and an operation without an expected answer fails the test.
 

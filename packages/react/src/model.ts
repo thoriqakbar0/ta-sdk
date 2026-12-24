@@ -38,6 +38,14 @@ export interface Change {
   readonly inputFrom: (values: Readonly<Record<string, unknown>>, record?: Saved) => object
 }
 
+/** The link that decides which branch a record is in. */
+export interface Within {
+  /** Its name, such as `unitId`. */
+  readonly link: string
+  /** The model whose records are below one another, and its own link. Missing when the API cannot list it. */
+  readonly tree: { readonly list: ListOperation; readonly parent: string } | undefined
+}
+
 /** What one model has to show, and what may be done with it. */
 export interface Model {
   readonly name: string
@@ -62,6 +70,8 @@ export interface Model {
   /** Actions that one click runs. */
   readonly actions: ReadonlyArray<Change>
   readonly remove: Change | undefined
+  /** Missing when only a role for the whole company reaches the model. */
+  readonly within: Within | undefined
 }
 
 const named = <F extends OutlinedField>(fields: Readonly<Record<string, F>> = {}) =>
@@ -104,11 +114,23 @@ const isState = ({ name, type }: Field, its: Outline) => {
   return filled.length > 0 && filled.every(({ input = {} }) => !(name in input))
 }
 
+const withinOf = (
+  { within: link, fields }: OutlinedOperation,
+  outline: Outline,
+  operations: Readonly<Record<string, Operation>>,
+): Within | undefined => {
+  if (link === undefined) return undefined
+  const list = outline.find(({ model, key }) => model === fields?.[link]?.of && key === 'list')
+  const parent = list?.within
+  return { link, tree: parent === undefined ? undefined : { list: operations[list!.name] as ListOperation, parent } }
+}
+
 const readModel = (
   name: string,
-  its: Outline,
+  outline: Outline,
   operations: Readonly<Record<string, Operation>>,
 ): Model | undefined => {
+  const its = outline.filter(({ model }) => model === name)
   const called = (key: string) => its.find((one) => one.key === key)
   const change = (key: string) => {
     const found = called(key)
@@ -140,6 +162,7 @@ const readModel = (
     forms: [...(update ? [update] : []), ...actions].filter(({ inputs }) => inputs.length > 0),
     actions: actions.filter(({ inputs }) => inputs.length === 0),
     remove: change('delete'),
+    within: withinOf(list, outline, operations),
   }
 }
 
@@ -154,20 +177,6 @@ export const readModels = (outline: Outline, client: object): ReadonlyArray<Mode
   const operations = client as Readonly<Record<string, Operation>>
   const names = new Set(outline.flatMap(({ model }) => model ?? []))
   return [...names].flatMap(
-    (name) => readModel(name, outline.filter(({ model }) => model === name), operations) ?? [],
+    (name) => readModel(name, outline, operations) ?? [],
   )
-}
-
-/** The same model with only what may be offered, or nothing when its records may not be read. */
-export const offered = (model: Model, isAllowed: (operation: Operation) => boolean): Model | undefined => {
-  // Who may list may count and add up: `CountDeal` and `AggregateDeal` need the grant `ListDeal`.
-  if (!isAllowed(model.list)) return undefined
-  const mayRun = ({ operation }: Change) => isAllowed(operation)
-  return {
-    ...model,
-    create: model.create && mayRun(model.create) ? model.create : undefined,
-    forms: model.forms.filter(mayRun),
-    actions: model.actions.filter(mayRun),
-    remove: model.remove && mayRun(model.remove) ? model.remove : undefined,
-  }
 }

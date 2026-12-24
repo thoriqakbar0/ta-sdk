@@ -362,6 +362,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
     return {
       model: name,
       key,
+      ...(definition.access ? { within: definition.access.link } : {}),
       fields: outlined,
       ...(isFilledIn && Object.keys(input).length > 0
         ? { input: outlineEach(input, (field) => ({ ...outlineField(field), required: field.required })) }

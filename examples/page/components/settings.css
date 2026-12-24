@@ -4,6 +4,20 @@
   max-width: 56rem;
   padding-top: 1.75rem;
 }
+.settings-no-role {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 1rem 1.15rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--round) * 1.5);
+}
+.settings-no-role h2 {
+  font-size: 1.15rem;
+}
+.settings-no-role .button {
+  margin-top: 0.4rem;
+}
 .settings-group {
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr);

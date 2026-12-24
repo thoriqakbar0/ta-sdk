@@ -17,3 +17,10 @@ export const inForce = <Unit extends object, Name extends keyof Unit>(
   const from = line.find((unit) => unit[name] !== null)
   return from && { value: from[name] as NonNullable<Unit[Name]>, from }
 }
+
+/**
+ * Whether the way up goes on where this person cannot follow it. Something that nobody in `line` has
+ * set may then be set further up.
+ */
+export const goesOnAbove = (line: ReadonlyArray<{ readonly parentId: string | null }>): boolean =>
+  (line.at(-1)?.parentId ?? null) !== null

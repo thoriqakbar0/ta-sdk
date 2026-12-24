@@ -68,7 +68,7 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
   const sayMoved = (saved: Saved) =>
     setSaid(`${nameOf(model, saved)}: ${nameOfState(saved[state.name])}`)
   const { move, placed, isMoving, refused, forgive } = useMoving(sayMoved)
-  const [draggedId, setDragged] = useState<string>()
+  const [drag, setDrag] = useState<{ id: string; moves: ReadonlyArray<Move> }>()
   const [filling, setFilling] = useState<{ record: Saved; move: Move }>()
   /** The card the keyboard was on. In its new column it is drawn anew, and must not lose it. */
   const [toFocus, setToFocus] = useState<string>()
@@ -103,8 +103,9 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
   }
 
   // A card that is gone cannot be dropped any more, also when nobody let go of it yet.
-  const dragged = records.find(({ id }) => id === draggedId)
-  const movesOfDragged = dragged ? movesOfCard(dragged) : []
+  const dragged = records.find(({ id }) => id === drag?.id)
+  const mayMove = ({ action }: Move) => drag?.moves.some((move) => move.action.key === action.key)
+  const movesOfDragged = dragged ? movesOfCard(dragged).filter(mayMove) : []
   const facts = model.columns.filter((field) => field !== state).slice(0, factsOnCard)
   // Somebody else deleted these or took them away, so there is no card to say it on.
   const onBoard = new Set(records.map(({ id }) => id))
@@ -136,7 +137,7 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
               drag={dragged && (target ? 'here' : 'not here')}
               onDrop={() => {
                 if (dragged && target) start(dragged, target)
-                setDragged(undefined)
+                setDrag(undefined)
               }}
               onMore={hasMore ? more : undefined}
             >
@@ -156,7 +157,7 @@ function Columns({ model, state, parts, place, query, opened, onShown }: ViewPro
                     setToFocus(record.id)
                     start(record, chosen)
                   }}
-                  onDrag={(isDragged) => setDragged(isDragged ? record.id : undefined)}
+                  onDrag={(moves) => setDrag(moves && { id: record.id, moves })}
                   onCloseProblem={() => forgive(record.id)}
                 />
               ))}

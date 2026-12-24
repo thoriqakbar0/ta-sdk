@@ -1,4 +1,4 @@
-import type { Field, Model, Problem, Saved } from '@ta-sdk/react'
+import { type Field, type Model, type Problem, type Saved, useOffered } from '@ta-sdk/react'
 import { linkTo } from '../lib/address.ts'
 import type { Move } from '../lib/moves.ts'
 import { nameOf, textOf } from '../lib/values.ts'
@@ -20,15 +20,19 @@ interface Props {
   place: ListPlace
   isOpen: boolean
   isMoving: boolean
+  /** Where it could go. The card leaves out what this person may not do to it. */
   moves: ReadonlyArray<Move>
   problem: Problem | undefined
   onMove: (move: Move) => void
-  onDrag: (isDragged: boolean) => void
+  /** Gets the moves the card has, or nothing when it is let go. */
+  onDrag: (moves: ReadonlyArray<Move> | undefined) => void
   onCloseProblem: () => void
 }
 
 /** One record on the board. The pointer drags it, and its menu does the same for a finger or the keyboard. */
-export function BoardCard({ model, record, facts, values, place, moves, problem, ...props }: Props) {
+export function BoardCard({ model, record, facts, values, place, problem, ...props }: Props) {
+  const { actions, forms } = useOffered(model, record)
+  const moves = props.moves.filter(({ action }) => [...actions, ...forms].some(({ key }) => key === action.key))
   const name = nameOf(model, record)
   const canMove = moves.length > 0
   return (
@@ -40,9 +44,9 @@ export function BoardCard({ model, record, facts, values, place, moves, problem,
       onDragStart={({ dataTransfer }) => {
         dataTransfer.effectAllowed = 'move'
         dataTransfer.setData('text/plain', name)
-        props.onDrag(true)
+        props.onDrag(moves)
       }}
-      onDragEnd={() => props.onDrag(false)}
+      onDragEnd={() => props.onDrag(undefined)}
     >
       <div className="board-card-top">
         <a id={record.id} draggable={false} href={linkTo({ ...place, opened: record.id })}>

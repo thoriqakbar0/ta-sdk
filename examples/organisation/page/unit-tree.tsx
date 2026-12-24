@@ -1,6 +1,7 @@
 import { Icon } from 'example-page/components/icon.tsx'
 import { linkTo } from 'example-page/lib/address.ts'
 import { useState } from 'react'
+import { goesOnAbove } from './in-force.ts'
 import type { Unit, Units } from './units.ts'
 
 export const sayUnits = (count: number) =>
@@ -18,11 +19,11 @@ export function UnitTree({ unit, units }: { unit: Unit; units: Units }) {
   )
 }
 
-/** Several units may have nothing above them, such as the companies of one owner. */
+/** Several units may have nothing above them, such as the companies of one owner, or the branches of a manager. */
 export function TopUnits({ units }: { units: Units }) {
   return (
     <section className="chart unit-tops">
-      <h2>At the top</h2>
+      <h2>{units.tops.some((unit) => goesOnAbove([unit])) ? 'Your branches' : 'At the top'}</h2>
       <p className="quiet">Choose one to see its numbers and settings</p>
       <Level of={units.tops} units={units} />
     </section>

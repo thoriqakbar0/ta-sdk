@@ -1,7 +1,7 @@
 import type { Field, Saved } from '@ta-sdk/react'
 import type { ReactNode } from 'react'
 import { linkTo } from '../lib/address.ts'
-import { useLinkName } from '../lib/link-names.ts'
+import { notVisible, useLinkName } from '../lib/link-names.ts'
 import { useModel } from '../lib/models.ts'
 import { textOf } from '../lib/values.ts'
 import { pageOf, useHasPage } from '../lib/pages.ts'
@@ -37,7 +37,7 @@ function LinkValue({ of, id }: { of: string | undefined; id: string }) {
   const model = useModel(of)
   const hasPage = useHasPage(model)
   const name = useLinkName(id)
-  if (!model) return <span className="quiet">Not visible to you</span>
+  if (!model || name === notVisible) return <span className="quiet">{notVisible}</span>
   if (!hasPage) return name ?? '…'
   return (
     <a className="value-link" href={linkTo({ page: pageOf(model), opened: id })}>

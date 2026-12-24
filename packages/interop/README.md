@@ -78,7 +78,8 @@ Content-Type: application/json
 - **Drawing a page from it.** `Api.outline` lists every operation as plain JSON: its model,
   the fields a caller reads, what they fill in, and what an action always sets. Private
   fields are left out. `undescribed` marks an action that takes more than the outline can say,
-  such as a list. No route gives it out, so you decide who sees what the API offers.
+  such as a list. `within` names the link that decides which branch a record is in, for a model with
+  [`.access`](../db/README.md#work-in-one-branch). No route gives it out, so you decide who sees what the API offers.
 
 ## Typed client
 

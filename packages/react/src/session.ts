@@ -7,7 +7,11 @@ export interface SignedIn {
   /** The names of the operations this person may run, such as `WinDeal`. */
   readonly grants: ReadonlyArray<string>
   /** What they may run beside that, each only in one branch of the records. */
-  readonly branches?: ReadonlyArray<{ readonly grants: ReadonlyArray<string> }>
+  readonly branches?: ReadonlyArray<{
+    /** The ID of the record at the top of that branch. */
+    readonly within: string
+    readonly grants: ReadonlyArray<string>
+  }>
 }
 
 /** Who is using the page, as far as it knows. */

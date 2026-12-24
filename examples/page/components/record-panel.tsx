@@ -1,4 +1,4 @@
-import { type Change, type Field, type Model, type Saved, useList } from '@ta-sdk/react'
+import { type Change, type Field, type Model, type Saved, useList, useOffered } from '@ta-sdk/react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { linkTo } from '../lib/address.ts'
 import { pageName, pageOf, usePageModels } from '../lib/pages.ts'
@@ -109,7 +109,8 @@ interface RecordProps {
   onDeleted: () => void
 }
 
-function Record({ model, record, parts, filling, onFill, onDeleted }: RecordProps) {
+function Record({ model: seen, record, parts, filling, onFill, onDeleted }: RecordProps) {
+  const model = useOffered(seen, record)
   const { Form, values, applies } = parts
   const { title, state, fields, actions } = model
   const facts = fields.filter((field) => field !== title && field !== state)

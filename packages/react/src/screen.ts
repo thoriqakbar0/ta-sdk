@@ -68,15 +68,21 @@ export class Screen {
   }
 
   /**
-   * What the page may offer. The server decides again on every call. A grant in one branch counts
-   * too, because it opens the page, so a record outside that branch can still be refused.
+   * What the page may offer. The server decides again on every call. Held in one branch counts too,
+   * because it opens the page. Only a `Model` knows whether branches reach it: see `offeredSomewhere` and `Offer`.
    */
-  isAllowed({ operation }: Pick<Operation, 'operation'>): boolean {
+  isAllowed(operation: Pick<Operation, 'operation'>): boolean {
+    return this.heldIn(operation).length > 0
+  }
+
+  /** The branches in which this person may run it, or `everywhere`. */
+  heldIn({ operation }: Pick<Operation, 'operation'>): 'everywhere' | ReadonlyArray<string> {
     const { session } = this.session.state.get()
-    if (session.status === 'noLogin' || this.#alwaysAllowed.has(operation)) return true
-    if (session.status !== 'loggedIn') return false
+    if (session.status === 'noLogin' || this.#alwaysAllowed.has(operation)) return 'everywhere'
+    if (session.status !== 'loggedIn') return []
     const { grants, branches = [] } = session.me
-    return [grants, ...branches.map((branch) => branch.grants)].some((held) => held.includes(operation))
+    if (grants.includes(operation)) return 'everywhere'
+    return branches.filter((branch) => branch.grants.includes(operation)).map(({ within }) => within)
   }
 
   /** Asks nothing yet. The first component that watches does, and the others share its answer. */

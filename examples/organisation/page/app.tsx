@@ -2,7 +2,8 @@ import { DemoPeople } from 'example-page/components/demo-people.tsx'
 import { Entrance } from 'example-page/components/entrance.tsx'
 import { ListScreen } from 'example-page/components/list-screen.tsx'
 import { organisation } from './api.ts'
-import { Budget } from './budget.tsx'
+import { InBranch } from './branch-page.tsx'
+import { Budget, NoCurrency } from './budget.tsx'
 import { UnitPage } from './unit-page.tsx'
 import { BranchPath } from './unit-path.tsx'
 
@@ -11,13 +12,24 @@ const pages = {
   Overview: false,
   Unit: <UnitPage />,
   Project: (
-    <ListScreen
-      of={organisation.ListProject}
-      top={<BranchPath page="projects" />}
-      values={{ budget: (project) => <Budget project={project} /> }}
-    />
+    <InBranch title="Projects">
+      <ListScreen
+        of={organisation.ListProject}
+        top={
+          <>
+            <BranchPath page="projects" />
+            <NoCurrency />
+          </>
+        }
+        values={{ budget: (project) => <Budget project={project} /> }}
+      />
+    </InBranch>
   ),
-  Person: <ListScreen of={organisation.ListPerson} top={<BranchPath page="people" />} />,
+  Person: (
+    <InBranch title="People">
+      <ListScreen of={organisation.ListPerson} top={<BranchPath page="people" />} />
+    </InBranch>
+  ),
 }
 
 const note =
