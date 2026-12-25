@@ -16,7 +16,7 @@ concurrency:
 jobs:
   checks:
     name: Checks
-    runs-on: boat-small # a fresh 2 CPU, 4 GB machine from the Boat CI GitHub App
+    runs-on: boat # a fresh 4 CPU, 8 GB machine from the Boat CI GitHub App
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,3 +37,6 @@ jobs:
             run: pnpm -r --no-bail --no-sort typecheck
           - name: Tests
             run: pnpm -r --no-bail --no-sort test
+            env:
+              # Vitest leaves one CPU free on its own, though most of the time only one package is still testing.
+              VITEST_MAX_WORKERS: 4
