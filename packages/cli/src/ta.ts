@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -8,10 +9,27 @@ const usage = `ta commands
 
   ta inspect Page       List the public fields and permitted operations in ta.config.ts
   ta check              Check the catalog for duplicate names and unknown grants
-  ta make:model Page    Create Page.ts here without overwriting an existing file`
+  ta make:model Page    Create Page.ts here without overwriting an existing file
+  ta new contacts       Create a local SQLite app
+  ta tinker             Open the local app shell
+  ta migrate [--plan]   Preview or apply SQLite migrations
+  ta deploy --stage NAME [--plan]  Preview or deploy to Cloudflare`
 
 const main = async ([command, model, ...extra]: string[]) => {
   if (!command || command === '--help' || command === '-h') return usage
+  if (command === 'migrate') {
+    const { migrate } = await import('./migrations/local.ts')
+    return migrate(process.argv.slice(3))
+  }
+  if (command === 'deploy') {
+    const { deploy } = await import('./deploy.ts')
+    return deploy(process.argv.slice(3))
+  }
+  const appModel = command === 'make:model' && existsSync('ta.local.ts')
+  if (command === 'new' || command === 'tinker' || appModel) {
+    const { starter } = await import('./starter.ts')
+    return starter(process.argv.slice(2))
+  }
   if (extra.length || (model !== undefined && !/^[A-Z][A-Za-z0-9]*$/.test(model))) {
     throw new Error('Use one PascalCase model name.')
   }

@@ -3,8 +3,26 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "bin": { "ta": "./src/ta.ts" },
-  "scripts": { "typecheck": "tsc -p ." },
-  "dependencies": { "@ta-sdk/interop": "workspace:*", "effect": "4.2.1" },
-  "devDependencies": { "@types/node": "26.6.12", "typescript": "7.1.2" }
+  "bin": {
+    "ta": "./src/ta.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/platform-node": "4.2.1",
+    "@ta-sdk/auth": "workspace:*",
+    "@ta-sdk/core": "workspace:*",
+    "@ta-sdk/db": "workspace:*",
+    "@ta-sdk/interop": "workspace:*",
+    "@ta-sdk/rpc": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
 }

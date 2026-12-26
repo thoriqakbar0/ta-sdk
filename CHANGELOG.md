@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added `ta migrate --plan` and `ta migrate` for local SQLite. The deployment preview
+  checks D1 against Alchemy’s migration history and shows pending schema changes.
+
+- Added a SQLite starter, Tinker, and a Cloudflare deployment preview for app models.
+  The Worker and D1 schema now use the same model definitions as Tinker.
 - Added `json(schema)` for validated JSON fields and a projection hook for
   derived rows that commit in the same transaction as the model change.
   Custom database adapters must now supply `read({ sql, params })`.
