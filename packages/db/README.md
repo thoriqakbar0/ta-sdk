@@ -59,10 +59,10 @@ plain data. It names private fields, so keep it on the server.
 `expose` offers operations to AI agents, and only the ones you name:
 
 ```ts
-const Tools = mcp('Crm', [expose(Contact, ['find', 'archive'])]) // mcp is from @ta-sdk/interop/mcp
+const Tools = mcp('Crm', [expose(Contact, ['find', 'archive'])]) // mcp is from @ta-sdk/rpc/agent
 ```
 
-See [@ta-sdk/interop](../interop/README.md).
+See [@ta-sdk/rpc](../rpc/README.md).
 
 For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
 
@@ -201,6 +201,7 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   | `integer` | a whole number JavaScript holds exactly |
   | `number` | any finite number |
   | `boolean` | `true` or `false` |
+  | `json(schema)` | a plain JSON value checked by an Effect Schema |
   | `date` | a calendar day as text, such as `'2026-12-23'` |
   | `datetime` | one moment, as a `Date` |
   | `oneOf('lead', 'customer')` | one of these texts |
@@ -211,6 +212,24 @@ For Cloudflare D1, use `D1.layer(binding)` from `@ta-sdk/db/d1`.
   counts as one, except joined ones such as flags and families. In `integer` and
   `number` they bound the value. Both ends are allowed. A limit or default that
   cannot work throws where you declare it.
+- **JSON fields.** Pass the value directly, including in actions. For example,
+  with `Schema` from `effect` and `json` from `@ta-sdk/db`:
+
+  ```ts
+  const Body = Schema.Struct({ labels: Schema.Array(Schema.String) })
+  const Draft = model('Draft', {
+    body: json(Body).default({ labels: [] }).editable(),
+  })
+  const draft = yield* Draft.create({ body: { labels: ['Home'] } })
+  ```
+
+  A write replaces the whole field. A create gets its own copy of the default.
+  Use plain JSON schemas without transformations. Numbers must be finite and
+  cannot be minus zero. Nested values can be null when their schema allows it.
+  Use `.nullable()` for the whole field. The database stores JSON as text and an
+  empty field as SQL NULL. JSON fields cannot be unique, filtered, sorted or
+  aggregated. Exposed operations mark JSON inputs as `undescribed` in their
+  outline. Use the operation's input schema for the nested fields.
 - **Empty fields.** A create must give every editable field, unless you say
   otherwise:
 
@@ -461,3 +480,21 @@ cascading deletes, migrations, PostgreSQL, live
 reads, scheduled commands and Domain projections, policies and views. `list`
 returns at most 1000 records. `createTables` fills an empty database for tests
 and local use.
+
+## Keep derived rows in the same write
+
+The optional third argument of `models(name, models, project)` is a synchronous
+`Projection`. For every accepted event, it returns parameterized SQL statements
+for the database to run after the row change in the same transaction or D1 batch.
+The [database host tests](test/host.test.ts) cover rollback and command replay.
+
+The callback sees the model name, workspace scope, record ID, revision, prior
+state and event. Treat these as private server data. Check the event shape
+before using it. The callback can run again after a race, so keep it free of
+external effects. A replayed receipt skips the projection. A failure rolls back
+the row, event, receipt and derived rows together.
+
+Custom database adapters now implement `read({ sql, params })` as well as
+`execute` and `write`. Use trusted SQL and bound parameters only. This low-level
+method does not check model permissions. Authorize the record before reading
+its derived data.

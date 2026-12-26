@@ -485,12 +485,12 @@ execution before mutation. Test that backup creation alone cannot restore.
 
 ### Package and runtime contracts
 
-The typed client is `client` from `@ta-sdk/interop/client`. It takes its types from
+The typed client is `client` from `@ta-sdk/rpc/client`. It takes its types from
 the `Api` value the server runs, so nothing is generated and there is no separate
 `@ta-sdk/client` package. `@ta-sdk/react` holds the behavior pages share: running an
 operation, reading lists again after a change, wording refusals, and knowing what to
-offer. Components are files the app owns: the example CRM has a list, a board, a
-calendar, charts and settings, all drawn from `Api.outline`. A board moves a card only by
+offer. The optional `@ta-sdk/interface` package supplies a list, a board and a
+calendar drawn from `Api.outline`. Apps can replace individual views. A board moves a card only by
 running an action of the model. React and Vite are approved for this
 repository. PKG-01.9 still defers live queries and optimistic updates in
 `@ta-sdk/react`, and all of `@ta-sdk/forms` and `@ta-sdk/ui`. Preserve
@@ -690,8 +690,7 @@ Projects of a deleted unit are included, also when the caller names the deleted 
 It needs exactly one readable link of `Unit` to itself. With two, naming the tree to follow is open.
 A caller who has a role in one branch walks only through the records they see, so `within` a hidden
 record finds the same as an ID that never existed. See [Model-defined scopes](#model-defined-scopes).
-The other way, reading the records above one, is open too. [examples/organisation](examples/organisation/README.md)
-reads the whole tree at once to find which setting is in force.
+Reading a record’s ancestors directly remains open.
 
 **04.3 — Loading.** Use `.with({ company: Company, deals: Deal })` for explicit,
 batched loading. The related model is passed in, so both directions are checked at
@@ -757,8 +756,7 @@ in any filter needs the same extra grant as in the query itself. It takes the fi
 `where` takes: `sum` and `avg` numbers, `min` and `max` also dates and datetimes. Empty
 fields are left out. Over nothing `count` and `sum` give 0, and the others `null`. A sum of an
 `integer` field is exact, or the call fails with `SumTooLarge`. One call takes 1 to 40
-aggregates. The [example CRM](examples/crm/README.md#say-what-deals-are-worth) shows such sums on
-its board and first page. Paths through a link, such as `sum('deals.amount')`, and results beside each
+aggregates. Paths through a link, such as `sum('deals.amount')`, and results beside each
 loaded record, as in the example under 04.8, are still open.
 
 **04.8 — Field selection.** Infer the result from `.select()` and nested
@@ -1902,7 +1900,7 @@ export const editor = role(Document.read, Document.create)
 ```ts
 // models/document.ts
 import { expose, model, text } from '@ta-sdk/db'
-import { api } from '@ta-sdk/interop/http'
+import { api } from '@ta-sdk/rpc/http'
 import { workspace } from '@ta-sdk/tenancy'
 
 export const Document = model('Document', {
@@ -3216,7 +3214,7 @@ A transfer that changes a record in each of two branches will need permission at
 queued work will have to stop when a branch is lost, also when no record changed.
 
 **Verified** by `reach.test.ts`, `reach-changes.test.ts` and `host.test.ts` in `packages/db/test`, `packages/interop/test/reach.test.ts`, and with real sessions by `branch-role.test.ts` in `packages/auth/test` and `packages/interop/test`, on SQLite and local D1. `members.test.ts` and `members-d1.test.ts` in `packages/auth/test` cover who may give and take back roles, also two owners who remove each other at once. `offered.test.ts` in
-`packages/react/test` and `buttons.test.ts` in the example organisation compare the offered buttons with the server's answers. Every
+`packages/react/test` checks which actions a caller can see. Every
 operation that `inspect` lists runs against a record inside the branch, one outside and an ID that
 never existed. The last two answers must be equal, and an operation without an expected answer fails the test.
 
@@ -4496,15 +4494,14 @@ without a CLI change and removing it leaves database commands working.
 
 ### PKG-01.8.1 — Application interoperability (locked)
 
-Use `@ta-sdk/interop/cli` for generated application commands and
-`@ta-sdk/interop/mcp` for MCP servers. Both derive schemas from explicitly
-selected operation references (DECL-03.3). Select exposure separately for
-each interface. Neither registration grants authority. Apply the same
-server-side validation, permissions, approval and audit rules to both.
+Developer interop is read-only. `@ta-sdk/interop/mcp` serves only
+`InspectModel` using the permitted public outlines. The local `ta` command
+can inspect the same catalog, check it or generate a model file. MCP never
+executes the CLI.
 
-The SDK CLI (`ta`) runs the generator under PKG-01.3. The generated CLI
-runs independently of an MCP server. Neither interface requires an AI
-provider or agent runtime. Keep generator syntax and CLI helper names open.
+Application calls use `@ta-sdk/rpc`. An app can separately opt into
+agent operations with `mcp` from `@ta-sdk/rpc/agent`. Listing a tool never
+grants permission to run it.
 
 The MCP helpers are named as follows:
 
@@ -4521,13 +4518,6 @@ in `@ta-sdk/core` that any package can supply. Each tool is named after its gran
 `first`, `count` and `exists` tools share the grant of `list`.
 The server's owner supplies the headers, never the client. `Tools.layer` registers
 the tools on a native Effect `McpServer`. MCP over HTTP is not built yet.
-
-For example, expose customer search on both interfaces and leave archive
-private. Verify an agent can discover the command with `acme customers
-search --help`, inspect inputs and receive structured results or errors
-with meaningful exit codes. Run the same search via MCP without installing
-the app CLI. Confirm neither interface exposes archive, both deny access
-after revocation and the noninteractive CLI respects SEC-06.3.3.
 
 ### Verify the Domain execution path
 

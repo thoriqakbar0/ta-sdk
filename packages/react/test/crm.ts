@@ -1,8 +1,8 @@
 import { AccessEvidence, error } from '@ta-sdk/core'
 import { belongsTo, createTables, date, expose, integer, model, models, oneOf, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
-import { client } from '@ta-sdk/interop/client'
-import { api } from '@ta-sdk/interop/http'
+import { client } from '@ta-sdk/rpc/client'
+import { api } from '@ta-sdk/rpc/http'
 import { Effect, Layer } from 'effect'
 
 const DealNotOpen = error('DealNotOpen', { message: 'This deal is already closed.', next: 'Leave it as it is.' })

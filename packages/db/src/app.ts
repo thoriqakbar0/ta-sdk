@@ -10,7 +10,7 @@ import * as Layer from 'effect/Layer'
 import * as RpcClient from 'effect/rpc/RpcClient'
 import { Database } from './database.ts'
 import type { Definition } from './definition.ts'
-import { databaseHost, hostTables } from './host.ts'
+import { databaseHost, hostTables, type Projection } from './host.ts'
 import type { AnyModel } from './model.ts'
 import { Operations } from './operations.ts'
 
@@ -53,6 +53,7 @@ const checkWidths = Effect.fnUntraced(function* (definitions: ReadonlyArray<Defi
 export const models = (
   name: string,
   list: ReadonlyArray<AnyModel>,
+  project?: Projection,
 ): Layer.Layer<Operations, never, Database | AccessEvidence> => {
   const definitions = definitionsOf(list)
   // Domain lets two models share a command name. One grant would then allow both.
@@ -94,7 +95,7 @@ export const models = (
   } as never) as any
   const Api = Domain.Api(`${name}Api`, { model: Hosted } as never) as any
   const handlers = definitions.flatMap((definition) => definition.handlers) as Array<any>
-  const host = databaseHost(new Map(definitions.map((model) => [model.name, model.mapping])))
+  const host = databaseHost(new Map(definitions.map((model) => [model.name, model.mapping])), project)
   const live = AccessLive.pipe(
     Layer.provideMerge(Hosted.layer(Layer.mergeAll(...(handlers as [any])))),
     Layer.provide(host),

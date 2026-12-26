@@ -1,0 +1,22 @@
+{
+  "name": "@ta-sdk/rpc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./src/client.ts",
+    "./http": "./src/http.ts",
+    "./agent": "./src/mcp.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ta-sdk/core": "workspace:*",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

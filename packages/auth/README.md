@@ -1,7 +1,7 @@
 # @ta-sdk/auth
 
 People sign up, log in and log out, and every operation knows who is calling. It is
-built on [Better Auth](https://better-auth.com), and works without the rest of a CRM.
+built on [Better Auth](https://better-auth.com).
 
 Not published, and still experimental: names and signatures may change.
 
@@ -28,7 +28,6 @@ deals, because `Auth.evidence` makes her workspace the scope of every call. She 
 win the deals she adds. Ben, a `member` of Ana's workspace, sees Ana's deals and gets
 `AccessDenied` when he tries to win one.
 
-To click through it, run `pnpm crm` from the root of this repository.
 
 ## A role in one branch
 

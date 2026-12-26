@@ -2,13 +2,13 @@
 
 The part of a page that is the same in every app: calling an operation, reading lists again
 after a change, saying why something was refused, and knowing what to offer. It draws
-nothing. The components are files in your app, and you change them freely:
-[examples/crm](../../examples/crm/README.md) has a full set.
+nothing. Use your own components or the optional
+[@ta-sdk/interface](../interface/README.md) package.
 
 Not published, and still experimental: names and signatures may change.
 
 ```tsx
-import { client } from '@ta-sdk/interop/client'
+import { client } from '@ta-sdk/rpc/client'
 import { type ItemOf, OperationsProvider, useList, useOperation } from '@ta-sdk/react'
 import type { Api, Auth } from './crm.ts'
 
@@ -182,6 +182,6 @@ values. Restoring deleted records is not read yet.
 ## Not built yet
 
 Live updates, showing a change before the server confirms it, noticing a log in from another
-tab before the next change, and words in other languages. A board, a calendar and charts are files in the
-[example CRM](../../examples/crm/README.md#look-at-records-another-way), not in this package. It needs React 19 and the typed client of
-[@ta-sdk/interop](../interop/README.md#typed-client). It needs no `@ta-sdk/auth`.
+tab before the next change, and words in other languages. Board and calendar views live in [@ta-sdk/interface](../interface/README.md).
+The hooks package needs React 19 and the typed client of
+[@ta-sdk/rpc](../rpc/README.md#typed-client). It needs no `@ta-sdk/auth`.

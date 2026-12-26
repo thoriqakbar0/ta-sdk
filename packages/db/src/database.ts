@@ -39,6 +39,8 @@ export class Database extends Context.Service<
     >
     /** Runs one statement outside any write. Used to create tables. */
     readonly execute: (sql: string) => Effect.Effect<void, WriteFailed>
+    /** Read a parameterized query supplied by application code. */
+    readonly read: (query: Query) => Effect.Effect<ReadonlyArray<Record<string, unknown>>, WriteFailed>
     /** Runs every statement, or none of them. */
     readonly write: (queries: ReadonlyArray<Query>) => Effect.Effect<void, WriteFailed>
   }

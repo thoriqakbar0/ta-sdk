@@ -67,22 +67,22 @@ type Comparable<F extends AnyField> =
   | Types<F>['value']
   | (true extends Types<F>['optional'] ? null : never)
 
-export type ReadableKey<F extends Fields> = {
-  [K in keyof F]: Types<F[K]>['access'] extends 'private' ? never : K
+export type ComparableKey<F extends Fields> = {
+  [K in keyof F]: Types<F[K]> extends { access: 'private' } | { kind: 'json' } ? never : K
 }[keyof F]
 
 /** Whether this field is a link along which one record can be below another. */
 type HasTree<Name extends string, F extends Fields, K extends keyof F> =
   K extends OwnLink<Name, F> ? true : Types<F[K]>['kind'] extends 'treeLink' ? true : false
 
-/** What `where` takes: any field a caller may read, and every condition must hold. */
+/** Every condition must hold. Only readable, comparable fields are accepted. */
 export type Filter<Name extends string, F extends Fields> = {
   readonly id?: Condition<PublicRecord<F, Name>['id'], false>
   readonly revision?: Condition<number, true>
   readonly createdAt?: Condition<Date, true>
   readonly updatedAt?: Condition<Date, true>
 } & {
-  readonly [K in ReadableKey<F>]?: Condition<
+  readonly [K in ComparableKey<F>]?: Condition<
     Comparable<F[K]>,
     IsOrdered<F[K]>,
     HasTree<Name, F, K>,
@@ -92,7 +92,7 @@ export type Filter<Name extends string, F extends Fields> = {
 
 /** What `orderBy` takes. The first field named counts most. */
 export type Order<F extends Fields> = {
-  readonly [K in ReadableKey<F> | 'id' | 'revision' | 'createdAt' | 'updatedAt']?: 'asc' | 'desc'
+  readonly [K in keyof Filter<string, F>]?: 'asc' | 'desc'
 }
 
 /** D1 refuses much larger statements: 100 bound values, or about 100 joined conditions. */

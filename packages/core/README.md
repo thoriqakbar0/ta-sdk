@@ -28,7 +28,7 @@ not published, and names marked `@experimental` may change.
 - `disclose` gives a tagged Effect error class a public message too. The SDK uses
   it for `AccessDenied`, `NotFound` and the failures in `@ta-sdk/db`.
 - `ExposedOperation` describes one operation an app offers to outside callers,
-  such as an AI agent. `@ta-sdk/interop` serves them.
+  such as an AI agent. `@ta-sdk/rpc` serves them.
 
 ```ts
 const DealNotOpen = error('DealNotOpen', 'This deal is closed.')
@@ -51,7 +51,7 @@ then catch the failure by its code and read its fields.
 `publicError` keeps the code, the message and what to do `next`, and drops the
 fields. Only a class passed to `disclose` can add a `detail`. A failure without
 a message, such as `ProviderDown`, becomes a generic message with no code.
-`@ta-sdk/interop` calls it for you. A Domain Api returns the whole failure, fields
+`@ta-sdk/rpc` calls it for you. A Domain Api returns the whole failure, fields
 included, so pass failures through `publicError` before they leave the server.
 
 `Access` protects only operations that list it, and only calls made through a

@@ -5,7 +5,7 @@ import * as Schema from 'effect/Schema'
 import type { Mistake } from './action.ts'
 import type { Database } from './database.ts'
 import { type AnyField, type Fields, isNumeric, isOrdered } from './fields.ts'
-import type { Filter, IsOrdered, prepareQuery, ReadableKey } from './query.ts'
+import type { Filter, IsOrdered, prepareQuery, ComparableKey } from './query.ts'
 import type { Sight } from './reach.ts'
 
 /** The most numbers one `aggregate` gives. D1 refuses more than 100 columns, and some take two. */
@@ -76,8 +76,8 @@ export const max = over('max')
 type SystemValues = { readonly revision: number; readonly createdAt: Date; readonly updatedAt: Date }
 
 type OrderedKey<F extends Fields> = {
-  [K in ReadableKey<F>]: IsOrdered<F[K]> extends true ? K : never
-}[ReadableKey<F>]
+  [K in ComparableKey<F>]: IsOrdered<F[K]> extends true ? K : never
+}[ComparableKey<F>]
 
 /** The value of each field that has a lowest and a highest one, and that callers may read. */
 export type OrderedValues<F extends Fields> = SystemValues & {

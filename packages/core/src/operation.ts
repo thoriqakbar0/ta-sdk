@@ -52,7 +52,7 @@ export interface OperationOutline {
  * package can supply these. Everything except `run` is sent to callers, so it
  * must not name anything private.
  *
- * The types after `R` describe one call for `client` from `@ta-sdk/interop/client`. Leave
+ * The types after `R` describe one call for `client` from `@ta-sdk/rpc/client`. Leave
  * them out, and the client takes and gives `unknown`.
  *
  * @experimental

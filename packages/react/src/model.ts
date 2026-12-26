@@ -1,4 +1,4 @@
-import type { OutlinedOperation } from '@ta-sdk/interop/http'
+import type { OutlinedOperation } from '@ta-sdk/rpc/http'
 import type { ListOperation, Operation } from './operation.ts'
 
 type Outline = ReadonlyArray<OutlinedOperation>

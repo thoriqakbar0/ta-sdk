@@ -1,5 +1,5 @@
 import type { auth } from '@ta-sdk/auth'
-import { client } from '@ta-sdk/interop/client'
+import { client } from '@ta-sdk/rpc/client'
 import { createElement, type FunctionComponent } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, expectTypeOf, it } from 'vitest'

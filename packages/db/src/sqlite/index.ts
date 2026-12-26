@@ -15,6 +15,10 @@ export const SQLite = {
           drizzle: yield* SqliteDrizzle.makeWithDefaults(),
           execute: (statement) =>
             sql.unsafe(statement).pipe(Effect.asVoid, Effect.mapError(writeFailed)),
+          read: (query) =>
+            sql
+              .unsafe<Record<string, unknown>>(query.sql, query.params)
+              .pipe(Effect.mapError(writeFailed)),
           write: (queries) =>
             sql
               .withTransaction(

@@ -9,7 +9,7 @@ import {
   models,
   text,
 } from '@ta-sdk/db'
-import { mcp } from '@ta-sdk/interop/mcp'
+import { mcp } from '@ta-sdk/rpc/agent'
 import { describe, expect, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'

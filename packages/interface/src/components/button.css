@@ -1,0 +1,53 @@
+@scope (.ta-interface) {
+  .button {
+    display: inline-flex;
+    gap: 0.45rem;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    padding: 0 0.85rem;
+    font-weight: 550;
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--paper);
+    border: 1px solid var(--edge);
+    border-radius: var(--round);
+    transition: background-color 0.12s;
+  }
+  .button:hover {
+    background: var(--side);
+  }
+  .button[data-look='strong'] {
+    color: var(--paper);
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+  .button[data-look='strong']:hover {
+    background: color-mix(in srgb, var(--ink) 85%, var(--paper));
+  }
+  .button[data-look='danger'] {
+    color: var(--paper);
+    background: var(--stop);
+    border-color: var(--stop);
+  }
+  .button[data-look='bare'] {
+    padding-inline: 0.6rem;
+    background: none;
+    border-color: transparent;
+  }
+  .button[data-look='bare']:hover {
+    background: var(--hover);
+  }
+  .button.square {
+    flex: none;
+    width: var(--tap);
+    padding: 0;
+    color: var(--soft);
+  }
+  .button[aria-disabled] {
+    cursor: progress;
+    opacity: 0.6;
+  }
+}

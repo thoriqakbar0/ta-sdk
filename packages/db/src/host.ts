@@ -60,6 +60,16 @@ export interface RowMapping {
   readonly refused: (columns: ReadonlyArray<string>) => Json | undefined
 }
 
+/** Additional statements committed with an accepted event. Replayed receipts skip this step. */
+export type Projection = (change: {
+  readonly model: string
+  readonly scope: string
+  readonly id: string
+  readonly revision: number
+  readonly before: unknown
+  readonly event: unknown
+}) => ReadonlyArray<Query>
+
 type Mappings = ReadonlyMap<string, RowMapping>
 
 const decodeActor = Schema.decodeUnknownSync(Actor)
@@ -130,6 +140,7 @@ const storeAggregate = Effect.fn(function* (
   kit: AggregateKit,
   mapping: RowMapping,
   mappings: Mappings,
+  project?: Projection,
 ) {
   const { drizzle, write } = yield* Database
   const streamOf = (id: string) => `${kit.name}/${id}`
@@ -219,7 +230,12 @@ const storeAggregate = Effect.fn(function* (
             .insert(receipts)
             .values({ stream, commandId: meta.commandId, result: receipt })
             .toSQL(),
-          ...decided.events.flatMap(({ event }) => mapping.rows(drizzle, event, sight)),
+          ...decided.events.flatMap(({ event, envelope }) => [
+            ...mapping.rows(drizzle, event, sight),
+            ...(project?.({
+              model: kit.name, scope: sight.scope, id, revision: envelope.seq, before: state, event,
+            }) ?? []),
+          ]),
         ]).pipe(Effect.result)
         if (written._tag === 'Success') return sendResultOf(stream, receipt, decided.events)
 
@@ -261,7 +277,7 @@ const storeAggregate = Effect.fn(function* (
 })
 
 /** Hosts every mapped model in the app's database. */
-export const databaseHost = (mappings: Mappings) =>
+export const databaseHost = (mappings: Mappings, project?: Projection) =>
   Layer.effect(
     Domain.Platform,
     Effect.gen(function* () {
@@ -275,7 +291,8 @@ export const databaseHost = (mappings: Mappings) =>
             aggregate: (aggregate, kit) => {
               const mapping = mappings.get(kit.name)
               if (!mapping) return Effect.die(new Error(`No table for ${kit.name}`))
-              return Effect.provideService(storeAggregate(kit, mapping, mappings), Database, database)
+              const store = storeAggregate(kit, mapping, mappings, project)
+              return Effect.provideService(store, Database, database)
             },
           })),
       }

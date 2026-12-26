@@ -59,6 +59,7 @@ import {
 } from './fields.ts'
 import type { RowMapping } from './host.ts'
 import { defaultPage, maxRelated, PageRequest, past, readCursor, sortKeys, writeCursor } from './page.ts'
+import { jsonColumn } from './json.ts'
 import { prepareQuery } from './query.ts'
 import { type Sight, sightOf } from './reach.ts'
 import { andAbove } from './tree.ts'
@@ -88,12 +89,13 @@ interface ListInput {
 }
 
 const makeColumn = {
+  json: jsonColumn,
   text: () => text(),
   integer: () => integer(),
   real: () => real(),
   boolean: () => integer({ mode: 'boolean' }),
   instant: () => integer({ mode: 'timestamp_ms' }),
-} satisfies Record<AnyField['column'], () => unknown>
+} satisfies Record<AnyField['column'], (field: AnyField) => unknown>
 
 /** An empty nullable field is in the record, as `null`. */
 const inRecord = ({ schema, settings }: AnyField) =>
@@ -185,8 +187,9 @@ export const define = (
       updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
       ...(recoverable ? { deletedAt: integer({ mode: 'timestamp_ms' }) } : {}),
       ...Object.fromEntries(
-        entries.map(([key, { column, settings }]) => {
-          const made = makeColumn[column]()
+        entries.map(([key, field]) => {
+          const { column, settings } = field
+          const made = makeColumn[column](field)
           return [key, settings.optional || settings.nullable ? made : made.notNull()]
         }),
       ),
@@ -473,7 +476,7 @@ export const define = (
         if (version > 0) return yield* new Exists()
         const { scope } = sightOf(yield* CurrentActor)
         const at = DateTime.toEpochMillis(yield* DateTime.now)
-        const values = { ...defaults, ...command.fields }
+        const values = { ...structuredClone(defaults), ...command.fields }
         yield* checkBranch(values)
         return [new Created({ id: command.id, scope, at, fields: values })]
       }),
@@ -567,8 +570,9 @@ export const define = (
     named: ReadonlyArray<readonly [string, AnyField]>,
     shown: SQL | undefined,
   ) => {
-    const query = prepareQuery(named, id, { table, access })
-    const aggregates = prepareAggregates(named, table, query)
+    const comparable = named.filter(([, field]) => field.settings.type !== 'json')
+    const query = prepareQuery(comparable, id, { table, access })
+    const aggregates = prepareAggregates(comparable, table, query)
     class List extends Domain.Query(tag, {
       input: {
         read: Schema.Literals(['all', 'first', 'count', 'exists', 'page', 'aggregate']),

@@ -1,4 +1,4 @@
-import type { NothingElse } from '@ta-sdk/interop/client'
+import type { NothingElse } from '@ta-sdk/rpc/client'
 
 /** One call of the typed client, such as `crm.WinDeal`. */
 export interface Operation<Input = any, Output = any> {

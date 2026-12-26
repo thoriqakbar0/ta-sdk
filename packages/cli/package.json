@@ -1,0 +1,10 @@
+{
+  "name": "@ta-sdk/cli",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "bin": { "ta": "./src/ta.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "@ta-sdk/interop": "workspace:*", "effect": "4.2.1" },
+  "devDependencies": { "@types/node": "26.6.12", "typescript": "7.1.2" }
+}

@@ -114,6 +114,32 @@ for (const [name, database] of databases) {
     )
 
   describe(`overlapping commands on ${name}`, () => {
+    it.live('rolls back a late projection failure and projects a retried command once', () =>
+      Effect.gen(function* () {
+        const db = yield* Database
+        yield* db.execute('CREATE TABLE versions (revision integer PRIMARY KEY)')
+        let fail = true
+        const projected = Counting.layer(Layer.empty).pipe(
+          Layer.provide(databaseHost(new Map([['Counter', counterRows]]), ({ revision }) => [
+            { sql: 'INSERT INTO versions VALUES (?)', params: [revision] },
+            ...(fail ? [{ sql: 'INSERT INTO versions VALUES (?)', params: [revision] }] : []),
+          ])),
+          Layer.provide(Domain.InMemory),
+        )
+        const once = send(new Add({ id: 'a', by: 2 }), 'one')
+        const counts = Effect.forEach(['counter', 'ta_events', 'ta_receipts', 'versions'], (table) =>
+          db.read({ sql: 'SELECT count(*) AS n FROM ' + table, params: [] }).pipe(
+            Effect.map(rows => rows[0]!.n),
+          ))
+        const result = yield* Effect.exit(once.pipe(Effect.provide(projected)))
+        expect(result._tag).toBe('Failure')
+        expect(yield* counts).toEqual([0, 0, 0, 0])
+        fail = false
+        const first = yield* once.pipe(Effect.provide(projected))
+        expect(yield* once.pipe(Effect.provide(projected))).toEqual(first)
+        expect(yield* counts).toEqual([1, 1, 1, 1])
+      }).pipe(asAna, Effect.provide(raced)), 30_000)
+
     it.live(
       'a resend that overlaps its first attempt gets the same receipt',
       () =>

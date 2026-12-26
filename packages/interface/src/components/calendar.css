@@ -1,0 +1,122 @@
+@scope (.ta-interface) {
+  .calendar-bar {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+    padding-block: 0.25rem 0.5rem;
+  }
+  .calendar-bar h2 {
+    min-width: 10rem;
+    padding-inline: 0.5rem;
+    font-size: 1.15rem;
+  }
+  .calendar-weeks {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .calendar-weeks > b {
+    padding: 0.35rem 0.5rem;
+    font-weight: 450;
+    color: var(--soft);
+  }
+  .calendar-weeks > ol {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    gap: 1px;
+    padding: 1px;
+    list-style: none;
+  }
+  .calendar-weeks li {
+    display: grid;
+    gap: 0.2rem;
+    align-content: start;
+    min-width: 0;
+    min-height: 6.75rem;
+    padding: 0.35rem;
+    /* Around every day, so the first and the last week have no open sides. */
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .calendar-weeks li:first-child {
+    grid-column-start: var(--before);
+  }
+  .calendar-weeks time {
+    display: grid;
+    place-items: center;
+    justify-self: start;
+    min-width: 1.6rem;
+    height: 1.6rem;
+    color: var(--soft);
+    border-radius: 0.4rem;
+  }
+  .calendar-weeks [data-today] time {
+    font-weight: 650;
+    color: var(--paper);
+    background: var(--accent);
+  }
+  .calendar-weeks .button {
+    justify-content: start;
+    min-height: 1.8rem;
+    padding-inline: 0.4rem;
+    color: var(--soft);
+  }
+  .calendar-record {
+    --tone: var(--soft);
+    display: block;
+    padding: 0.2rem 0.45rem;
+    overflow: hidden;
+    line-height: 1.3;
+    color: var(--ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    background: color-mix(in srgb, var(--tone) 11%, var(--paper));
+    border-left: 3px solid var(--tone);
+    border-radius: 0.3rem;
+  }
+  .calendar-record:is(:hover, [data-open]) {
+    background: color-mix(in srgb, var(--tone) 22%, var(--paper));
+  }
+  .calendar-record[data-tone='good'] {
+    --tone: var(--good);
+  }
+  .calendar-record[data-tone='bad'] {
+    --tone: var(--stop);
+  }
+  .calendar-record[data-tone='now'] {
+    --tone: var(--accent);
+  }
+  .calendar-record small {
+    font-size: 0.93rem;
+    color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  }
+  .calendar-days {
+    display: grid;
+    gap: 1.25rem;
+    padding: 0.5rem 0;
+    list-style: none;
+  }
+  .calendar-days li {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .calendar-days time {
+    font-weight: 600;
+  }
+  .calendar-days [data-today] time {
+    color: var(--accent);
+  }
+  .calendar-days .calendar-record {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    min-height: var(--tap);
+    padding-inline: 0.75rem;
+  }
+  .calendar-days .calendar-state {
+    margin-inline-start: auto;
+  }
+  .calendar-note {
+    padding-top: 0.75rem;
+    color: var(--soft);
+  }
+}

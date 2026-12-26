@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./client": "./src/client.ts",
-    "./http": "./src/http.ts",
+    ".": "./src/inspect.ts",
     "./mcp": "./src/mcp.ts"
   },
   "scripts": {
@@ -13,6 +12,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@ta-sdk/rpc": "workspace:*",
     "@ta-sdk/core": "workspace:*",
     "effect": "4.2.1"
   },

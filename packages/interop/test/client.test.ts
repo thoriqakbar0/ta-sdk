@@ -1,4 +1,4 @@
-import { client, NoAnswer, Refused } from '@ta-sdk/interop/client'
+import { client, records, WorkspaceChanged, NoAnswer, Refused } from '@ta-sdk/rpc/client'
 import { AccessEvidence, error, type ExposedOperation } from '@ta-sdk/core'
 import {
   belongsTo,
@@ -12,7 +12,7 @@ import {
   text,
 } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
-import { api } from '@ta-sdk/interop/http'
+import { api } from '@ta-sdk/rpc/http'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
@@ -377,5 +377,91 @@ describe('client', () => {
     type Types = NonNullable<typeof crm.CountDeal['~types']>
     expectTypeOf<Types['output']>().toEqualTypeOf<{ readonly count: number }>()
     expectTypeOf<Types['code']>().toEqualTypeOf<'AccessDenied' | 'InvalidInput'>()
+  })
+})
+
+describe('record actions', () => {
+  const row = { id: 'deal_test', revision: 1, title: 'Home' } as const
+
+  it('binds a snapshot, returns a fresh handle and keeps errors and JSON plain', async () => {
+    const sent: unknown[] = []
+    const api = client<typeof Api>('https://app.example', {
+      fetch: async request => {
+        sent.push(await request.json())
+        if (sent.length === 1) return Response.json(row)
+        if (sent.length === 2) return Response.json({ ...row, revision: 2, title: 'About' })
+        return Response.json({ code: 'Conflict', message: 'Read again.' }, { status: 409 })
+      },
+    })
+    const find = records(api.FindDeal, { rename: api.RenameDeal }, () => 1)
+    const deal = await find(row.id)
+    const next = await deal.rename({ title: 'About' })
+    expect(next.revision).toBe(2)
+    expect(next.rename.operation).toBe('RenameDeal')
+    expect(JSON.parse(JSON.stringify(deal))).toEqual(row)
+    const conflict = await failure(deal.rename({ title: 'Stale' }))
+    expect(deal.rename.refused(conflict)).toBe(true)
+    expect(conflict).toMatchObject({ code: 'Conflict' })
+    expect(sent).toEqual([
+      { id: row.id },
+      { id: row.id, revision: 1, input: { title: 'About' } },
+      { id: row.id, revision: 1, input: { title: 'Stale' } },
+    ])
+    expectTypeOf<NonNullable<typeof deal.rename['~types']>['code']>()
+      .toEqualTypeOf<NonNullable<typeof api.RenameDeal['~types']>['code']>()
+    const invalid = () => {
+      // @ts-expect-error A lookup does not take a revision.
+      records(api.FindDeal, { refresh: api.FindDeal }, () => 1)
+      // @ts-expect-error UpdateDeal takes changes instead of action input.
+      records(api.FindDeal, { edit: api.UpdateDeal }, () => 1)
+      // @ts-expect-error Only the action's input belongs on a bound call.
+      deal.rename({ title: 'About', revision: 1 })
+    }
+    expect(invalid).toBeTypeOf('function')
+  })
+
+  it('checks the workspace on delayed replies and again after asynchronous headers', async () => {
+    let generation = 1
+    let sent = 0
+    const waiting = Promise.withResolvers<void>()
+    const api = client<typeof Api>('https://app.example', {
+      headers: async () => {
+        if (sent === 2) await waiting.promise
+        return {}
+      },
+      fetch: async () => {
+        sent++
+        return Response.json(row)
+      },
+    })
+    const find = records(api.FindDeal, { rename: api.RenameDeal }, () => generation)
+    const loading = find(row.id)
+    await Promise.resolve()
+    generation++
+    await expect(loading).rejects.toBeInstanceOf(WorkspaceChanged)
+    const deal = await find(row.id)
+    const saving = deal.rename({ title: 'Later' })
+    generation++
+    waiting.resolve()
+    await expect(saving).rejects.toBeInstanceOf(WorkspaceChanged)
+    expect(sent).toBe(2)
+  })
+
+  it('rejects collisions and forwards cancellation and uncertain delivery without retries', async () => {
+    let writes = 0
+    const api = client<typeof Api>('https://app.example', {
+      fetch: async request => {
+        if (request.url.endsWith('/FindDeal')) return Response.json(row)
+        writes++
+        throw new Error('Lost reply')
+      },
+    })
+    await expect(records(api.FindDeal, { title: api.RenameDeal }, () => 1)(row.id))
+      .rejects.toThrow('Cannot bind')
+    const deal = await records(api.FindDeal, { rename: api.RenameDeal }, () => 1)(row.id)
+    const signal = AbortSignal.abort('cancel')
+    await expect(deal.rename({ title: 'A' }, { signal })).rejects.toBe('cancel')
+    await expect(deal.rename({ title: 'B' })).rejects.toBeInstanceOf(NoAnswer)
+    expect(writes).toBe(1)
   })
 })

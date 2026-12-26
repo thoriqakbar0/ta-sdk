@@ -1,7 +1,7 @@
 import { AccessEvidence, error, type ExposedOperation } from '@ta-sdk/core'
 import { createTables, expose, integer, model, models, oneOf, text } from '@ta-sdk/db'
 import { SQLite } from '@ta-sdk/db/sqlite'
-import { api } from '@ta-sdk/interop/http'
+import { api } from '@ta-sdk/rpc/http'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'

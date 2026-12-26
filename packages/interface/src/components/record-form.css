@@ -1,0 +1,21 @@
+@scope (.ta-interface) {
+  .record-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem 1rem;
+  }
+  .record-form > * {
+    grid-column: 1 / -1;
+  }
+  .record-form > :is([data-type='date'], [data-type='integer'], [data-type='number']) {
+    grid-column: span 1;
+  }
+  .record-form > .button {
+    min-height: 2.75rem;
+    margin-top: 0.35rem;
+  }
+  .changed-meanwhile {
+    margin-top: 0.25rem;
+    color: var(--accent);
+  }
+}

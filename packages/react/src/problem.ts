@@ -1,4 +1,4 @@
-import { NoAnswer, Refused } from '@ta-sdk/interop/client'
+import { NoAnswer, Refused } from '@ta-sdk/rpc/client'
 
 /** Why something did not happen, in words that are safe to show to a person. */
 export interface Problem {

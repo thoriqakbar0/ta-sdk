@@ -125,7 +125,7 @@ interface Prepared {
 
 /**
  * Offers the named operations of a model to outside callers, such as an MCP
- * server from `@ta-sdk/interop/mcp`. Nothing else of the model is offered. It
+ * server from `@ta-sdk/rpc/agent`. Nothing else of the model is offered. It
  * gives no permission: every call still needs the operation's grant.
  *
  * Each is named like its grant, such as `ArchiveContact`. `FirstContact`,
@@ -160,7 +160,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       }
     }
 
-  const compared = readable.map((key) => {
+  const compared = readable.filter((key) => fields[key]!.type !== 'json').map((key) => {
     // A filter may go past a field's limits, so they are left out.
     const { type, nullable, of } = fields[key]!
     return [key, { type, nullable, required: true, ...(of === undefined ? {} : { of }) }] as const
@@ -357,6 +357,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
   const outlineOf = (key: string, { input = {}, changes }: InspectedOperation): OperationOutline => {
     const action = actions.find((one) => one.key === key)
     const isFilledIn = key === 'create' || key === 'update' || action
+    const hasJson = Object.values(input).some(({ type }) => type === 'json')
     const sets = changes && 'to' in changes ? Object.entries(changes.to) : []
     const shown = sets.filter(([field]) => field in outlined)
     return {
@@ -367,6 +368,7 @@ export const expose = <const M extends AnyModel, const K extends OperationName<M
       ...(isFilledIn && Object.keys(input).length > 0
         ? { input: outlineEach(input, (field) => ({ ...outlineField(field), required: field.required })) }
         : {}),
+      ...(isFilledIn && hasJson ? { undescribed: true } : {}),
       ...(action && Schema.isSchema(action.takes) ? outlineSchema(action.takes) : {}),
       ...(shown.length > 0 ? { sets: Object.fromEntries(shown) } : {}),
     }

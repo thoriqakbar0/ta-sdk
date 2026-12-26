@@ -185,147 +185,6 @@ importers:
 
   .: {}
 
-  examples/crm:
-    dependencies:
-      '@ta-sdk/auth':
-        specifier: workspace:*
-        version: link:../../packages/auth
-      '@ta-sdk/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@ta-sdk/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@ta-sdk/interop':
-        specifier: workspace:*
-        version: link:../../packages/interop
-      '@ta-sdk/react':
-        specifier: workspace:*
-        version: link:../../packages/react
-      effect:
-        specifier: 4.2.1
-        version: 4.2.1
-      example-page:
-        specifier: workspace:*
-        version: link:../page
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.12
-        version: 26.6.12
-      '@types/react':
-        specifier: 19.3.4
-        version: 19.3.4
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.4)
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
-      vite:
-        specifier: 8.4.4
-        version: 8.4.4(@types/node@26.6.12)(yaml@2.9.1)
-      vitest:
-        specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
-
-  examples/organisation:
-    dependencies:
-      '@ta-sdk/auth':
-        specifier: workspace:*
-        version: link:../../packages/auth
-      '@ta-sdk/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@ta-sdk/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@ta-sdk/interop':
-        specifier: workspace:*
-        version: link:../../packages/interop
-      '@ta-sdk/react':
-        specifier: workspace:*
-        version: link:../../packages/react
-      effect:
-        specifier: 4.2.1
-        version: 4.2.1
-      example-page:
-        specifier: workspace:*
-        version: link:../page
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.12
-        version: 26.6.12
-      '@types/react':
-        specifier: 19.3.4
-        version: 19.3.4
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.4)
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
-      vite:
-        specifier: 8.4.4
-        version: 8.4.4(@types/node@26.6.12)(yaml@2.9.1)
-      vitest:
-        specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
-
-  examples/page:
-    dependencies:
-      '@ta-sdk/auth':
-        specifier: workspace:*
-        version: link:../../packages/auth
-      '@ta-sdk/interop':
-        specifier: workspace:*
-        version: link:../../packages/interop
-      '@ta-sdk/react':
-        specifier: workspace:*
-        version: link:../../packages/react
-      '@vitejs/plugin-react':
-        specifier: 6.3.1
-        version: 6.3.1(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
-      effect:
-        specifier: 4.2.1
-        version: 4.2.1
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-      vite:
-        specifier: 8.4.4
-        version: 8.4.4(@types/node@26.6.12)(yaml@2.9.1)
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.12
-        version: 26.6.12
-      '@types/react':
-        specifier: 19.3.4
-        version: 19.3.4
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.4)
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
-      vitest:
-        specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
-
   packages/auth:
     dependencies:
       '@ta-sdk/core':
@@ -347,6 +206,22 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
+
+  packages/cli:
+    dependencies:
+      '@ta-sdk/interop':
+        specifier: workspace:*
+        version: link:../interop
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
 
   packages/core:
     dependencies:
@@ -415,6 +290,9 @@ importers:
       '@ta-sdk/core':
         specifier: workspace:*
         version: link:../core
+      '@ta-sdk/rpc':
+        specifier: workspace:*
+        version: link:../rpc
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -438,11 +316,54 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
 
+  packages/interface:
+    dependencies:
+      '@ta-sdk/react':
+        specifier: workspace:*
+        version: link:../react
+      '@ta-sdk/rpc':
+        specifier: workspace:*
+        version: link:../rpc
+    devDependencies:
+      '@ta-sdk/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ta-sdk/db':
+        specifier: workspace:*
+        version: link:../db
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vite:
+        specifier: 8.4.4
+        version: 8.4.4(@types/node@26.6.12)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
+
   packages/react:
     dependencies:
-      '@ta-sdk/interop':
+      '@ta-sdk/rpc':
         specifier: workspace:*
-        version: link:../interop
+        version: link:../rpc
     devDependencies:
       '@ta-sdk/auth':
         specifier: workspace:*
@@ -477,6 +398,22 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
+
+  packages/rpc:
+    dependencies:
+      '@ta-sdk/core':
+        specifier: workspace:*
+        version: link:../core
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
 
 packages:
 
@@ -1365,22 +1302,6 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
-
-  '@vitejs/plugin-react@6.3.1':
-    resolution: {integrity: sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    peerDependencies:
-      '@rolldown/plugin-babel': ^0.1.7 || ^0.2.0 || ^0.3.0
-      babel-plugin-react-compiler: ^1.0.0
-      oxc-transform-react: '>=0.152.0 <0.157.0'
-      vite: ^8.0.0
-    peerDependenciesMeta:
-      '@rolldown/plugin-babel':
-        optional: true
-      babel-plugin-react-compiler:
-        optional: true
-      oxc-transform-react:
-        optional: true
 
   '@vitest/mocker@5.1.2':
     resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
@@ -2577,11 +2498,6 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
-
-  '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))':
-    dependencies:
-      '@rolldown/pluginutils': 1.1.2
-      vite: 8.4.4(@types/node@26.6.12)(yaml@2.9.1)
 
   '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))':
     dependencies:

@@ -1,4 +1,4 @@
-import { Refused } from '@ta-sdk/interop/client'
+import { Refused } from '@ta-sdk/rpc/client'
 import { knownProblem, type Problem } from './problem.ts'
 import { State } from './state.ts'
 

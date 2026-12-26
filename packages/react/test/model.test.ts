@@ -1,6 +1,6 @@
 import { belongsTo, boolean, expose, integer, itself, model, oneOf, text } from '@ta-sdk/db'
-import { client } from '@ta-sdk/interop/client'
-import { api } from '@ta-sdk/interop/http'
+import { client } from '@ta-sdk/rpc/client'
+import { api } from '@ta-sdk/rpc/http'
 import { Effect, Schema } from 'effect'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'

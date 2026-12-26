@@ -1,6 +1,6 @@
 import { belongsTo, expose, itself, model, oneOf, text } from '@ta-sdk/db'
-import { api } from '@ta-sdk/interop/http'
-import { client } from '@ta-sdk/interop/client'
+import { api } from '@ta-sdk/rpc/http'
+import { client } from '@ta-sdk/rpc/client'
 import { createElement } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { type Model, OperationsProvider, readModels, type SignedIn, useModels, useOffered, useRefresh } from '../src/index.ts'

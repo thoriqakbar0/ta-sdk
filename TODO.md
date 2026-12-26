@@ -569,17 +569,9 @@ when work on those capabilities resumes. Interop is independent of both.
   - [ ] Agent tracing
   - [ ] Evaluation
 
-- [~] `@ta-sdk/interop`
-  - [x] PKG-01.8.1 Expose independent `@ta-sdk/interop/cli` and
-    `@ta-sdk/interop/mcp` entry points for application operations.
-  - [ ] Generate an app CLI that agents can use independently of an MCP
-    server. Keep `ta` as the SDK CLI that runs the generator (PKG-01.3).
-    Derive commands and tools from explicitly selected typed operations
-    (DECL-03.3). Keep exposure explicit for each interface.
-  - [ ] Verify an agent can discover a command with `--help`, inspect its
-    input, and get structured results or errors with meaningful exit codes.
-    Test the same operation through MCP. Deny revoked access on both paths
-    and reject remote CLI calls that rely on a developer login (SEC-06.3.3).
+- [x] `@ta-sdk/interop` exposes read-only developer inspection over MCP.
+- [x] `ta` inspects and checks a catalog and generates local model files.
+- [~] `@ta-sdk/rpc/agent` for application operations
   - [x] Prototype an MCP server without AI or agent packages or model
     credentials. Expose one typed operation and verify that revoking
     access blocks the next call before execution (PKG-01.4).
@@ -731,15 +723,12 @@ before implementing the affected contracts.
 ## 10. Client and frontend
 
 **PKG-01.9 (partly built)** `@ta-sdk/react` holds the behavior pages share, and reads
-what a model has to show from `Api.outline`. The components are files in the app:
-[examples/page](examples/page/README.md) has them, on Vite: lists, a board, a calendar,
-charts, sums of a number field and workspace settings. Two examples use them: [examples/crm](examples/crm/README.md), and
-[examples/organisation](examples/organisation/README.md) with settings that follow the level above. Restoring deleted records, saved views and settings for one
-person are not built. The API has no operation to change a name or password, rename a workspace, invite people or switch workspace. Packages
-for forms and UI stay deferred: keep their tasks below as backlog.
+what a model has to show from `Api.outline`. The optional
+[@ta-sdk/interface](packages/interface/README.md) package provides lists,
+boards, calendars and custom views. Saved views and per-user settings remain open.
 Server work and optional HTTP and OpenAPI support can proceed independently.
 
-- [~] `@ta-sdk/interop/client`, not a package of its own
+- [~] `@ta-sdk/rpc/client`, not a package of its own
   - [x] Typed client, inferred from the API without generation
   - [ ] Authentication transport
   - [x] Query execution
@@ -841,8 +830,6 @@ Server work and optional HTTP and OpenAPI support can proceed independently.
   - [ ] AI coding agent instructions
 - [ ] Reference applications
   - [ ] Personal task manager
-  - [x] Organisation (`pnpm organisation`: units in units, numbers for a whole branch, settings that follow the level above)
-  - [~] Multitenant CRM (`pnpm crm`: log in, workspaces, and pages for deals, companies, people and tasks)
   - [ ] Subscription-based SaaS
   - [ ] Multi-branch inventory system
 

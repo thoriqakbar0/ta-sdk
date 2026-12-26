@@ -26,6 +26,7 @@ export {
   type Id,
   integer,
   itself,
+  json,
   number,
   oneOf,
   type PublicRecord,
@@ -34,6 +35,7 @@ export {
 } from './fields.ts'
 export { inspect, type Inspection } from './inspect.ts'
 export { type Model, model, type ModelRecord, type Query as ModelQuery } from './model.ts'
+export type { Projection } from './host.ts'
 export { Operations } from './operations.ts'
 export { defaultPage, defaultRelated, maxPage, maxRelated, type Page, type PageRequest } from './page.ts'
 export type { Filter, Order } from './query.ts'

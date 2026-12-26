@@ -6,7 +6,7 @@
   "exports": { ".": "./src/index.ts" },
   "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
   "dependencies": {
-    "@ta-sdk/interop": "workspace:*"
+    "@ta-sdk/rpc": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"

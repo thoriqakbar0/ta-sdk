@@ -49,7 +49,7 @@ type MemberOperation = (typeof memberOperations)[number]
 
 type EntryCode = 'InvalidInput' | 'BodyTooLarge' | 'AccessDenied' | 'TooManyTries'
 
-/** What `client<typeof Auth>` from `@ta-sdk/interop/client` can call. */
+/** What `client<typeof Auth>` from `@ta-sdk/rpc/client` can call. */
 type Calls = {
   readonly SignUp: CallTypes<Credentials & { readonly name: string }, Me, EntryCode | 'EmailTaken'>
   readonly LogIn: CallTypes<Credentials, Me, EntryCode | 'WrongEmailOrPassword'>

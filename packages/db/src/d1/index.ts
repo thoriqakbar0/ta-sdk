@@ -16,6 +16,10 @@ export const D1 = {
           drizzle: yield* D1Drizzle.makeWithDefaults({}),
           execute: (statement) =>
             d1.unsafe(statement).pipe(Effect.asVoid, Effect.mapError(writeFailed)),
+          read: (query) =>
+            d1
+              .unsafe<Record<string, unknown>>(query.sql, query.params)
+              .pipe(Effect.mapError(writeFailed)),
           write: (queries) =>
             d1
               .batch(queries.map((query) => d1.unsafe(query.sql, query.params)))

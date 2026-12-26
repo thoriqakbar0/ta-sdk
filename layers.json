@@ -1,25 +1,31 @@
 {
-  "roots": ["packages", "examples"],
-  "exclude": ["packages/*/test/*", "examples/*/test/*"],
+  "roots": ["packages"],
+  "exclude": ["packages/*/test/*"],
   "aliases": {
+    "@ta-sdk/interop": "packages/interop/src/inspect.ts",
+    "@ta-sdk/interop/mcp": "packages/interop/src/mcp.ts",
     "@ta-sdk/db/sqlite": "packages/db/src/sqlite/index.ts",
     "@ta-sdk/db/d1": "packages/db/src/d1/index.ts",
-    "@ta-sdk/interop/client": "packages/interop/src/client.ts",
-    "@ta-sdk/interop/http": "packages/interop/src/http.ts",
-    "@ta-sdk/interop/mcp": "packages/interop/src/mcp.ts",
+    "@ta-sdk/rpc/client": "packages/rpc/src/client.ts",
+    "@ta-sdk/rpc/http": "packages/rpc/src/http.ts",
+    "@ta-sdk/rpc/agent": "packages/rpc/src/mcp.ts",
     "@ta-sdk/core": "packages/core/src/index.ts",
     "@ta-sdk/db": "packages/db/src/index.ts",
     "@ta-sdk/auth": "packages/auth/src/index.ts",
+    "@ta-sdk/interface": "packages/interface/src/index.ts",
+    "@ta-sdk/interface/parts": "packages/interface/src/parts.ts",
+    "@ta-sdk/interface/styles.css": "packages/interface/src/styles.css",
     "@ta-sdk/react": "packages/react/src/index.ts"
   },
   "same_layer": "acyclic",
   "layers": [
     { "name": "Who may do what, and how it fails", "packages": ["packages/core/src"] },
-    { "name": "Ways in, which know no models", "packages": ["packages/interop/src", "packages/auth/src"] },
+    { "name": "Ways in, which know no models", "packages": ["packages/rpc/src", "packages/interop/src", "packages/auth/src"] },
     {
       "name": "What a model is made of",
       "packages": [
         "packages/db/src/errors.ts",
+        "packages/db/src/json.ts",
         "packages/db/src/fields.ts",
         "packages/db/src/action.ts",
         "packages/db/src/page.ts",
@@ -51,9 +57,9 @@
         "packages/db/src/index.ts"
       ]
     },
+    { "name": "Developer commands", "packages": ["packages/cli/src"] },
     { "name": "Databases", "packages": ["packages/db/src/sqlite", "packages/db/src/d1"] },
     { "name": "Pages, which know no models", "packages": ["packages/react/src"] },
-    { "name": "Pages that the examples share", "packages": ["examples/page"] },
-    { "name": "Examples", "packages": ["packages/interop/example", "examples/crm", "examples/organisation"] }
+    { "name": "Reusable screens", "packages": ["packages/interface/src"] }
   ]
 }

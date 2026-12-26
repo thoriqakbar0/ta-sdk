@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { expect, it } from 'vitest'
 
-it('shows the example that runs in the README', () => {
+it('keeps the documented MCP server in sync with its test fixture', () => {
   const read = (file: string) => readFileSync(`${import.meta.dirname}/../${file}`, 'utf8')
-  expect(read('README.md')).toContain(read('example/crm.ts'))
+  expect(read('../rpc/README.md')).toContain(read('test/contact-tools.ts'))
 })
 
-it('serves the example as its own process, and stops when the client leaves', async () => {
-  const server = spawn(process.execPath, ['example/crm.ts'], {
+const connect = async (file: string) => {
+  const server = spawn(process.execPath, [file], {
     cwd: `${import.meta.dirname}/..`,
     env: { ...process.env, CRM_TOKEN: 'sales-agent' },
     stdio: ['pipe', 'pipe', 'inherit'],
@@ -36,7 +36,29 @@ it('serves the example as its own process, and stops when the client leaves', as
   })
   send({ method: 'notifications/initialized' })
   const { tools } = await ask('tools/list', {})
-  expect(tools.map(({ name }: { name: string }) => name)).toEqual([
+  const close = async () => {
+    server.stdin.end()
+    expect(await exited).toEqual([0, null])
+  }
+  return { names: tools.map(({ name }: { name: string }) => name), call, ask, close }
+}
+
+it('registers only inspection on the developer server', async () => {
+  const { names, call, ask, close } = await connect('test/inspection-server.ts')
+  try {
+    expect(names).toEqual(['InspectModel'])
+    const result = await call('InspectModel', { model: 'Page' })
+    expect(result.operations.map((op: { name: string }) => op.name))
+      .toEqual(['FindPage', 'RenamePage', 'SavePage'])
+    expect(await ask('tools/call', { name: 'SavePage', arguments: {} })).toBeUndefined()
+  } finally {
+    await close()
+  }
+}, 30_000)
+
+it('serves application tools as a separate process, and stops when the client leaves', async () => {
+  const { names, call, close } = await connect('test/contact-tools.ts')
+  expect(names).toEqual([
     'CreateContact',
     'FindContact',
     'ListContact',
@@ -49,6 +71,5 @@ it('serves the example as its own process, and stops when the client leaves', as
   expect(await call('ArchiveContact', { id: made.id, revision: 1 })).toMatchObject({
     code: 'AccessDenied',
   })
-  server.stdin.end()
-  expect(await exited).toEqual([0, null])
+  await close()
 }, 30_000)

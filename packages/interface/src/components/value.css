@@ -1,0 +1,12 @@
+@scope (.ta-interface) {
+  .value-link {
+    position: relative;
+    z-index: 1;
+    color: inherit;
+    text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent);
+    text-underline-offset: 0.2em;
+  }
+  .value-link:hover {
+    text-decoration-color: currentcolor;
+  }
+}

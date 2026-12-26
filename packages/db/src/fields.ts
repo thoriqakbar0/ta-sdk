@@ -1,15 +1,17 @@
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import * as Schema from 'effect/Schema'
 import * as SchemaTransformation from 'effect/SchemaTransformation'
+import { checkedJson } from './json.ts'
 
 type Access = 'private' | 'readonly' | 'editable'
 
 /** How the database keeps a value. Several field types can share one. */
-type Column = 'text' | 'integer' | 'real' | 'boolean' | 'instant'
+type Column = 'text' | 'integer' | 'real' | 'boolean' | 'instant' | 'json'
 
 interface Settings {
   /** What the author wrote, such as `email`. */
   readonly type:
+    | 'json'
     | 'text'
     | 'email'
     | 'url'
@@ -99,7 +101,7 @@ export const treeOf = (
  * its name with `Id` added. A `treeLink` points to another model whose records form a tree that
  * callers see.
  */
-type Kind = 'plain' | 'limited' | 'searched' | 'ordered' | LinkKind
+type Kind = 'json' | 'plain' | 'limited' | 'searched' | 'ordered' | LinkKind
 export type LinkKind = 'link' | 'treeLink'
 
 export const isNumeric = (type: Settings['type']) => type === 'integer' || type === 'number'
@@ -154,7 +156,7 @@ export class Field<
 
   #check(value: unknown) {
     try {
-      return Schema.decodeUnknownSync(this.schema)(value)
+      return Schema.decodeUnknownSync(this.schema, { onExcessProperty: 'error' })(value)
     } catch (cause) {
       const { type } = this.settings
       throw new TypeError(`This ${type} field does not allow its default: ${String(cause)}`, { cause })
@@ -189,9 +191,11 @@ export class Field<
    * never clash. On a `.recoverable()` model a deleted record frees its value, unless you say
    * `{ includeDeleted: true }`. Then only `forceDelete` frees it.
    */
-  unique<Keeps extends boolean = false>({
-    includeDeleted,
-  }: { readonly includeDeleted?: Keeps } = {}): Field<T, Optional, Defaulted, A, K, Keeps> {
+  unique<Keeps extends boolean = false>(
+    this: K extends 'json' ? never : Field<T, Optional, Defaulted, A, K, KeepsDeleted>,
+    { includeDeleted }: { readonly includeDeleted?: Keeps } = {},
+  ): Field<T, Optional, Defaulted, A, K, Keeps> {
+    if (this.settings.type === 'json') throw new TypeError('A JSON field cannot be unique.')
     return this.#with({ unique: true, includeDeleted: includeDeleted ?? false })
   }
   /** Shortest text or lowest number allowed. */
@@ -305,6 +309,19 @@ export const number: Limited<number> = new Field(
   plain('number'),
 )
 export const boolean: Field<boolean> = new Field('boolean', Schema.Boolean, plain('boolean'))
+type SameShape<S extends Schema.Codec<NonNullable<Schema.Json>>> =
+  [S['Type']] extends [S['Encoded']]
+    ? [S['Encoded']] extends [S['Type']]
+      ? S
+      : never
+    : never
+
+/** A plain JSON value. Only .nullable() allows null in place of the whole value. */
+export const json = <S extends Schema.Codec<NonNullable<Schema.Json>>>(
+  schema: S & SameShape<S>,
+): Field<S['Type'], false, false, 'private', 'json'> =>
+  new Field('json', checkedJson(schema), plain('json'))
+
 /** A calendar day with no time or time zone, as text such as `'2026-12-23'`. */
 export const date: Field<string, false, false, 'private', 'ordered'> = new Field(
   'text',
@@ -324,8 +341,10 @@ export const oneOf = <const Choices extends readonly [string, ...Array<string>]>
 }
 
 /** What a new record holds when the caller leaves the field out. `undefined` means nothing. */
-export const startOf = ({ settings }: AnyField): unknown =>
-  settings.default === undefined && settings.optional && settings.nullable ? null : settings.default
+export const startOf = ({ settings }: AnyField): unknown => {
+  if (settings.default === undefined && settings.optional && settings.nullable) return null
+  return structuredClone(settings.default)
+}
 
 /** What the IDs of a model start with, before the underscore. */
 export const prefixOf = (model: string) => model.charAt(0).toLowerCase() + model.slice(1)
