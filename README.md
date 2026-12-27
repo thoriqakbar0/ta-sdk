@@ -1,20 +1,26 @@
 # ta-sdk
 
-ta-sdk is a TypeScript framework for multi-tenant web apps. You define an
-operation once, then call it from a web page, a typed client, or an AI agent.
-The server checks the caller’s permissions on every request.
+ta-sdk is a TypeScript framework for web apps that give each team its own
+workspace. You define an action once, such as renaming a contact. A web page
+and an AI agent can call the same action. The server checks the caller's
+permissions in the active workspace on every request.
 
-[SQLite quickstart](https://sdk.ta-0.com/) · [Build a multi-tenant CRM](https://sdk.ta-0.com/tutorial/) · [API reference](https://sdk.ta-0.com/reference/)
+## Get started
 
-## Where to start
+- [SQLite quickstart](https://github.com/thoriqakbar0/ta-sdk/blob/thor/model-rpc-trial/docs/quickstart.md).
+  Save a contact locally and see why an editor can't delete it.
+- [CRM tutorial](https://sdk.ta-0.com/tutorial/).
+  Keep each company's contacts separate and test a rule that lets editors delete contacts.
 
-The [published docs](https://sdk.ta-0.com/) use the
-[`thor/model-rpc-trial` branch](https://github.com/thoriqakbar0/ta-sdk/tree/thor/model-rpc-trial).
-That branch includes the `ta` CLI. The `main` branch contains an earlier
-version with a [runnable CRM example](https://github.com/thoriqakbar0/ta-sdk/tree/main/examples/crm).
+## Set up the SDK for both guides
 
-To follow the docs, use Node.js 24 or later and pnpm 12.30.1.
-The packages are experimental and available from source.
+Use the `thor/model-rpc-trial` branch for the [published guides](https://sdk.ta-0.com/).
+It includes the `ta` command-line tool.
+The `main` branch has an earlier [CRM example](examples/crm/README.md)
+without the CLI.
+
+Use Node.js 24 or later and pnpm 12.30.1. The packages are experimental
+and available from source.
 
 ```sh
 git clone --branch thor/model-rpc-trial https://github.com/thoriqakbar0/ta-sdk.git
@@ -23,9 +29,8 @@ pnpm install --frozen-lockfile
 pnpm ta --help
 ```
 
-The help output lists `inspect`, `check`, and `make:model`.
-[Run your first model with SQLite](https://sdk.ta-0.com/#2-run-the-deal-model)
-to create a deal and mark it as won. You don’t need a cloud account.
+When the help output lists `new` and `make:model`, you're ready to create
+the contacts app in the quickstart.
 
 ## How a business rule changes
 
@@ -97,5 +102,6 @@ The same workspace rules apply.
 ## Framework design
 
 ta-sdk uses [Alchemy](https://alchemy.run) and [Effect](https://effect.website).
+See the [API reference](https://sdk.ta-0.com/reference/) for package details.
 The [product specification](SPEC.md) describes the framework design.
 The [roadmap](TODO.md) tracks planned work.
