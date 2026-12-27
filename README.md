@@ -1,9 +1,14 @@
 # ta-sdk
 
-ta-sdk is a TypeScript framework for web apps that give each team its own
-workspace. You define an action once, such as renaming a contact. A web page
-and an AI agent can call the same action. The server checks the caller's
-permissions in the active workspace on every request.
+ta-sdk is a model-driven TypeScript framework for building multi-tenant web apps.
+
+You define your data and what you can do with it in TypeScript models.
+For example, the `Contact` model defines a name, an email address, and a
+`rename` action that can change only the name.
+
+You choose which actions to expose to web pages and AI agents. Both use
+the same business rules. The server checks permissions on every request
+and keeps each team's data separate.
 
 ## Get started
 
