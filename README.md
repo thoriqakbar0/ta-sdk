@@ -19,11 +19,6 @@ and keeps each team's data separate.
 
 ## Set up the SDK for both guides
 
-Use the `thor/model-rpc-trial` branch for the [published guides](https://sdk.ta-0.com/).
-It includes the `ta` command-line tool.
-The `main` branch has an earlier [CRM example](examples/crm/README.md)
-without the CLI.
-
 Use Node.js 24 or later and pnpm 12.30.1. The packages are experimental
 and available from source.
 
